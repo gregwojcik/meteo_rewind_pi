@@ -34,26 +34,26 @@ set(CMLOC "CMakeLists: ")
 cmake_minimum_required(VERSION 3.15)
 if(COMMAND cmake_policy)
   if (POLICY CMP0043)
-    cmake_policy(SET CMP0043 NEW)
+	cmake_policy(SET CMP0043 NEW)
   endif (POLICY CMP0043)
   cmake_policy(SET CMP0048 NEW)
   if (POLICY CMP0068)
-    cmake_policy(SET CMP0068 NEW)
+	cmake_policy(SET CMP0068 NEW)	
   endif (POLICY CMP0068)
   if (POLICY CMP0076)
-    cmake_policy(SET CMP0076 NEW)
+	cmake_policy(SET CMP0076 NEW)
   endif (POLICY CMP0076)
   if (POLICY CMP0077)
-    cmake_policy(SET CMP0077 NEW)
+	cmake_policy(SET CMP0077 NEW)
   endif (POLICY CMP0077)
   if (POLICY CMP0079)
-    cmake_policy(SET CMP0079 NEW)
+	cmake_policy(SET CMP0079 NEW)
   endif (POLICY CMP0079)
   if (POLICY CMP0175)
-    cmake_policy(SET CMP0175 NEW)
+	cmake_policy(SET CMP0175 NEW)
   endif (POLICY CMP0175)
   if (POLICY CMP0177)
-    cmake_policy(SET CMP0177 NEW)
+	cmake_policy(SET CMP0177 NEW)
   endif (POLICY CMP0177)
 endif (COMMAND cmake_policy)
 
@@ -61,23 +61,19 @@ endif (COMMAND cmake_policy)
 set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 
 # define plugin name, owner and versions
-set(VERBOSE_NAME "Meteo_rewind")
-set(COMMON_NAME "Meteo_rewind")
-set(TITLE_NAME "meteo_rewind")
-set(PACKAGE_CONTACT "Jon Gough")
-set(PACKAGE "meteo_rewind")
-set(SHORT_DESCRIPTION
-    "Plugin to test examples of the ODAPI and JSON interface for ODRAW"
-)
-set(LONG_DESCRIPTION
-    "meteo_rewind Plugin is used to test out the ODraw API and demonstrate how to use it successfully from another plugin"
-)
+set(VERBOSE_NAME "MeteoRewind")
+set(COMMON_NAME "MeteoRewind")
+set(TITLE_NAME "meteorewind")
+set(PACKAGE_CONTACT "Grzegorz Wojcik")
+set(PACKAGE "meteo_rewind_pi")
+set(SHORT_DESCRIPTION "Visualize weather history based on your saved GPX tracks.")
+set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind speed and direction, precipitation, storms, wave height, and more. Uses free OpenMeteo API to retrieve weather data and stores it on your device for offline access.")
 
 set(VERSION_MAJOR "1")
 set(VERSION_MINOR "0")
 set(VERSION_PATCH "358")
 set(VERSION_TWEAK "1")
-set(VERSION_DATE "15/01/2026") # DD/MM/YYYY format
+set(VERSION_DATE "28/03/2026") # DD/MM/YYYY format
 set(OCPN_MIN_VERSION "ov58")
 
 set(OCPN_API_VERSION_MAJOR "1")
@@ -85,6 +81,10 @@ set(OCPN_API_VERSION_MINOR "18")
 
 set(WX_VER "32")
 set(WX_VER_PATCH "8")
+
+set(ENV{WX_VER} ${WX_VER})
+
+set(GIT_REPOSITORY_SLUG "gregwojcik/meteo_rewind_pi")
 
 set(TP_COMMENT "  * Release using CI")
 
@@ -109,9 +109,7 @@ set(CLOUDSMITH_BASE_REPOSITORY "meteo_rewind") # without the pi
 set(CLOUDSMITH_USER "opencpn")
 # set(CLOUDSMITH_USER "jon-gough")
 
-set(XML_INFO_URL
-    "https://opencpn.org/wiki/dokuwiki/doku.php?id=opencpn:opencpn_user_manual:plugins:safety:odraw1.6_pi"
-)
+set(XML_INFO_URL "https://github.com/gregwojcik/meteo_rewind_pi")
 set(XML_SUMMARY ${SHORT_DESCRIPTION})
 set(XML_DESCRIPTION ${LONG_DESCRIPTION})
 
@@ -134,13 +132,13 @@ message(STATUS "${CMLOC}USE_GL: ${USE_GL}")
 
 if ("${CMAKE_BUILD_TYPE}" STREQUAL "")
   set(CMAKE_BUILD_TYPE
-      "Release"
-      CACHE STRING "Choose the type of build" FORCE
+	  "Release"
+	  CACHE STRING "Choose the type of build" FORCE
   )
 endif ("${CMAKE_BUILD_TYPE}" STREQUAL "")
 set_property(
   CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "" "Debug" "Release" "RelWithDebInfo"
-                                  "MinSizeRel"
+								  "MinSizeRel"
 )
 message(STATUS "${CMLOC}Build type: ${CMAKE_BUILD_TYPE}")
 
@@ -180,18 +178,23 @@ add_definitions(-DUSE_S57)
 
 # ---- Section Below - Add your project SET(SRCS and SET(HDRS  etc..
 
-set(SRCS src/tpControlDialogDef.cpp src/tpControlDialogImpl.cpp src/tpicons.cpp
-         src/tpJSON.cpp src/meteo_rewind_pi.cpp src/tpUtils.cpp
+set(SRCS 
+	src/tpControlDialogDef.cpp 
+	src/tpControlDialogImpl.cpp 
+	src/tpicons.cpp
+	src/tpJSON.cpp 
+	src/meteo_rewind_pi.cpp 
+	src/tpUtils.cpp
 )
 
 set(HDRS
-    include/meteo_rewind_pi.h
-    include/tpicons.h
-    include/tpControlDialogDef.h
-    include/tpControlDialogImpl.h
-    include/tpIconCombo.h
-    include/tpJSON.h
-    include/tpUtils.h
+	include/meteo_rewind_pi.h
+	include/tpicons.h
+	include/tpControlDialogDef.h
+	include/tpControlDialogImpl.h
+	include/tpIconCombo.h
+	include/tpJSON.h
+	include/tpUtils.h
 )
 
 add_definitions(-DPLUGIN_USE_SVG)
@@ -210,8 +213,8 @@ set(OD_JSON_SCHEMA_VALIDATOR ON)
 
 if (OD_JSON_SCHEMA_VALIDATOR)
   message(
-    STATUS
-      "${CMLOC}Using JSON Schema validation - warning this changes the 'flavour' of the executable and it may not be compatible with OpenCPN"
+	STATUS
+	  "${CMLOC}Using JSON Schema validation - warning this changes the 'flavour' of the executable and it may not be compatible with OpenCPN"
   )
   add_definitions(-DOD_JSON_SCHEMA_VALIDATOR)
   message(STATUS "${CMLOC}Adding JSON Schema validation")
@@ -222,8 +225,8 @@ if (OD_JSON_SCHEMA_VALIDATOR)
 
 else (OD_JSON_SCHEMA_VALIDATOR)
   message(
-    STATUS
-      "${CMLOC}Not using JSON Schema validation - warning invalid JSON 'may' cause unexpected crashes"
+	STATUS
+	  "${CMLOC}Not using JSON Schema validation - warning invalid JSON 'may' cause unexpected crashes"
   )
 endif (OD_JSON_SCHEMA_VALIDATOR)
 
@@ -259,8 +262,8 @@ if (NOT OCPN_FLATPAK_CONFIG)
   message(STATUS "${CMLOC}Adding target link libraries to ${PACKAGE_NAME}")
 
   if (WIN32)
-    add_subdirectory(opencpn-libs/WindowsHeaders)
-    target_link_libraries(${PACKAGE_NAME} windows::headers)
+	add_subdirectory(opencpn-libs/WindowsHeaders)
+	target_link_libraries(${PACKAGE_NAME} windows::headers)
   endif (WIN32)
 
   add_subdirectory(opencpn-libs/api-${OCPN_API_VERSION_MINOR})
@@ -290,33 +293,33 @@ add_definitions(-DTIXML_USE_STL)
 #
 
 if (UNIX
-    AND NOT APPLE
-    AND NOT QT_ANDRIOD
-    AND NOT OCPN_FLATPAK_CONFIG
-    AND NOT OCPN_FLATPAK_BUILD
+	AND NOT APPLE
+	AND NOT QT_ANDRIOD
+	AND NOT OCPN_FLATPAK_CONFIG
+	AND NOT OCPN_FLATPAK_BUILD
 )
   if (OD_JSON_SCHEMA_VALIDATOR)
-    # Change OS/ABI to be UNIX - System V to make it run with OCPN
-    set(lib_name lib${PACKAGE_NAME}.so)
-    message(STATUS "${CMLOC}lib-name: ${lib_name}")
-    find_file(elfedit elfedit)
-    if (NOT (${elfedit} STREQUAL "elfedit-NOTFOUND"))
-      message(STATUS "${CMLOC}Will ensure OS/ABI is set to 0 to match OCPN")
-      add_custom_command(
-        TARGET ${PACKAGE_NAME}
-        POST_BUILD
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-        COMMENT " Running post build action on ${lib_name}."
-        COMMAND
-          sh -c
-          'elfedit --input-osabi=Linux --output-osabi=none ${lib_name} || (echo 0) '
-      )
-    else (NOT (${elfedit} STREQUAL "elfedit-NOTFOUND"))
-      message(
-        STATUS
-          "${CMLOC}Cannot correct OS/ABI to match OCPN if it is generated incorrectly. Package binutils needed"
-      )
-    endif (NOT (${elfedit} STREQUAL "elfedit-NOTFOUND"))
+	# Change OS/ABI to be UNIX - System V to make it run with OCPN
+	set(lib_name lib${PACKAGE_NAME}.so)
+	message(STATUS "${CMLOC}lib-name: ${lib_name}")
+	find_file(elfedit elfedit)
+	if (NOT (${elfedit} STREQUAL "elfedit-NOTFOUND"))
+	  message(STATUS "${CMLOC}Will ensure OS/ABI is set to 0 to match OCPN")
+	  add_custom_command(
+		TARGET ${PACKAGE_NAME}
+		POST_BUILD
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+		COMMENT " Running post build action on ${lib_name}."
+		COMMAND
+		  sh -c
+		  'elfedit --input-osabi=Linux --output-osabi=none ${lib_name} || (echo 0) '
+	  )
+	else (NOT (${elfedit} STREQUAL "elfedit-NOTFOUND"))
+	  message(
+		STATUS
+		  "${CMLOC}Cannot correct OS/ABI to match OCPN if it is generated incorrectly. Package binutils needed"
+	  )
+	endif (NOT (${elfedit} STREQUAL "elfedit-NOTFOUND"))
   endif (OD_JSON_SCHEMA_VALIDATOR)
 endif (
   UNIX

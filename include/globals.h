@@ -1,8 +1,6 @@
 /******************************************************************************
- * $Id: meteo_rewind_pi.h,v 1.0 2015/01/28 01:54:37 jongough Exp $
- *
  * Project:  OpenCPN
- * Purpose:  OpenCPN General Drawing Plugin
+ * Purpose:  MeteoRewind Plugin
  * Author:   Jon Gough
  *
  ***************************************************************************
@@ -22,32 +20,18 @@
  *   You should have received a copy of the GNU General Public License     *
  *   along with this program; if not, write to the                         *
  *   Free Software Foundation, Inc.,                                       *
- *   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301,  USA.             *
+ *   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301,  USA.         *
  ***************************************************************************
  */
 #ifndef _TPGLOBALS_H_
 #define _TPGLOBALS_H_
 
 class tpicons;
-class tpControlDialogImpl;
 
 #define meteo_rewind_POSITION -1
 #define ID_NONE -1
-//    Constants for right click menus
-
-#define SELTYPE_UNKNOWN             0x0001
-#define SELTYPE_ODPOINT             0x0002
-#define SELTYPE_PATHSEGMENT         0x0004
-#define SELTYPE_PATHCREATE          0x0008
-#define SELTYPE_BOUNDARYLIST        0x0010
-#define SELTYPE_PIL                 0x0020
-#define TYPE_PATHMGR_PATH_DLG       0x0040
-#define TYPE_PATHMGR_POINT_DLG      0x0080
-#define TYPE_PATHMGR_LAYER_DLG      0x0100
-
 
 // Needed for ocpndc.cpp to compile. Normally would be in glChartCanvas.cpp
 extern float g_GLMinSymbolLineWidth;
-
 
 #endif

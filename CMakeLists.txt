@@ -20,7 +20,7 @@
 # - xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx                                       *
 # -----------------------------------------------------------------------------
 # Frontend2 Author: Jon Gough Meteo_rewind(TP) v1.0.352.0 09/12/2025 DD/MM/YYYY
-# format buildCI:yes useODAPI:yes validateJSON:yes
+# format buildCI:yes useODAPI:no validateJSON:yes
 # ---------------------------------------------------------------------------
 # -- When changing this file do NOT change the order of the sections.    -- ##
 # -- Make changes only between the section blocks identified             -- ##
@@ -178,23 +178,17 @@ add_definitions(-DUSE_S57)
 
 # ---- Section Below - Add your project SET(SRCS and SET(HDRS  etc..
 
-set(SRCS 
-	src/tpControlDialogDef.cpp 
-	src/tpControlDialogImpl.cpp 
+set(SRCS
 	src/tpicons.cpp
-	src/tpJSON.cpp 
-	src/meteo_rewind_pi.cpp 
+	src/meteo_rewind_pi.cpp
 	src/tpUtils.cpp
 )
 
 set(HDRS
 	include/meteo_rewind_pi.h
 	include/tpicons.h
-	include/tpControlDialogDef.h
-	include/tpControlDialogImpl.h
-	include/tpIconCombo.h
-	include/tpJSON.h
 	include/tpUtils.h
+	include/globals.h
 )
 
 add_definitions(-DPLUGIN_USE_SVG)
@@ -248,7 +242,6 @@ set(SRC ${SRCS} ${HDRS})
 # =============================================================
 
 include_directories(BEFORE ${PROJECT_SOURCE_DIR}/include)
-include_directories(BEFORE ${PROJECT_SOURCE_DIR}/ocpninclude)
 # Change target_sources to match your project needs.
 # ==============================================================
 
@@ -271,18 +264,6 @@ if (NOT OCPN_FLATPAK_CONFIG)
 
   add_subdirectory(opencpn-libs/tinyxml)
   target_link_libraries(${PACKAGE_NAME} ocpn::tinyxml)
-
-  add_subdirectory(opencpn-libs/odapi)
-  target_link_libraries(${PACKAGE_NAME} ocpn::odapi)
-
-  add_subdirectory(opencpn-libs/jsonlib)
-  target_link_libraries(${PACKAGE_NAME} ocpn::jsonlib)
-
-  add_subdirectory(opencpn-libs/wxJSON)
-  target_link_libraries(${PACKAGE_NAME} ocpn::wxjson)
-
-  add_subdirectory(opencpn-libs/plugin_dc)
-  target_link_libraries(${PACKAGE_NAME} ocpn::plugin-dc)
 
 endif (NOT OCPN_FLATPAK_CONFIG)
 

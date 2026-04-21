@@ -136,6 +136,7 @@ std::cout << x  << std::endl ; } while (0)
 #include <wx/timer.h>
 
 #include "globals.h"
+#include "mr_types.h"
 
 class meteo_rewind_pi : public opencpn_plugin_118
 {
@@ -173,6 +174,11 @@ public:
     bool MouseEventHook(wxMouseEvent &event);
     void SetCursorLatLon(double lat, double lon);
 
+    void SetColorScheme(PI_ColorScheme cs);
+    void SetCurrentViewPort(PlugIn_ViewPort &vp);
+    bool RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority = -1);
+    bool RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, int canvasIndex, int priority = -1);
+
     void appendOSDirSlash(wxString* pString);
     void SetToolbarTool(void);
     void ToggleToolbarIcon(void);
@@ -181,6 +187,12 @@ public:
     bool     eventsEnabled;
     bool     m_btpDialog;
     int      m_meteo_rewind_button_id;
+
+    PI_ColorScheme   m_color_scheme;
+    PlugIn_ViewPort  m_current_vp;
+    bool             m_viewport_valid;
+
+    Tracks           m_tracks;
 
 private:
     void OnTimer(wxTimerEvent& ev);

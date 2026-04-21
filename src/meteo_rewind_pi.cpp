@@ -37,11 +37,21 @@
 
 #include <wx/aui/aui.h>
 
+#ifdef __OCPN__ANDROID__
+#include "qopengl.h"
+#else
+#ifdef _WIN32
+#include <windows.h>
+#endif
+#include <GL/gl.h>
+#endif
+
 #include "meteo_rewind_pi.h"
 #include "version.h"
 #include "wxWTranslateCatalog.h"
 
 #include "tpicons.h"
+#include "mr_gpx_parser.h"
 
 #ifndef DECL_EXP
 #ifdef __WXMSW__
@@ -127,6 +137,8 @@ int meteo_rewind_pi::Init(void)
     m_btpDialog = false;
     m_cursor_lat = 0.0;
     m_cursor_lon = 0.0;
+    m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
+    m_viewport_valid = false;
 
     eventsEnabled = true;
 
@@ -157,16 +169,32 @@ int meteo_rewind_pi::Init(void)
 #endif
 
     return (
-        WANTS_CURSOR_LATLON    |
-        WANTS_TOOLBAR_CALLBACK |
-        INSTALLS_TOOLBAR_TOOL  |
-        WANTS_LATE_INIT        |
-        WANTS_MOUSE_EVENTS
+        // WANTS_CURSOR_LATLON          |
+        // WANTS_TOOLBAR_CALLBACK       |
+        // INSTALLS_TOOLBAR_TOOL        |
+        WANTS_LATE_INIT              |
+        // WANTS_MOUSE_EVENTS           |
+        WANTS_OPENGL_OVERLAY_CALLBACK|
+        WANTS_OVERLAY_CALLBACK
     );
 }
 
 void meteo_rewind_pi::LateInit(void)
 {
+    // Temporary path for test GPX file
+    wxFileName f(wxString::FromUTF8(__FILE__));
+    f.AppendDir("..");
+    f.SetFullName("gpx_example.gpx");
+    f.Normalize();
+    
+    const std::string test_gpx = f.GetFullPath().ToStdString();
+
+    MrGpxParser parser;
+    bool ok = parser.Parse(test_gpx, m_tracks);
+
+    if (!ok) {
+        wxLogMessage("MeteoRewind: [GPX] Parse failed.");
+    }
 }
 
 bool meteo_rewind_pi::DeInit(void)
@@ -304,6 +332,46 @@ void meteo_rewind_pi::LoadConfig()
     if (pConf) {
         pConf->SetPath( wxS("/Settings/meteo_rewind_pi") );
     }
+}
+
+void meteo_rewind_pi::SetColorScheme(PI_ColorScheme cs)
+{
+    m_color_scheme = cs;
+    RequestRefresh(m_parent_window);
+}
+
+void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
+{
+    m_current_vp = vp;
+    m_viewport_valid = true;
+}
+
+bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext,
+                                                 PlugIn_ViewPort *vp,
+                                                 int canvasIndex,
+                                                 int priority)
+{
+    if (!m_btpDialog || m_tracks.tracks.empty())
+        return false;
+
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glPushMatrix();
+
+    // TODO: draw track and tooltips
+
+    glPopMatrix();
+    glPopAttrib();
+    return true;
+}
+
+bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc,
+                                               PlugIn_ViewPort *vp,
+                                               int canvasIndex,
+                                               int priority)
+{
+    // DC fallback — non-OpenGL rendering
+    // TODO: draw simplified track here
+    return false;
 }
 
 void meteo_rewind_pi::OnTimer(wxTimerEvent& ev)

@@ -120,7 +120,7 @@ set(XML_DESCRIPTION ${LONG_DESCRIPTION})
 
 option(PLUGIN_USE_SVG "Use SVG graphics" ON)
 
-set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
 
 # Use local version of GLU library requires libs/glu directory
 set(USE_LOCAL_GLU FALSE)
@@ -182,6 +182,8 @@ set(SRCS
 	src/tpicons.cpp
 	src/meteo_rewind_pi.cpp
 	src/tpUtils.cpp
+	src/mr_gpx_parser.cpp
+	src/vendor/tinyxml2.cpp
 )
 
 set(HDRS
@@ -189,6 +191,8 @@ set(HDRS
 	include/tpicons.h
 	include/tpUtils.h
 	include/globals.h
+	include/mr_types.h
+	include/mr_gpx_parser.h
 )
 
 add_definitions(-DPLUGIN_USE_SVG)
@@ -242,6 +246,7 @@ set(SRC ${SRCS} ${HDRS})
 # =============================================================
 
 include_directories(BEFORE ${PROJECT_SOURCE_DIR}/include)
+include_directories(BEFORE ${PROJECT_SOURCE_DIR}/src/vendor)
 # Change target_sources to match your project needs.
 # ==============================================================
 

@@ -190,10 +190,10 @@ void meteo_rewind_pi::LateInit(void)
     const std::string test_gpx = f.GetFullPath().ToStdString();
 
     MrGpxParser parser;
-    bool ok = parser.Parse(test_gpx, m_tracks);
+    GpxParseError status = parser.Parse(test_gpx, m_tracks);
 
-    if (!ok) {
-        wxLogMessage("MeteoRewind: [GPX] Parse failed.");
+    if (status != GpxParseError::OK) {
+        wxLogMessage("MeteoRewind: [GPX] Parse failed with error code: %d", static_cast<int>(status));
     }
 }
 

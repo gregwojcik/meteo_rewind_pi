@@ -36,7 +36,7 @@ std::time_t MrGpxParser::ParseTimestamp(const char* str)
 }
 
 /* Main function to parse GPX file */
-bool MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks)
+GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks)
 {
     out_tracks.tracks.clear();
 
@@ -46,14 +46,14 @@ bool MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks)
     
     if (err != tinyxml2::XML_SUCCESS) {
         wxLogMessage("MeteoRewind [GPX]: cannot open file: %s", file_path.c_str());
-        return false;
+        return (err == tinyxml2::XML_ERROR_FILE_NOT_FOUND) ? GpxParseError::FILE_NOT_FOUND : GpxParseError::XML_MALFORMED;
     }
 
     // get the root <gpx> element
     tinyxml2::XMLElement* root = doc.RootElement();
     if (!root) {
         wxLogMessage("MeteoRewind [GPX]: no root element");
-        return false;
+        return GpxParseError::XML_MALFORMED;
     }
 
     // iterate <trk> -> <trkseg> -> <trkpt>
@@ -84,8 +84,9 @@ bool MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks)
                 // <ele>
                 tinyxml2::XMLElement* ele = trkpt->FirstChildElement("ele");
                 
-                if (ele && ele->GetText())
+                if (ele && ele->GetText()) {
                     point.elevation = atof(ele->GetText());
+                }
 
                 // <time>
                 tinyxml2::XMLElement* time_el = trkpt->FirstChildElement("time");
@@ -122,7 +123,7 @@ bool MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks)
     // check if any tracks were loaded
     if (out_tracks.tracks.empty()) {
         wxLogMessage("MeteoRewind [GPX]: no tracks found in file");
-        return false;
+        return GpxParseError::NO_TRACKS;
     }
 
     // log summary
@@ -135,5 +136,5 @@ bool MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks)
                  total_pts,
                  file_path.c_str());
 
-    return true;
+    return GpxParseError::OK;
 }

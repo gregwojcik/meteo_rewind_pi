@@ -4,9 +4,16 @@
 #include "mr_types.h"
 #include <string>
 
+enum class GpxParseError {
+    OK = 0,
+    FILE_NOT_FOUND,
+    XML_MALFORMED,
+    NO_TRACKS,
+};
+
 class MrGpxParser {
 public:
-    bool Parse(const std::string& file_path, Tracks& out_tracks);
+    GpxParseError Parse(const std::string& file_path, Tracks& out_tracks);
 
 private:
     std::time_t ParseTimestamp(const char* str);

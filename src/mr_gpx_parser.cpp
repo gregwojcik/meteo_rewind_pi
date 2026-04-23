@@ -7,6 +7,7 @@
 #include "tinyxml2.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 
@@ -76,6 +77,8 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
         /* Loop 2 - iterates over all <trkseg> elements */
         for (tinyxml2::XMLElement* seg = trk->FirstChildElement("trkseg"); seg; seg = seg->NextSiblingElement("trkseg"))
         {
+            TrackSegment segment;
+            segment.name = "Segment " + std::to_string(track.segments.size() + 1);
 
             /* Loop 3 - iterates over all <trkpt> elements */
             for (tinyxml2::XMLElement* trkpt = seg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
@@ -120,13 +123,16 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
                     continue;
                 }
 
-                // add point to track
-                track.points.push_back(point);
+                // add: TrackPoint to segment.points
+                segment.points.push_back(std::move(point));
             }
+
+            // add: TrackSegment to track.segments
+            track.segments.push_back(std::move(segment));
         }
 
-        // add track to tracks if it's not empty
-        if (!track.points.empty()) {
+        // add: Track to out_tracks.tracks - only if track has at least one segment
+        if (!track.segments.empty()) {
             out_tracks.tracks.push_back(std::move(track));
         }
     }

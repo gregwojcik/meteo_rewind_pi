@@ -4,9 +4,10 @@
 #include <ctime>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <vector>
 
-// WeatherData - interpolated weather parameters for a single track point.
+// WeatherData - interpolated weather parameters for a single track point
 struct WeatherData {
 
     // Historical - atmospheric
@@ -35,7 +36,7 @@ struct WeatherData {
     double ocean_current_direction = std::numeric_limits<double>::quiet_NaN();
 };
 
-// Weather24h - historical weather data for a 24-hour period for a track point.
+// Weather24h - historical weather data for a 24-hour period for a track point
 struct Weather24h {
 
     std::vector<std::time_t> times;
@@ -69,38 +70,39 @@ struct Weather24h {
     int utc_offset_seconds = 0;
 };
 
-// TrackPoint - a single GPS point.
+// TrackPoint - a single GPS point
 struct TrackPoint {
 
     // Populated by GPX Parser
-    size_t      point_id   = 0;
     double      lat        = std::numeric_limits<double>::quiet_NaN();
     double      lon        = std::numeric_limits<double>::quiet_NaN();
     double      elevation  = std::numeric_limits<double>::quiet_NaN();
     std::time_t timestamp  = 0;
-    std::string date       = "";
-    std::string time       = "";
 
     // Populated by Network Fetcher
-    bool is_land     = false;  
-    bool is_relevant = false; 
+    bool is_land     = false;
+    bool is_relevant = false;
 
-    // Populated by interpolated API weather data
-    WeatherData weather;
-    bool        has_weather = false;
+    // Populated by interpolated API weather data (nullptr = no data)
+    std::unique_ptr<WeatherData> weather;
 
-    // Populated on user click
-    Weather24h  weather_24h;
-    bool        has_24h = false;
+    // Populated on user click (nullptr = not fetched)
+    std::unique_ptr<Weather24h> weather_24h;
 };
 
-// Track - ordered collection of TrackPoints from a GPX <trk> element. <trkseg> and <trkpt> are flattened.
-struct Track {
+// TrackSegment - an ordered collection of TrackPoints from a single GPX <trkseg> element
+struct TrackSegment {
     std::string name;
     std::vector<TrackPoint> points;
 };
 
-// Tracks - container for all tracks from a GPX file.
+// Track - a named route from a GPX <trk> element, has one or more segments
+struct Track {
+    std::string name;
+    std::vector<TrackSegment> segments;
+};
+
+// Tracks - top-level container for all tracks parsed from a GPX file
 struct Tracks {
     std::vector<Track> tracks;
 };

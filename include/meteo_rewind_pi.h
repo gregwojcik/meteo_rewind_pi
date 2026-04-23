@@ -193,6 +193,7 @@ public:
     bool             m_viewport_valid;
 
     Tracks           m_tracks;
+    GpxParseStats    m_stats;
 
 private:
     void OnTimer(wxTimerEvent& ev);

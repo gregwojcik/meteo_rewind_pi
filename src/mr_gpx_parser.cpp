@@ -4,6 +4,7 @@
 #endif
 
 #include "mr_gpx_parser.h"
+#include "globals.h"
 #include "tinyxml2.h"
 
 #include <algorithm>
@@ -38,7 +39,7 @@ std::time_t MrGpxParser::ParseTimestamp(const char* str)
 }
 
 /* Main function to parse GPX file */
-GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks)
+GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks, GpxParseStats& stats)
 {
     out_tracks.tracks.clear();
 
@@ -64,12 +65,19 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
     {
         Track track;
 
-        // get track name if available, if not then create based on actual number of tracks
+        // --- <name> ---
         tinyxml2::XMLElement* name_el = trk->FirstChildElement("name");
+        const char* raw_name = name_el ? name_el->GetText() : nullptr;
         
-        if (name_el && name_el->GetText()) {
-            track.name = name_el->GetText();
-        }
+        if (raw_name) {
+            if (strlen(raw_name) > MAX_TRACK_NAME_LENGTH) {
+                wxLogWarning("MeteoRewind [GPX]: Track name too long : %s", raw_name);
+                track.name = std::string(raw_name).substr(0, MAX_TRACK_NAME_LENGTH);
+            }
+            else {
+                track.name = raw_name;
+            }
+        }   
         else {
             track.name = "Track " + std::to_string(out_tracks.tracks.size() + 1);
         }
@@ -84,11 +92,12 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
             for (tinyxml2::XMLElement* trkpt = seg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
             {
                 TrackPoint point;
+                stats.points_raw++;
 
                 // --- <lat> / <lon> ---
                 if (trkpt->QueryDoubleAttribute("lat", &point.lat) != tinyxml2::XML_SUCCESS ||
                     trkpt->QueryDoubleAttribute("lon", &point.lon) != tinyxml2::XML_SUCCESS) {
-                    wxLogWarning("MeteoRewind [GPX]: (!) Skipping point : (missing lat/lon)");
+                    stats.skipped_missing_latlon++;
                     continue;
                 }
 
@@ -96,15 +105,18 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
                 if (!std::isfinite(point.lat) || !std::isfinite(point.lon) ||
                     point.lat < -90.0  || point.lat > 90.0 ||
                     point.lon < -180.0 || point.lon > 180.0) {
-                    wxLogWarning("MeteoRewind [GPX]: (!) Skipping point : (invalid coordinates: lat=%f, lon=%f)", point.lat, point.lon);
+                    stats.skipped_invalid_coords++;
                     continue;
                 }
 
                 // --- <ele> ---
                 tinyxml2::XMLElement* ele = trkpt->FirstChildElement("ele");
 
-                if (ele && (ele->QueryDoubleText(&point.elevation) != tinyxml2::XML_SUCCESS)) {
-                    wxLogWarning("MeteoRewind [GPX]: No Value : (elevation - leaving as NaN)");
+                if (ele) {
+                    double elevation;
+                    if (ele->QueryDoubleText(&elevation) == tinyxml2::XML_SUCCESS) {
+                        point.elevation = elevation;
+                    }
                 }
 
                 // --- <time> ---
@@ -112,46 +124,64 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
                 const char* time_str = time_el ? time_el->GetText() : nullptr;
 
                 if (!time_str) {
-                    wxLogWarning("MeteoRewind [GPX]: (!) Skipping point : (missing time)");
+                    stats.skipped_missing_time++;
                     continue;
                 }
 
                 point.timestamp = ParseTimestamp(time_str);
 
                 if (point.timestamp == 0) {
-                    wxLogWarning("MeteoRewind [GPX]: (!) Skipping point : (time parse error)");
+                    stats.skipped_time_parse_error++;
                     continue;
+                }
+
+                // check for monotonic timestamp
+                if (!segment.points.empty()) {
+                    if (point.timestamp <= segment.points.back().timestamp) {
+                        stats.skipped_not_monotonic++;
+                        continue;
+                    }
                 }
 
                 // add: TrackPoint to segment.points
                 segment.points.push_back(std::move(point));
+                stats.points_count++;
             }
 
             // add: TrackSegment to track.segments
             track.segments.push_back(std::move(segment));
+            stats.segments_count++;
         }
 
         // add: Track to out_tracks.tracks - only if track has at least one segment
         if (!track.segments.empty()) {
             out_tracks.tracks.push_back(std::move(track));
+            stats.tracks_count++;
         }
     }
 
-    // check if any tracks were loaded
+    /* Check if any tracks were loaded */
     if (out_tracks.tracks.empty()) {
-        wxLogMessage("MeteoRewind [GPX]: no tracks found in file");
+        wxLogMessage("MeteoRewind [GPX]: (!!!) No Tracks Found in File");
         return GpxParseError::NO_TRACKS;
     }
 
-    // log summary
-    int total_pts = 0;
-    for (const Track& t : out_tracks.tracks)
-        total_pts += static_cast<int>(t.points.size());
 
-    wxLogMessage("MeteoRewind [GPX]: loaded %d track(s), %d point(s) from %s",
-                 static_cast<int>(out_tracks.tracks.size()),
-                 total_pts,
-                 file_path.c_str());
+    /* Statistics */
+    wxLogMessage("MeteoRewind [GPX]: Parsed OK - tracks=%d, segments=%d, points=%d (raw=%d)",
+                 stats.tracks_count,
+                 stats.segments_count,
+                 stats.points_count,
+                 stats.points_raw
+                );
+
+    wxLogMessage("MeteoRewind [GPX]: Skipped: missing_latlon=%d, invalid_coords=%d, missing_time=%d, time_parse_error=%d, not_monotonic=%d",
+                 stats.skipped_missing_latlon,
+                 stats.skipped_invalid_coords,
+                 stats.skipped_missing_time,
+                 stats.skipped_time_parse_error,
+                 stats.skipped_not_monotonic
+                );
 
     return GpxParseError::OK;
 }

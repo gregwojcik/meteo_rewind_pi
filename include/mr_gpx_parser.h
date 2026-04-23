@@ -13,7 +13,7 @@ enum class GpxParseError {
 
 class MrGpxParser {
 public:
-    GpxParseError Parse(const std::string& file_path, Tracks& out_tracks);
+    GpxParseError Parse(const std::string& file_path, Tracks& out_tracks, GpxParseStats& out_stats);
 
 private:
     std::time_t ParseTimestamp(const char* str);

@@ -107,4 +107,23 @@ struct Tracks {
     std::vector<Track> tracks;
 };
 
+// GpxParseStats - statistics of single GPX file parsing
+struct GpxParseStats {
+
+    // Point counts
+    int points_raw   = 0;
+    int points_count = 0;
+
+    // Track / Segment counts
+    int tracks_count   = 0;
+    int segments_count = 0;
+
+    // Rejection reasons
+    int skipped_missing_latlon   = 0;
+    int skipped_invalid_coords   = 0;
+    int skipped_missing_time     = 0;
+    int skipped_time_parse_error = 0;
+    int skipped_not_monotonic    = 0;
+};
+
 #endif  // _MR_TYPES_H_

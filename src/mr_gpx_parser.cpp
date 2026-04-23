@@ -6,6 +6,7 @@
 #include "mr_gpx_parser.h"
 #include "tinyxml2.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <ctime>
 
@@ -40,23 +41,24 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
 {
     out_tracks.tracks.clear();
 
-    // load XML file
+    /* Load GPX file and get root element */
     tinyxml2::XMLDocument doc;
     tinyxml2::XMLError err = doc.LoadFile(file_path.c_str());
     
     if (err != tinyxml2::XML_SUCCESS) {
-        wxLogMessage("MeteoRewind [GPX]: cannot open file: %s", file_path.c_str());
+        wxLogMessage("MeteoRewind [GPX]: (!!!) Cannot Open File: %s", file_path.c_str());
         return (err == tinyxml2::XML_ERROR_FILE_NOT_FOUND) ? GpxParseError::FILE_NOT_FOUND : GpxParseError::XML_MALFORMED;
     }
 
-    // get the root <gpx> element
     tinyxml2::XMLElement* root = doc.RootElement();
+
     if (!root) {
-        wxLogMessage("MeteoRewind [GPX]: no root element");
+        wxLogMessage("MeteoRewind [GPX]: (!!!) No Root Element in file");
         return GpxParseError::XML_MALFORMED;
     }
 
-    // iterate <trk> -> <trkseg> -> <trkpt>
+
+    /* Loop 1 - iterates over all <trk> elements */
     for (tinyxml2::XMLElement* trk = root->FirstChildElement("trk"); trk; trk = trk->NextSiblingElement("trk"))
     {
         Track track;
@@ -71,43 +73,52 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
             track.name = "Track " + std::to_string(out_tracks.tracks.size() + 1);
         }
 
+        /* Loop 2 - iterates over all <trkseg> elements */
         for (tinyxml2::XMLElement* seg = trk->FirstChildElement("trkseg"); seg; seg = seg->NextSiblingElement("trkseg"))
         {
+
+            /* Loop 3 - iterates over all <trkpt> elements */
             for (tinyxml2::XMLElement* trkpt = seg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
             {
                 TrackPoint point;
 
-                // <lat> / <lon>
-                point.lat = atof(trkpt->Attribute("lat"));
-                point.lon = atof(trkpt->Attribute("lon"));
+                // --- <lat> / <lon> ---
+                if (trkpt->QueryDoubleAttribute("lat", &point.lat) != tinyxml2::XML_SUCCESS ||
+                    trkpt->QueryDoubleAttribute("lon", &point.lon) != tinyxml2::XML_SUCCESS) {
+                    wxLogWarning("MeteoRewind [GPX]: (!) Skipping point : (missing lat/lon)");
+                    continue;
+                }
 
-                // <ele>
+                // check if latitude and longitude are valid
+                if (!std::isfinite(point.lat) || !std::isfinite(point.lon) ||
+                    point.lat < -90.0  || point.lat > 90.0 ||
+                    point.lon < -180.0 || point.lon > 180.0) {
+                    wxLogWarning("MeteoRewind [GPX]: (!) Skipping point : (invalid coordinates: lat=%f, lon=%f)", point.lat, point.lon);
+                    continue;
+                }
+
+                // --- <ele> ---
                 tinyxml2::XMLElement* ele = trkpt->FirstChildElement("ele");
-                
-                if (ele && ele->GetText()) {
-                    point.elevation = atof(ele->GetText());
+
+                if (ele && (ele->QueryDoubleText(&point.elevation) != tinyxml2::XML_SUCCESS)) {
+                    wxLogWarning("MeteoRewind [GPX]: No Value : (elevation - leaving as NaN)");
                 }
 
-                // <time>
+                // --- <time> ---
                 tinyxml2::XMLElement* time_el = trkpt->FirstChildElement("time");
-                
-                if (time_el && time_el->GetText()) {
-                    const char* time_str = time_el->GetText();
-                    point.timestamp = ParseTimestamp(time_str);
-                    
-                    // extract date and time from <time>
-                    if (point.timestamp != 0) {
-                        std::string raw_time(time_str);
-                        
-                        if (raw_time.length() >= 16) {
-                            point.date = raw_time.substr(0, 10); // "YYYY-MM-DD"
-                            point.time = raw_time.substr(11, 5); // "HH:MM"
-                        }
-                    }
+                const char* time_str = time_el ? time_el->GetText() : nullptr;
+
+                if (!time_str) {
+                    wxLogWarning("MeteoRewind [GPX]: (!) Skipping point : (missing time)");
+                    continue;
                 }
 
-                // set point id as current size of track.points
-                point.point_id = track.points.size();
+                point.timestamp = ParseTimestamp(time_str);
+
+                if (point.timestamp == 0) {
+                    wxLogWarning("MeteoRewind [GPX]: (!) Skipping point : (time parse error)");
+                    continue;
+                }
 
                 // add point to track
                 track.points.push_back(point);

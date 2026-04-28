@@ -183,21 +183,6 @@ int meteo_rewind_pi::Init(void)
 
 void meteo_rewind_pi::LateInit(void)
 {
-    // Temporary path for test GPX file
-    wxFileName f(wxString::FromUTF8(__FILE__));
-    f.AppendDir("..");
-    f.SetFullName("gpx_example.gpx");
-    f.Normalize();
-    
-    const std::string test_gpx = f.GetFullPath().ToStdString();
-
-    MrGpxParser parser;
-
-    GpxParseError status = parser.Parse(test_gpx, m_tracks, m_stats);
-
-    if (status != GpxParseError::OK) {
-        wxLogMessage("MeteoRewind: [GPX] Parse failed with error code: %d", static_cast<int>(status));
-    }
 }
 
 bool meteo_rewind_pi::DeInit(void)

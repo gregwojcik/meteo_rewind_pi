@@ -2,6 +2,8 @@
 #define MR_CONTROL_DIALOG_H
 
 #include <wx/dialog.h>
+#include <wx/button.h>
+#include <wx/textctrl.h>
 
 class meteo_rewind_pi;
 
@@ -13,7 +15,15 @@ public:
 private:
     meteo_rewind_pi* m_plugin;
 
+    wxString m_gpx_filepath;
+    
+    wxTextCtrl* m_txt_filepath;
+    wxButton* m_btn_parse;
+
     void OnClose(wxCloseEvent& event);
+
+    void OnImportGpx(wxCommandEvent& event);
+    void OnParseFile(wxCommandEvent& event);
 };
 
 #endif // MR_CONTROL_DIALOG_H

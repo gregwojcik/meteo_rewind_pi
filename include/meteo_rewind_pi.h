@@ -135,7 +135,6 @@ std::cout << x  << std::endl ; } while (0)
 #include <wx/fileconf.h>
 #include <wx/timer.h>
 
-#include "globals.h"
 #include "mr_types.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
@@ -196,6 +195,7 @@ public:
 
     Tracks           m_tracks;
     GpxParseStats    m_stats;
+    MrControlDialog* m_control_dialog;
 
 private:
     void OnTimer(wxTimerEvent& ev);

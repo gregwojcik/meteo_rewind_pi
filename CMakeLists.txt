@@ -191,7 +191,7 @@ set(HDRS
 	include/meteo_rewind_pi.h
 	include/tpicons.h
 	include/tpUtils.h
-	include/globals.h
+	include/mr_globals.h
 	include/mr_types.h
 	include/mr_gpx_parser.h
 	include/mr_control_dialog.h

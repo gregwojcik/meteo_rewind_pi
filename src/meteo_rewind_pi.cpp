@@ -52,6 +52,7 @@
 
 #include "tpicons.h"
 #include "mr_gpx_parser.h"
+#include "mr_control_dialog.h"
 
 #ifndef DECL_EXP
 #ifdef __WXMSW__
@@ -139,6 +140,7 @@ int meteo_rewind_pi::Init(void)
     m_cursor_lon = 0.0;
     m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
     m_viewport_valid = false;
+    m_control_dialog = nullptr;
 
     eventsEnabled = true;
 
@@ -200,7 +202,15 @@ void meteo_rewind_pi::LateInit(void)
 
 bool meteo_rewind_pi::DeInit(void)
 {
-    if (m_pTPConfig) SaveConfig();
+    if (m_control_dialog) {
+        m_control_dialog->Close(true);
+        m_control_dialog->Destroy();
+        m_control_dialog = nullptr;
+    }
+    if (m_pTPConfig) {
+        SaveConfig();
+    }
+    
     return true;
 }
 
@@ -313,9 +323,17 @@ void meteo_rewind_pi::ToggleToolbarIcon( void )
     if (m_btpDialog) {
         m_btpDialog = false;
         SetToolbarItemState( m_meteo_rewind_button_id, false );
-    } else {
+        if (m_control_dialog) {
+            m_control_dialog->Hide();
+        }
+    } 
+    else {
         m_btpDialog = true;
         SetToolbarItemState( m_meteo_rewind_button_id, true );
+        if (!m_control_dialog) {
+            m_control_dialog = new MrControlDialog(m_parent_window, this);
+        }
+        m_control_dialog->Show();
     }
 }
 

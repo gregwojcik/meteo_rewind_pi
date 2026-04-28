@@ -137,6 +137,8 @@ std::cout << x  << std::endl ; } while (0)
 
 #include "globals.h"
 #include "mr_types.h"
+#include "mr_globals.h"
+#include "mr_control_dialog.h"
 
 class meteo_rewind_pi : public opencpn_plugin_118
 {

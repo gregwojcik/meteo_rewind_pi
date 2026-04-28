@@ -184,6 +184,7 @@ set(SRCS
 	src/tpUtils.cpp
 	src/mr_gpx_parser.cpp
 	src/vendor/tinyxml2.cpp
+	src/mr_control_dialog.cpp
 )
 
 set(HDRS
@@ -193,6 +194,7 @@ set(HDRS
 	include/globals.h
 	include/mr_types.h
 	include/mr_gpx_parser.h
+	include/mr_control_dialog.h
 )
 
 add_definitions(-DPLUGIN_USE_SVG)

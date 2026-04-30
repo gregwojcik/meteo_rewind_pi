@@ -171,12 +171,12 @@ int meteo_rewind_pi::Init(void)
 #endif
 
     return (
-        // WANTS_CURSOR_LATLON          |
-        // WANTS_TOOLBAR_CALLBACK       |
-        // INSTALLS_TOOLBAR_TOOL        |
-        WANTS_LATE_INIT              |
-        // WANTS_MOUSE_EVENTS           |
-        WANTS_OPENGL_OVERLAY_CALLBACK|
+        //WANTS_CURSOR_LATLON            |
+        WANTS_TOOLBAR_CALLBACK           |
+        INSTALLS_TOOLBAR_TOOL            |
+        //WANTS_LATE_INIT                |
+        //WANTS_MOUSE_EVENTS             |
+        WANTS_OPENGL_OVERLAY_CALLBACK    |
         WANTS_OVERLAY_CALLBACK
     );
 }
@@ -350,21 +350,64 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
     m_viewport_valid = true;
 }
 
-bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext,
-                                                 PlugIn_ViewPort *vp,
-                                                 int canvasIndex,
-                                                 int priority)
-{
-    if (!m_btpDialog || m_tracks.tracks.empty())
-        return false;
+bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority){
+
+    // check if rendering is safe and on correct layer
+    if (!m_btpDialog || m_tracks.tracks.empty() || !vp || !vp->bValid) return false;
+    if (priority != OVERLAY_LEGACY) return false;
 
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glPushMatrix();
 
-    // TODO: draw track and tooltips
+    // opengl setup
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_LINE_SMOOTH);
+    glLineWidth(2.0f);
+    glPointSize(5.0f);
+
+    /* Tracks Visualization */
+    for (size_t t = 0; t < m_tracks.tracks.size(); t++) {
+        const auto& track = m_tracks.tracks[t];
+
+        for (const auto& segment : track.segments) {
+            const auto& pts = segment.points;
+
+            if (pts.empty()) continue;
+
+            GLubyte r = 0, g = 0, b = 0;
+
+            // draw points
+            glColor4ub(r, g, b, 200);
+            glBegin(GL_POINTS);
+
+            for (size_t i = 0; i < pts.size(); i++) {
+                wxPoint pp;
+                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
+                glVertex2i(pp.x, pp.y);
+            }
+
+            glEnd();
+
+            // draw lines
+            glColor4ub(r, g, b, 200);
+            glBegin(GL_LINES);
+
+            for (size_t i = 0; i + 1 < pts.size(); i++) {
+                wxPoint p0, p1;
+                GetCanvasPixLL(vp, &p0, pts[i].lat, pts[i].lon);
+                GetCanvasPixLL(vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
+                glVertex2i(p0.x, p0.y);
+                glVertex2i(p1.x, p1.y);
+            }
+
+            glEnd();
+        }
+    }
 
     glPopMatrix();
     glPopAttrib();
+
     return true;
 }
 

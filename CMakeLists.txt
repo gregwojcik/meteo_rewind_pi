@@ -184,6 +184,7 @@ set(SRCS
 	src/tpUtils.cpp
 	src/mr_gpx_parser.cpp
 	src/mr_control_dialog.cpp
+	src/mr_weather_fetcher.cpp
 )
 
 set(HDRS
@@ -194,6 +195,7 @@ set(HDRS
 	include/mr_types.h
 	include/mr_gpx_parser.h
 	include/mr_control_dialog.h
+	include/mr_weather_fetcher.h
 )
 
 add_definitions(-DPLUGIN_USE_SVG)

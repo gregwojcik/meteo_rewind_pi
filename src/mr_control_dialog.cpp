@@ -11,7 +11,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
     : wxDialog(parent, wxID_ANY, _("MeteoRewind"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
       m_plugin(plugin),
       m_txt_filepath(nullptr),
-      m_btn_parse(nullptr)
+      m_btn_parse(nullptr),
+      m_btn_try_api(nullptr)
 {
     /* Create main sizer */
     wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
@@ -59,12 +60,24 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
         8
     );
 
+    // try api button
+    m_btn_try_api = new wxButton(this, wxID_ANY, wxT("Try API"));
+    main_sizer->Add(
+        m_btn_try_api,
+        0,
+        wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM,
+        8
+    );
+
     SetSizerAndFit(main_sizer);
 
     /* Bind events */
-    Bind(wxEVT_CLOSE_WINDOW, &MrControlDialog::OnClose, this);
     btn_import->Bind(wxEVT_BUTTON, &MrControlDialog::OnImportGpx, this);
     m_btn_parse->Bind(wxEVT_BUTTON, &MrControlDialog::OnParseFile, this);
+    m_btn_try_api->Bind(wxEVT_BUTTON, &MrControlDialog::OnTryApi, this);
+
+    Bind(wxEVT_CLOSE_WINDOW, &MrControlDialog::OnClose, this);
+    Bind(EVT_FETCH_COMPLETE, &MrControlDialog::OnFetchComplete, this);
 }
 
 MrControlDialog::~MrControlDialog()
@@ -126,5 +139,22 @@ void MrControlDialog::OnParseFile(wxCommandEvent& event)
             default:                            msg = wxT("Unknown error"); break;
         }
         wxLogMessage("MeteoRewind: [UI] ERROR parsing GPX: %s", msg.c_str());
+    }
+}
+
+void MrControlDialog::OnTryApi(wxCommandEvent& event)
+{
+    m_fetcher.TryFetch(this);
+}
+
+void MrControlDialog::OnFetchComplete(wxCommandEvent& event)
+{
+    int http_code = event.GetInt();
+    wxString http_body = event.GetString();
+
+    if (http_code > 0) {
+        wxLogMessage("MeteoRewind: [NET] Response (%d): %s", http_code, http_body);
+    } else {
+        wxLogMessage("MeteoRewind: [NET] FAILED: %s", http_body);
     }
 }

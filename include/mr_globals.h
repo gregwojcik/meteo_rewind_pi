@@ -1,5 +1,5 @@
-#ifndef _TPGLOBALS_H_
-#define _TPGLOBALS_H_
+#ifndef _MR_GLOBALS_H_
+#define _MR_GLOBALS_H_
 
 class tpicons;
 
@@ -11,4 +11,4 @@ class tpicons;
 // Needed for ocpndc.cpp to compile. Normally would be in glChartCanvas.cpp
 extern float g_GLMinSymbolLineWidth;
 
-#endif
+#endif // MR_GLOBALS_H

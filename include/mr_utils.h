@@ -23,12 +23,21 @@
  *   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301,  USA.         *
  **************************************************************************/
 
-#ifndef ODUTILS_H
-#define ODUTILS_H
+#ifndef MR_UTILS_H
+#define MR_UTILS_H
+
+#include <string>
+#include <wx/datetime.h>
+#include "version.h"
 
 const wxChar *ParseGPXDateTime(wxDateTime &dt, const wxChar *datetime);
-wxString      GetUUID(void);
-int           GetRandomNumber(int range_min, int range_max);
-void          checkGlError(const char* op, const char* filename, int linenumber);
 
-#endif
+wxString GetUUID(void);
+
+int GetRandomNumber(int range_min, int range_max);
+
+void checkGlError(const char* op, const char* filename, int linenumber);
+
+const char* GetUserAgent();
+
+#endif // MR_UTILS_H

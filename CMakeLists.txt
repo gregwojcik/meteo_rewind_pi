@@ -181,7 +181,7 @@ add_definitions(-DUSE_S57)
 set(SRCS
 	src/tpicons.cpp
 	src/meteo_rewind_pi.cpp
-	src/tpUtils.cpp
+	src/mr_utils.cpp
 	src/mr_gpx_parser.cpp
 	src/mr_control_dialog.cpp
 	src/mr_weather_fetcher.cpp
@@ -190,7 +190,7 @@ set(SRCS
 set(HDRS
 	include/meteo_rewind_pi.h
 	include/tpicons.h
-	include/tpUtils.h
+	include/mr_utils.h
 	include/mr_globals.h
 	include/mr_types.h
 	include/mr_gpx_parser.h

@@ -30,7 +30,7 @@
 #endif
 
 #include "meteo_rewind_pi.h"
-#include "tpUtils.h"
+#include "mr_utils.h"
 #include "ocpn_plugin.h"
 
 // This function parses a string containing a GPX time representation
@@ -168,7 +168,8 @@ int GetRandomNumber(int range_min, int range_max)
     return (int)u;
 }
 
-void checkGlError(const char* op, const char* filename, int linenumber) {
+void checkGlError(const char* op, const char* filename, int linenumber)
+{
 #ifdef ANDROID
     bool berror = false;
     wxString l_ErrorTxt = "";
@@ -198,4 +199,12 @@ void checkGlError(const char* op, const char* filename, int linenumber) {
         wxLogMessage( _("%s:%i %s(), %s\n"), filename, linenumber, op, l_ErrorTxt);
 #endif
 #endif
+}
+
+const char* GetUserAgent()
+{
+    static const std::string user_agent = std::string(PLUGIN_PACKAGE_NAME) + "/" +
+                                          std::to_string(PLUGIN_VERSION_MAJOR) + "." +
+                                          std::to_string(PLUGIN_VERSION_MINOR);
+    return user_agent.c_str();
 }

@@ -183,7 +183,6 @@ set(SRCS
 	src/meteo_rewind_pi.cpp
 	src/tpUtils.cpp
 	src/mr_gpx_parser.cpp
-	src/vendor/tinyxml2.cpp
 	src/mr_control_dialog.cpp
 )
 
@@ -248,7 +247,6 @@ set(SRC ${SRCS} ${HDRS})
 # =============================================================
 
 include_directories(BEFORE ${PROJECT_SOURCE_DIR}/include)
-include_directories(BEFORE ${PROJECT_SOURCE_DIR}/src/vendor)
 # Change target_sources to match your project needs.
 # ==============================================================
 
@@ -273,6 +271,40 @@ if (NOT OCPN_FLATPAK_CONFIG)
   target_link_libraries(${PACKAGE_NAME} ocpn::tinyxml)
 
 endif (NOT OCPN_FLATPAK_CONFIG)
+
+# --- Library Dependencies ---
+include(FetchContent)
+
+# tinyxml2
+FetchContent_Declare(
+  tinyxml2
+  GIT_REPOSITORY https://github.com/leethomason/tinyxml2.git
+  GIT_TAG        11.0.0
+  GIT_SHALLOW    TRUE
+)
+set(tinyxml2_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(tinyxml2)
+target_link_libraries(${PACKAGE_NAME} tinyxml2::tinyxml2)
+
+# nlohmann/json
+FetchContent_Declare(
+  nlohmann_json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG        v3.12.0
+  GIT_SHALLOW    TRUE
+)
+set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(nlohmann_json)
+target_link_libraries(${PACKAGE_NAME} nlohmann_json::nlohmann_json)
+
+# libcurl
+if (WIN32)
+  set(CURL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/../OpenCPN/cache/buildwin/include" CACHE PATH "" FORCE)
+  set(CURL_LIBRARY "${CMAKE_SOURCE_DIR}/../OpenCPN/cache/buildwin/libcurl.lib" CACHE FILEPATH "" FORCE)
+endif ()
+find_package(CURL REQUIRED)
+target_link_libraries(${PACKAGE_NAME} CURL::libcurl)
 
 add_definitions(-DTIXML_USE_STL)
 

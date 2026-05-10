@@ -2,7 +2,6 @@ src/tpicons.cpp
 src/meteo_rewind_pi.cpp
 src/tpUtils.cpp
 src/mr_gpx_parser.cpp
-src/vendor/tinyxml2.cpp
 src/mr_control_dialog.cpp
 include/meteo_rewind_pi.h
 include/tpicons.h

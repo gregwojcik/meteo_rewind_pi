@@ -195,6 +195,7 @@ public:
 
     Tracks           m_tracks;
     GpxParseStats    m_stats;
+    ApiFetchStats    m_api_stats;
     MrControlDialog* m_control_dialog;
 
 private:

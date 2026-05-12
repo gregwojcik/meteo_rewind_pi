@@ -114,9 +114,11 @@ struct GpxParseStats {
     int points_raw   = 0;
     int points_count = 0;
 
-    // Track / Segment counts
-    int tracks_count   = 0;
+    // Segment counts
     int segments_count = 0;
+
+    // Track counts
+    int tracks_count   = 0;
 
     // Rejection reasons
     int skipped_missing_latlon   = 0;
@@ -124,6 +126,19 @@ struct GpxParseStats {
     int skipped_missing_time     = 0;
     int skipped_time_parse_error = 0;
     int skipped_not_monotonic    = 0;
+};
+
+// ApiFetchStats - statistics of API fetching operations
+struct ApiFetchStats {
+
+    // Point counts
+    int points_total   = 0;
+    int points_skipped = 0;
+    int points_fetched = 0;
+
+    // Fetch results
+    int fetch_success  = 0;
+    int fetch_failed   = 0;
 };
 
 #endif  // _MR_TYPES_H_

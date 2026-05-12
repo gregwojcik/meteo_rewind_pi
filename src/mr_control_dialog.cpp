@@ -147,11 +147,12 @@ void MrControlDialog::OnParseFile(wxCommandEvent& event)
 void MrControlDialog::OnTryApi(wxCommandEvent& event)
 {
     if (!m_plugin) return;
-    m_fetcher.TryFetch(this, &m_plugin->m_tracks);
+    
+    m_plugin->m_api_stats = ApiFetchStats();
+    m_fetcher.TryFetch(this, &m_plugin->m_tracks, &m_plugin->m_api_stats);
 }
 
 void MrControlDialog::OnFetchComplete(wxCommandEvent& event)
 {
-    wxLogMessage("MeteoRewind: [NET] Fetch complete.");
     m_btn_try_api->Enable(true);
 }

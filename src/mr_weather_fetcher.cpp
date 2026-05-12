@@ -29,7 +29,7 @@ MrWeatherFetcher::~MrWeatherFetcher()
 {
 }
 
-void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, const Tracks* tracks)
+void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats)
 {
     // check if fetch already in progress - if so, return - else, raise flag
     if (m_is_fetching.exchange(true)) {
@@ -39,10 +39,10 @@ void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, const Tracks* tracks)
 
     wxLogMessage("MeteoRewind: [NET] Starting API call...");
 
-    std::thread(&MrWeatherFetcher::WorkerThread, this, owner, tracks).detach();
+    std::thread(&MrWeatherFetcher::WorkerThread, this, owner, tracks, out_stats).detach();
 }
 
-void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks)
+void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats)
 {
     std::string http_body;
     long http_code = 0;
@@ -72,6 +72,8 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks)
         for (const TrackSegment& seg : track.segments) {
             for (const TrackPoint& pt : seg.points) {
 
+                out_stats->points_total++;
+
                 // get hour for which we need weather
                 std::tm utc_tm;
 #ifdef _WIN32
@@ -95,16 +97,28 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks)
                 http_code = 0;
 
                 curl_easy_setopt(curl, CURLOPT_URL, url_buf);
+                out_stats->points_fetched++;
+
                 CURLcode res = curl_easy_perform(curl);
 
                 if (res == CURLE_OK) {
                     // get HTTP status code
                     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+                    
+                    if (http_code >= 200 && http_code < 300) {
+                        out_stats->fetch_success++;
+                    } 
+                    else {
+                        out_stats->fetch_failed++;
+                    }
+
                     // log fetch success
                     wxLogMessage("MeteoRewind: [API] (%ld) lat=%f lon=%f hour=%s\nResponse: %s",
                         http_code, pt.lat, pt.lon, hour_buf, http_body.c_str());
                 }
                 else {
+                    out_stats->fetch_failed++;
+
                     // log fetch error
                     wxLogMessage("MeteoRewind: [API] ERROR (!) lat=%f lon=%f: %s",
                         pt.lat, pt.lon, curl_easy_strerror(res));
@@ -112,13 +126,21 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks)
             }
         }
     }
-
-    curl_easy_cleanup(curl);
     
-    // clear flag
+    /* Statistics */
+    wxLogMessage("MeteoRewind: [NET] Fetch complete. "
+                 "Total points: %d, Fetched: %d, Success: %d, Failed: %d, Skipped: %d",
+                 out_stats->points_total,
+                 out_stats->points_fetched,
+                 out_stats->fetch_success,
+                 out_stats->fetch_failed,
+                 out_stats->points_skipped);
+    
+    /* Cleanup */
+    curl_easy_cleanup(curl);
     m_is_fetching = false;
-
-    /* Notify main thread that fetch is complete */
+    
+    /* Notify main thread */
     auto* evt = new wxCommandEvent(EVT_FETCH_COMPLETE);
     wxQueueEvent(owner, evt);
 }

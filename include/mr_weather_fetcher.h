@@ -25,7 +25,7 @@ public:
     ~MrWeatherFetcher();
 
     // tries to start data fetching in worker thread
-    void TryFetch(wxEvtHandler* owner, const Tracks* tracks);
+    void TryFetch(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats);
 
     // returns true if data fetching is in progress
     bool IsFetching() const { return m_is_fetching; }
@@ -35,7 +35,7 @@ private:
     std::atomic<bool> m_is_fetching = false;
 
     // worker thread - performs API calls
-    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks);
+    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats);
 };
 
 #endif // MR_WEATHER_FETCHER_H

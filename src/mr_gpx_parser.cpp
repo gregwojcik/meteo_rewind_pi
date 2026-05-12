@@ -41,7 +41,7 @@ std::time_t MrGpxParser::ParseTimestamp(const char* str)
 }
 
 /* Main function to parse GPX file */
-GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks, GpxParseStats& stats)
+GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks, GpxParseStats& out_stats)
 {
     out_tracks.tracks.clear();
 
@@ -94,12 +94,12 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
             for (tinyxml2::XMLElement* trkpt = seg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
             {
                 TrackPoint point;
-                stats.points_raw++;
+                out_stats.points_raw++;
 
                 // --- <lat> / <lon> ---
                 if (trkpt->QueryDoubleAttribute("lat", &point.lat) != tinyxml2::XML_SUCCESS ||
                     trkpt->QueryDoubleAttribute("lon", &point.lon) != tinyxml2::XML_SUCCESS) {
-                    stats.skipped_missing_latlon++;
+                    out_stats.skipped_missing_latlon++;
                     continue;
                 }
 
@@ -107,7 +107,7 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
                 if (!std::isfinite(point.lat) || !std::isfinite(point.lon) ||
                     point.lat < -90.0  || point.lat > 90.0 ||
                     point.lon < -180.0 || point.lon > 180.0) {
-                    stats.skipped_invalid_coords++;
+                    out_stats.skipped_invalid_coords++;
                     continue;
                 }
 
@@ -126,39 +126,39 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
                 const char* time_str = time_el ? time_el->GetText() : nullptr;
 
                 if (!time_str) {
-                    stats.skipped_missing_time++;
+                    out_stats.skipped_missing_time++;
                     continue;
                 }
 
                 point.timestamp = ParseTimestamp(time_str);
 
                 if (point.timestamp == 0) {
-                    stats.skipped_time_parse_error++;
+                    out_stats.skipped_time_parse_error++;
                     continue;
                 }
 
                 // check for monotonic timestamp
                 if (!segment.points.empty()) {
                     if (point.timestamp <= segment.points.back().timestamp) {
-                        stats.skipped_not_monotonic++;
+                        out_stats.skipped_not_monotonic++;
                         continue;
                     }
                 }
 
                 // add: TrackPoint to segment.points
                 segment.points.push_back(std::move(point));
-                stats.points_count++;
+                out_stats.points_count++;
             }
 
             // add: TrackSegment to track.segments
             track.segments.push_back(std::move(segment));
-            stats.segments_count++;
+            out_stats.segments_count++;
         }
 
         // add: Track to out_tracks.tracks - only if track has at least one segment
         if (!track.segments.empty()) {
             out_tracks.tracks.push_back(std::move(track));
-            stats.tracks_count++;
+            out_stats.tracks_count++;
         }
     }
 
@@ -171,18 +171,18 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
 
     /* Statistics */
     wxLogMessage("MeteoRewind [GPX]: Parsed OK - tracks=%d, segments=%d, points=%d (raw=%d)",
-                 stats.tracks_count,
-                 stats.segments_count,
-                 stats.points_count,
-                 stats.points_raw
+                 out_stats.tracks_count,
+                 out_stats.segments_count,
+                 out_stats.points_count,
+                 out_stats.points_raw
                 );
 
     wxLogMessage("MeteoRewind [GPX]: Skipped: missing_latlon=%d, invalid_coords=%d, missing_time=%d, time_parse_error=%d, not_monotonic=%d",
-                 stats.skipped_missing_latlon,
-                 stats.skipped_invalid_coords,
-                 stats.skipped_missing_time,
-                 stats.skipped_time_parse_error,
-                 stats.skipped_not_monotonic
+                 out_stats.skipped_missing_latlon,
+                 out_stats.skipped_invalid_coords,
+                 out_stats.skipped_missing_time,
+                 out_stats.skipped_time_parse_error,
+                 out_stats.skipped_not_monotonic
                 );
 
     return GpxParseError::OK;

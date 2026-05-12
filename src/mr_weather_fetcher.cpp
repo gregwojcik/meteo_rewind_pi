@@ -7,12 +7,6 @@
 
 wxDEFINE_EVENT(EVT_FETCH_COMPLETE, wxCommandEvent);
 
-const std::string test_url =
-    "https://archive-api.open-meteo.com/v1/archive"
-    "?latitude=50&longitude=20"
-    "&start_date=2026-04-01&end_date=2026-04-01"
-    "&hourly=temperature_2m,rain,cloud_cover,wind_speed_10m";
-
 // write callback function needed for libcurl, returns number of bytes written
 static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata)
 {
@@ -35,7 +29,7 @@ MrWeatherFetcher::~MrWeatherFetcher()
 {
 }
 
-void MrWeatherFetcher::TryFetch(wxEvtHandler* owner)
+void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, const Tracks* tracks)
 {
     // check if fetch already in progress - if so, return - else, raise flag
     if (m_is_fetching.exchange(true)) {
@@ -45,53 +39,86 @@ void MrWeatherFetcher::TryFetch(wxEvtHandler* owner)
 
     wxLogMessage("MeteoRewind: [NET] Starting API call...");
 
-    // run detached worker thread
-    std::thread(&MrWeatherFetcher::WorkerThread, this, owner, test_url).detach();
+    std::thread(&MrWeatherFetcher::WorkerThread, this, owner, tracks).detach();
 }
 
-void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const std::string& url)
+void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks)
 {
     std::string http_body;
     long http_code = 0;
-    bool is_success = false;
 
     /* Initialize libcurl & set options */
     CURL* curl = curl_easy_init();
-    if (curl) {
-        // client and target
-        curl_easy_setopt(curl, CURLOPT_USERAGENT, GetUserAgent());
-        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-        // response handling
-        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &http_body);
-        // request flow control
-        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
-        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
 
-        CURLcode res = curl_easy_perform(curl);
-
-        if (res == CURLE_OK) {
-            curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
-            is_success = true;
-        }
-        else {
-            http_body = curl_easy_strerror(res);
-        }
-
-        curl_easy_cleanup(curl);
-    }
-    else {
-        http_body = "error: failed to initialize libcurl";
+    if (!curl) {
+        wxLogMessage("MeteoRewind: [NET] error: failed to initialize libcurl");
+        m_is_fetching = false;
+        return;
     }
 
+    // client and target
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, GetUserAgent());
+    // response handling
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &http_body);
+    // request flow control
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+
+    // iterate over all track points and fetch weather for each
+    for (const Track& track : tracks->tracks) {
+        for (const TrackSegment& seg : track.segments) {
+            for (const TrackPoint& pt : seg.points) {
+
+                // get hour for which we need weather
+                std::tm utc_tm;
+#ifdef _WIN32
+                gmtime_s(&utc_tm, &pt.timestamp);
+#else
+                gmtime_r(&pt.timestamp, &utc_tm);
+#endif
+                char hour_buf[20];
+                std::strftime(hour_buf, sizeof(hour_buf), "%Y-%m-%dT%H:00", &utc_tm);
+
+                // build url for this point
+                char url_buf[256];
+                std::snprintf(url_buf, sizeof(url_buf),
+                    "https://archive-api.open-meteo.com/v1/archive"
+                    "?latitude=%.6f&longitude=%.6f"
+                    "&start_hour=%s&end_hour=%s"
+                    "&hourly=temperature_2m",
+                    pt.lat, pt.lon, hour_buf, hour_buf);
+
+                http_body.clear();
+                http_code = 0;
+
+                curl_easy_setopt(curl, CURLOPT_URL, url_buf);
+                CURLcode res = curl_easy_perform(curl);
+
+                if (res == CURLE_OK) {
+                    // get HTTP status code
+                    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+                    // log fetch success
+                    wxLogMessage("MeteoRewind: [API] (%ld) lat=%f lon=%f hour=%s\nResponse: %s",
+                        http_code, pt.lat, pt.lon, hour_buf, http_body.c_str());
+                }
+                else {
+                    // log fetch error
+                    wxLogMessage("MeteoRewind: [API] ERROR (!) lat=%f lon=%f: %s",
+                        pt.lat, pt.lon, curl_easy_strerror(res));
+                }
+            }
+        }
+    }
+
+    curl_easy_cleanup(curl);
+    
+    // clear flag
     m_is_fetching = false;
 
-    /* Send result to UI thread */
+    /* Notify main thread that fetch is complete */
     auto* evt = new wxCommandEvent(EVT_FETCH_COMPLETE);
-    evt->SetString(wxString::FromUTF8(http_body));
-    evt->SetInt(is_success ? static_cast<int>(http_code) : 0);
-
     wxQueueEvent(owner, evt);
 }

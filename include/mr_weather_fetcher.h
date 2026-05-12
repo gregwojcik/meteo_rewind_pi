@@ -7,6 +7,8 @@
 #include <thread>
 #include <atomic>
 
+#include "mr_types.h"
+
 // Custom event for handling async API fetching results
 // GetString() - response body / error message
 // GetInt() - HTTP status code
@@ -23,7 +25,7 @@ public:
     ~MrWeatherFetcher();
 
     // tries to start data fetching in worker thread
-    void TryFetch(wxEvtHandler* owner);
+    void TryFetch(wxEvtHandler* owner, const Tracks* tracks);
 
     // returns true if data fetching is in progress
     bool IsFetching() const { return m_is_fetching; }
@@ -33,7 +35,7 @@ private:
     std::atomic<bool> m_is_fetching = false;
 
     // worker thread - performs API calls
-    void WorkerThread(wxEvtHandler* owner, const std::string& url);
+    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks);
 };
 
 #endif // MR_WEATHER_FETCHER_H

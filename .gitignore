@@ -2,6 +2,7 @@ build*
 guidelines*
 .directory
 po/POTFILES.in.test
+tests
 temp
 tmp
 master.zip

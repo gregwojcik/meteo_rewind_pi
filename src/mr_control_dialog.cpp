@@ -62,6 +62,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
 
     // try api button
     m_btn_try_api = new wxButton(this, wxID_ANY, wxT("Try API"));
+    m_btn_try_api->Enable(false);
     main_sizer->Add(
         m_btn_try_api,
         0,
@@ -129,6 +130,7 @@ void MrControlDialog::OnParseFile(wxCommandEvent& event)
     // log status and handle errors
     if (status == GpxParseError::OK) {
         wxLogMessage("MeteoRewind: [UI] GPX parsed successfully");
+        m_btn_try_api->Enable(true);
     } 
     else {
         wxString msg;
@@ -144,17 +146,12 @@ void MrControlDialog::OnParseFile(wxCommandEvent& event)
 
 void MrControlDialog::OnTryApi(wxCommandEvent& event)
 {
-    m_fetcher.TryFetch(this);
+    if (!m_plugin) return;
+    m_fetcher.TryFetch(this, &m_plugin->m_tracks);
 }
 
 void MrControlDialog::OnFetchComplete(wxCommandEvent& event)
 {
-    int http_code = event.GetInt();
-    wxString http_body = event.GetString();
-
-    if (http_code > 0) {
-        wxLogMessage("MeteoRewind: [NET] Response (%d): %s", http_code, http_body);
-    } else {
-        wxLogMessage("MeteoRewind: [NET] FAILED: %s", http_body);
-    }
+    wxLogMessage("MeteoRewind: [NET] Fetch complete.");
+    m_btn_try_api->Enable(true);
 }

@@ -411,14 +411,46 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     return true;
 }
 
-bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc,
-                                               PlugIn_ViewPort *vp,
-                                               int canvasIndex,
-                                               int priority)
+bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, int canvasIndex, int priority)
 {
-    // DC fallback — non-OpenGL rendering
-    // TODO: draw simplified track here
-    return false;
+    // check if rendering is safe and on correct layer
+    if (!m_btpDialog || m_tracks.tracks.empty() || !vp || !vp->bValid) return false;
+    if (priority != OVERLAY_LEGACY) return false;
+
+    /* Tracks Visualization */
+    for (size_t t = 0; t < m_tracks.tracks.size(); t++) {
+        const auto& track = m_tracks.tracks[t];
+
+        for (const auto& segment : track.segments) {
+            const auto& pts = segment.points;
+
+            if (pts.empty()) continue;
+
+            wxColour trackColor(0, 0, 0);
+
+            // draw points
+            dc.SetPen(wxPen(trackColor, 1));
+            dc.SetBrush(wxBrush(trackColor));
+
+            for (size_t i = 0; i < pts.size(); i++) {
+                wxPoint pp;
+                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
+                dc.DrawCircle(pp, 2);
+            }
+
+            // draw lines
+            dc.SetPen(wxPen(trackColor, 2));
+
+            for (size_t i = 0; i + 1 < pts.size(); i++) {
+                wxPoint p0, p1;
+                GetCanvasPixLL(vp, &p0, pts[i].lat, pts[i].lon);
+                GetCanvasPixLL(vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
+                dc.DrawLine(p0, p1);
+            }
+        }
+    }
+
+    return true;
 }
 
 void meteo_rewind_pi::OnTimer(wxTimerEvent& ev)

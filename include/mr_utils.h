@@ -28,6 +28,8 @@
 
 #include <string>
 #include <wx/datetime.h>
+#include <nlohmann/json.hpp>
+
 #include "version.h"
 
 const wxChar *ParseGPXDateTime(wxDateTime &dt, const wxChar *datetime);
@@ -38,6 +40,13 @@ int GetRandomNumber(int range_min, int range_max);
 
 void checkGlError(const char* op, const char* filename, int linenumber);
 
+// returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();
+
+// extracts double value from json `hourly` field, fallback to NaN
+double GetWeatherDouble(const nlohmann::json& field, const char* key);
+
+// extracts int value from json `hourly` field, fallback to -1
+int GetWeatherInt(const nlohmann::json& field, const char* key);
 
 #endif // MR_UTILS_H

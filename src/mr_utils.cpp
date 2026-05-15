@@ -208,3 +208,25 @@ const char* GetUserAgent()
                                           std::to_string(PLUGIN_VERSION_MINOR);
     return user_agent.c_str();
 }
+
+double GetWeatherDouble(const nlohmann::json& field, const char* key)
+{
+    const nlohmann::json& array_node = field.at(key);
+
+    // fallback to NaN if array is empty or is null
+    if (array_node.empty() == true || array_node[0].is_null() == true) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return array_node[0].get<double>();
+}
+
+int GetWeatherInt(const nlohmann::json& field, const char* key)
+{
+    const nlohmann::json& array_node = field.at(key);
+
+    // fallback to -1 if array is empty or is null
+    if (array_node.empty() == true || array_node[0].is_null() == true) {
+        return -1;
+    }
+    return array_node[0].get<int>();
+}

@@ -79,6 +79,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
 
     Bind(wxEVT_CLOSE_WINDOW, &MrControlDialog::OnClose, this);
     Bind(EVT_FETCH_COMPLETE, &MrControlDialog::OnFetchComplete, this);
+    Bind(EVT_FETCH_POINT_READY, &MrControlDialog::OnPointFetched, this);
 }
 
 MrControlDialog::~MrControlDialog()
@@ -155,4 +156,24 @@ void MrControlDialog::OnTryApi(wxCommandEvent& event)
 void MrControlDialog::OnFetchComplete(wxCommandEvent& event)
 {
     m_btn_try_api->Enable(true);
+}
+
+void MrControlDialog::OnPointFetched(wxCommandEvent& event)
+{
+    // TODO: move payload managing from UI
+    
+    if (!m_plugin) return;
+
+    auto* payload = static_cast<FetchResultPayload*>(event.GetClientData());
+    
+    if (!payload) return;
+
+    TrackPoint& pt = m_plugin->m_tracks
+        .tracks[payload->track_idx]
+        .segments[payload->segment_idx]
+        .points[payload->point_idx];
+
+    pt.weather = std::move(payload->data);
+
+    delete payload;
 }

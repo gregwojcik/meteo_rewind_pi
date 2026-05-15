@@ -6,18 +6,46 @@
 #include <string>
 #include <thread>
 #include <atomic>
+#include <memory>
 
 #include "mr_types.h"
 
-// Custom event for handling async API fetching results
-// GetString() - response body / error message
-// GetInt() - HTTP status code
+// fired once when the entire fetch loop finishes
 wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxCommandEvent);
+
+// fired once per successfully fetched point
+wxDECLARE_EVENT(EVT_FETCH_POINT_READY, wxCommandEvent);
+
+// ApiFetchStats - statistics of API fetching operation
+struct ApiFetchStats {
+
+    // point counts
+    int points_total   = 0;
+    int points_skipped = 0;
+    int points_fetched = 0;
+
+    // fetch results
+    int fetch_success  = 0;
+    int fetch_failed   = 0;
+};
+
+// payload transferred from worker to main for every point fetched
+struct FetchResultPayload {
+
+    // point indices in the original track
+    size_t track_idx;
+    size_t segment_idx;
+    size_t point_idx;
+
+    // pointer to weather data for the point
+    std::unique_ptr<WeatherData> data;
+};
 
 /**
  * Class for asynchronous fetching of data from external API.
  * Performs blocking curl_easy_perform inside a detached std::thread.
- * When done, posts EVT_FETCH_COMPLETE to the owning wxEvtHandler.
+ * For each successfully fetched point fires EVT_FETCH_POINT_READY.
+ * When done, fires EVT_FETCH_COMPLETE to the main thread.
  */
 class MrWeatherFetcher {
 public:
@@ -36,6 +64,12 @@ private:
 
     // worker thread - performs API calls
     void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats);
+
+    // builds API URL for given coordinates and timestamp
+    std::string BuildApiUrl(double lat, double lon, const char* hour_str);
+
+    // parses a successful JSON response from open-meteo into out_data, returns false on error
+    bool ParseApiResponse(const std::string& res_json, WeatherData& out_data);
 };
 
 #endif // MR_WEATHER_FETCHER_H

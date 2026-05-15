@@ -31,6 +31,7 @@ private:
     void OnParseFile(wxCommandEvent& event);
     void OnTryApi(wxCommandEvent& event);
     void OnFetchComplete(wxCommandEvent& event);
+    void OnPointFetched(wxCommandEvent& event);
 };
 
 #endif // MR_CONTROL_DIALOG_H

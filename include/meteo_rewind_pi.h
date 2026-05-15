@@ -139,6 +139,10 @@ std::cout << x  << std::endl ; } while (0)
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
 
+// TODO: that's only a temporary fix
+#include "mr_gpx_parser.h"
+#include "mr_weather_fetcher.h"
+
 class meteo_rewind_pi : public opencpn_plugin_118
 {
 public:

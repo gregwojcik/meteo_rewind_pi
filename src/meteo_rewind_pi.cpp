@@ -141,6 +141,7 @@ int meteo_rewind_pi::Init(void)
     m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
     m_viewport_valid = false;
     m_control_dialog = nullptr;
+    m_fetch_handler  = nullptr;
 
     eventsEnabled = true;
 
@@ -150,6 +151,11 @@ int meteo_rewind_pi::Init(void)
     m_pTPConfig = GetOCPNConfigObject();
 
     LoadConfig();
+
+    // event handler for fetch events
+    m_fetch_handler = new wxEvtHandler();
+    m_fetch_handler->Bind(EVT_FETCH_POINT_READY, &meteo_rewind_pi::PointFetched, this);
+    m_fetch_handler->Bind(EVT_FETCH_COMPLETE, &meteo_rewind_pi::FetchCompleted, this);
 
 #ifdef PLUGIN_USE_SVG
     m_meteo_rewind_button_id = InsertPlugInToolSVG(
@@ -187,11 +193,17 @@ void meteo_rewind_pi::LateInit(void)
 
 bool meteo_rewind_pi::DeInit(void)
 {
+    if (m_fetch_handler) {
+        delete m_fetch_handler;
+        m_fetch_handler = nullptr;
+    }
+
     if (m_control_dialog) {
         m_control_dialog->Close(true);
         m_control_dialog->Destroy();
         m_control_dialog = nullptr;
     }
+    
     if (m_pTPConfig) {
         SaveConfig();
     }
@@ -451,6 +463,83 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     }
 
     return true;
+}
+
+void meteo_rewind_pi::ParseGpx(const wxString& filepath)
+{
+    // clean initialisation
+    m_tracks = Tracks();
+    m_gpx_parse_stats = GpxParseStats();
+
+    // parse GPX file, get results in `m_tracks`, stats in `m_gpx_parse_stats` and error in `status`
+    MrGpxParser parser;
+    GpxParseError status = parser.Parse(filepath.ToStdString(), m_tracks, m_gpx_parse_stats);
+
+    // check and report parse errors
+    bool ok = (status == GpxParseError::OK);
+    wxString error_msg;
+
+    if (!ok) {
+        switch (status) {
+            case GpxParseError::FILE_NOT_FOUND: error_msg = wxT("File not found");    break;
+            case GpxParseError::XML_MALFORMED:  error_msg = wxT("Invalid XML/GPX");   break;
+            case GpxParseError::NO_TRACKS:      error_msg = wxT("No tracks in file"); break;
+            default:                            error_msg = wxT("Unknown error");     break;
+        }
+        wxLogMessage("MeteoRewind: [GPX] Parse error: %s", error_msg.c_str());
+    }
+    else {
+        wxLogMessage("MeteoRewind: [GPX] Parsed successfully");
+    }
+
+    // notify control dialog (UI)
+    if (m_control_dialog) m_control_dialog->OnGpxLoaded(ok, error_msg);
+}
+
+void meteo_rewind_pi::FetchApi()
+{
+    // TODO: add error handling when TryFetch couldn't start fetching
+
+    if (m_tracks.tracks.empty()) return;
+
+    // try to fetch data, uses `m_fetch_handler` to manage events posted by worker thread
+    m_api_fetch_stats = ApiFetchStats();
+    m_fetcher.TryFetch(m_fetch_handler, &m_tracks, &m_api_fetch_stats);
+
+    // notify control dialog (UI)
+    if (m_control_dialog) m_control_dialog->OnFetchStarted();
+}
+
+void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
+{
+    // reads the payload from `FetchResultPayload` after receiving event `EVT_FETCH_POINT_READY`
+    auto* payload = static_cast<FetchResultPayload*>(event.GetClientData());
+    if (!payload) return;
+
+    // finds the point in `m_tracks` and updates its weather data
+    TrackPoint& pt = m_tracks
+        .tracks[payload->track_idx]
+        .segments[payload->segment_idx]
+        .points[payload->point_idx];
+
+    pt.weather = std::move(payload->data);
+
+    delete payload;
+}
+
+void meteo_rewind_pi::FetchCompleted(wxCommandEvent& event)
+{
+    // logging final statistics
+    wxLogMessage("MeteoRewind: [NET] Fetch complete. Total: %d, OK: %d, Failed: %d",
+        m_api_fetch_stats.points_total,
+        m_api_fetch_stats.fetch_success,
+        m_api_fetch_stats.fetch_failed);
+
+    // requests refresh of main window
+    RequestRefresh(m_parent_window);
+
+    // notify control dialog (UI)
+    if (m_control_dialog) m_control_dialog->OnFetchCompleted();
 }
 
 void meteo_rewind_pi::OnTimer(wxTimerEvent& ev)

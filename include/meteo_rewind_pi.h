@@ -138,8 +138,6 @@ std::cout << x  << std::endl ; } while (0)
 #include "mr_types.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
-
-// TODO: that's only a temporary fix
 #include "mr_gpx_parser.h"
 #include "mr_weather_fetcher.h"
 
@@ -188,6 +186,12 @@ public:
     void SetToolbarTool(void);
     void ToggleToolbarIcon(void);
 
+    // runs `MrGpxParser`, collects parsed data, statistics and status, calls `OnGpxLoaded` on UI
+    void ParseGpx(const wxString& filepath);
+
+    // runs `MrWeatherFetcher`, tries to fetch API data, handles events by `m_fetch_handler`, calls `OnFetchStarted` on UI
+    void FetchApi();
+
     tpicons *m_ptpicons;
     bool     eventsEnabled;
     bool     m_btpDialog;
@@ -198,14 +202,25 @@ public:
     bool             m_viewport_valid;
 
     Tracks           m_tracks;
-    GpxParseStats    m_stats;
-    ApiFetchStats    m_api_stats;
+
+    GpxParseStats    m_gpx_parse_stats;
+    ApiFetchStats    m_api_fetch_stats;
+
     MrControlDialog* m_control_dialog;
 
 private:
     void OnTimer(wxTimerEvent& ev);
     void SaveConfig(void);
     void LoadConfig(void);
+
+    // handles writing fetched data to `m_tracks` after each point is fetched
+    void PointFetched(wxCommandEvent& event);
+
+    // handles actions after fetch is completed
+    void FetchCompleted(wxCommandEvent& event);
+
+    MrWeatherFetcher m_fetcher;
+    wxEvtHandler*    m_fetch_handler;
 
     double  m_cursor_lat;
     double  m_cursor_lon;

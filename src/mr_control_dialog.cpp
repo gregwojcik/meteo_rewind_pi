@@ -2,17 +2,17 @@
 #include <wx/stattext.h>
 #include <wx/filedlg.h>
 #include <wx/log.h>
+#include <wx/msgdlg.h>
 
 #include "meteo_rewind_pi.h"
 #include "mr_control_dialog.h"
-#include "mr_gpx_parser.h"
 
 MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
     : wxDialog(parent, wxID_ANY, _("MeteoRewind"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
       m_plugin(plugin),
       m_txt_filepath(nullptr),
       m_btn_parse(nullptr),
-      m_btn_try_api(nullptr)
+      m_btn_fetch(nullptr)
 {
     /* Create main sizer */
     wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
@@ -60,11 +60,11 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
         8
     );
 
-    // try api button
-    m_btn_try_api = new wxButton(this, wxID_ANY, wxT("Try API"));
-    m_btn_try_api->Enable(false);
+    // fetch button
+    m_btn_fetch = new wxButton(this, wxID_ANY, wxT("Fetch Weather"));
+    m_btn_fetch->Enable(false);
     main_sizer->Add(
-        m_btn_try_api,
+        m_btn_fetch,
         0,
         wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM,
         8
@@ -72,14 +72,12 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
 
     SetSizerAndFit(main_sizer);
 
-    /* Bind events */
-    btn_import->Bind(wxEVT_BUTTON, &MrControlDialog::OnImportGpx, this);
-    m_btn_parse->Bind(wxEVT_BUTTON, &MrControlDialog::OnParseFile, this);
-    m_btn_try_api->Bind(wxEVT_BUTTON, &MrControlDialog::OnTryApi, this);
+    /* Bind UI events */
+    btn_import->Bind(wxEVT_BUTTON, &MrControlDialog::OnImportGpx,  this);
+    m_btn_parse->Bind(wxEVT_BUTTON, &MrControlDialog::OnParseGpx, this);
+    m_btn_fetch->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchApi, this);
 
     Bind(wxEVT_CLOSE_WINDOW, &MrControlDialog::OnClose, this);
-    Bind(EVT_FETCH_COMPLETE, &MrControlDialog::OnFetchComplete, this);
-    Bind(EVT_FETCH_POINT_READY, &MrControlDialog::OnPointFetched, this);
 }
 
 MrControlDialog::~MrControlDialog()
@@ -88,7 +86,7 @@ MrControlDialog::~MrControlDialog()
 
 void MrControlDialog::OnClose(wxCloseEvent& event)
 {
-    Hide(); // instead of Destroy() - keeps dialog state on next Show() call
+    Hide(); // keeps dialog state on next Show() call
     
     if (m_plugin && m_plugin->m_btpDialog) {
         m_plugin->ToggleToolbarIcon();
@@ -114,66 +112,35 @@ void MrControlDialog::OnImportGpx(wxCommandEvent& event)
     }
 }
 
-void MrControlDialog::OnParseFile(wxCommandEvent& event)
+void MrControlDialog::OnParseGpx(wxCommandEvent& event)
 {
     if (m_gpx_filepath.IsEmpty() || !m_plugin) return;
+    m_plugin->ParseGpx(m_gpx_filepath);
+}
 
-    m_plugin->m_tracks = Tracks();
-    m_plugin->m_stats = GpxParseStats();
+void MrControlDialog::OnFetchApi(wxCommandEvent& event)
+{
+    if (!m_plugin) return;
+    m_plugin->FetchApi();
+}
 
-    MrGpxParser parser;
-    GpxParseError status = parser.Parse(
-        m_gpx_filepath.ToStdString(),
-        m_plugin->m_tracks,
-        m_plugin->m_stats
-    );
-
-    // log status and handle errors
-    if (status == GpxParseError::OK) {
-        wxLogMessage("MeteoRewind: [UI] GPX parsed successfully");
-        m_btn_try_api->Enable(true);
+void MrControlDialog::OnGpxLoaded(bool success, const wxString& error_msg)
+{
+    if (success) {
+        m_btn_fetch->Enable(true);
     } 
     else {
-        wxString msg;
-        switch (status) {
-            case GpxParseError::FILE_NOT_FOUND: msg = wxT("File not found"); break;
-            case GpxParseError::XML_MALFORMED:  msg = wxT("Invalid XML/GPX"); break;
-            case GpxParseError::NO_TRACKS:      msg = wxT("No tracks in file"); break;
-            default:                            msg = wxT("Unknown error"); break;
-        }
-        wxLogMessage("MeteoRewind: [UI] ERROR parsing GPX: %s", msg.c_str());
+        wxMessageBox(error_msg, wxT("GPX Parse Error"), wxOK | wxICON_ERROR, this);
+        m_btn_fetch->Enable(false);
     }
 }
 
-void MrControlDialog::OnTryApi(wxCommandEvent& event)
+void MrControlDialog::OnFetchStarted()
 {
-    if (!m_plugin) return;
-    
-    m_plugin->m_api_stats = ApiFetchStats();
-    m_fetcher.TryFetch(this, &m_plugin->m_tracks, &m_plugin->m_api_stats);
+    m_btn_fetch->Enable(false);
 }
 
-void MrControlDialog::OnFetchComplete(wxCommandEvent& event)
+void MrControlDialog::OnFetchCompleted()
 {
-    m_btn_try_api->Enable(true);
-}
-
-void MrControlDialog::OnPointFetched(wxCommandEvent& event)
-{
-    // TODO: move payload managing from UI
-    
-    if (!m_plugin) return;
-
-    auto* payload = static_cast<FetchResultPayload*>(event.GetClientData());
-    
-    if (!payload) return;
-
-    TrackPoint& pt = m_plugin->m_tracks
-        .tracks[payload->track_idx]
-        .segments[payload->segment_idx]
-        .points[payload->point_idx];
-
-    pt.weather = std::move(payload->data);
-
-    delete payload;
+    m_btn_fetch->Enable(true);
 }

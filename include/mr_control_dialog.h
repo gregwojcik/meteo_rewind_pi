@@ -4,34 +4,34 @@
 #include <wx/dialog.h>
 #include <wx/button.h>
 #include <wx/textctrl.h>
-
-#include "mr_weather_fetcher.h"
+#include <wx/string.h>
 
 class meteo_rewind_pi;
 
 class MrControlDialog : public wxDialog {
 public:
     MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin);
-    virtual ~MrControlDialog();
+    ~MrControlDialog();
+
+    // handlers for controller callbacks, updates UI state
+    void OnGpxLoaded(bool success, const wxString& error_msg);
+    void OnFetchStarted();
+    void OnFetchCompleted();
 
 private:
     meteo_rewind_pi* m_plugin;
 
-    MrWeatherFetcher m_fetcher;
+    wxString    m_gpx_filepath;
 
-    wxString m_gpx_filepath;
-    
     wxTextCtrl* m_txt_filepath;
     wxButton*   m_btn_parse;
-    wxButton*   m_btn_try_api;
+    wxButton*   m_btn_fetch;
 
+    // handlers for UI events, calls controller methods
     void OnClose(wxCloseEvent& event);
-
     void OnImportGpx(wxCommandEvent& event);
-    void OnParseFile(wxCommandEvent& event);
-    void OnTryApi(wxCommandEvent& event);
-    void OnFetchComplete(wxCommandEvent& event);
-    void OnPointFetched(wxCommandEvent& event);
+    void OnParseGpx(wxCommandEvent& event);
+    void OnFetchApi(wxCommandEvent& event);
 };
 
 #endif // MR_CONTROL_DIALOG_H

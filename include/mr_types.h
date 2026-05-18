@@ -36,40 +36,6 @@ struct WeatherData {
     double ocean_current_direction = std::numeric_limits<double>::quiet_NaN();
 };
 
-// Weather24h - historical weather data for a 24-hour period for a track point
-struct Weather24h {
-
-    std::vector<std::time_t> times;
-
-    // Historical - atmospheric
-    std::vector<double> temperature_2m;
-    std::vector<double> pressure_msl;
-    std::vector<double> cloud_cover;
-    std::vector<double> precipitation;
-    std::vector<int> weather_code;
-
-    // Historical - wind
-    std::vector<double> wind_speed_10m;
-    std::vector<double> wind_direction_10m;
-    std::vector<double> wind_gusts_10m;
-
-    // Marine - waves
-    std::vector<double> wave_height;
-    std::vector<double> wave_direction;
-    std::vector<double> wave_period;
-    std::vector<double> wind_wave_height;
-    std::vector<double> wind_wave_direction;
-    std::vector<double> swell_wave_height;
-    std::vector<double> swell_wave_direction;
-
-    // Marine - currents
-    std::vector<double> ocean_current_velocity;
-    std::vector<double> ocean_current_direction;
-
-    // UTC offset in seconds from API timezone response or longitude
-    int utc_offset_seconds = 0;
-};
-
 // TrackPoint - a single GPS point
 struct TrackPoint {
 
@@ -82,12 +48,13 @@ struct TrackPoint {
     // Populated by Network Fetcher
     bool is_land     = false;
     bool is_relevant = false;
+    int  utc_offset_seconds = 0;
 
     // Populated by interpolated API weather data (nullptr = no data)
     std::unique_ptr<WeatherData> weather;
 
-    // Populated on user click (nullptr = not fetched)
-    std::unique_ptr<Weather24h> weather_24h;
+    // Populated on user click for meteogram charts (empty = not fetched)
+    std::vector<WeatherData> meteogram;
 };
 
 // TrackSegment - an ordered collection of TrackPoints from a single GPX <trkseg> element

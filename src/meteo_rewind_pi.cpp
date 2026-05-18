@@ -504,7 +504,7 @@ void meteo_rewind_pi::FetchApi()
 
     // try to fetch data, uses `m_fetch_handler` to manage events posted by worker thread
     m_api_fetch_stats = ApiFetchStats();
-    m_fetcher.TryFetch(m_fetch_handler, &m_tracks, &m_api_fetch_stats);
+    m_fetcher.TryFetch(m_fetch_handler, &m_tracks, &m_api_fetch_stats, FetchMode::Interpolated);
 
     // notify control dialog (UI)
     if (m_control_dialog) m_control_dialog->OnFetchStarted();
@@ -522,7 +522,9 @@ void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
         .segments[payload->segment_idx]
         .points[payload->point_idx];
 
-    pt.weather = std::move(payload->data);
+    // update weather data if provided
+    if (payload->data) pt.weather = std::move(payload->data);
+    if (!payload->meteogram.empty()) pt.meteogram = std::move(payload->meteogram);
 
     delete payload;
 }

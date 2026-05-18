@@ -16,6 +16,12 @@ wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxCommandEvent);
 // fired once per successfully fetched point
 wxDECLARE_EVENT(EVT_FETCH_POINT_READY, wxCommandEvent);
 
+// determines what time range WorkerThread requests per point
+enum class FetchMode {
+    Interpolated, // 2h range (curr + next hour), interpolate into WeatherData
+    Meteogram     // 24h range (00:00-23:00), store as vector<WeatherData>
+};
+
 // ApiFetchStats - statistics of API fetching operation
 struct ApiFetchStats {
 

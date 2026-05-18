@@ -209,24 +209,54 @@ const char* GetUserAgent()
     return user_agent.c_str();
 }
 
-double GetWeatherDouble(const nlohmann::json& field, const char* key)
+std::string FormatTimestamp(std::time_t ts, const char* format)
 {
-    const nlohmann::json& array_node = field.at(key);
+    std::tm utc_tm = {};
 
-    // fallback to NaN if array is empty or is null
-    if (array_node.empty() == true || array_node[0].is_null() == true) {
-        return std::numeric_limits<double>::quiet_NaN();
-    }
-    return array_node[0].get<double>();
+#ifdef _WIN32
+    gmtime_s(&utc_tm, &ts);
+#else
+    gmtime_r(&ts, &utc_tm);
+#endif
+
+    char buf[64];
+    std::strftime(buf, sizeof(buf), format, &utc_tm);
+
+    return std::string(buf);
 }
 
-int GetWeatherInt(const nlohmann::json& field, const char* key)
+std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key)
 {
-    const nlohmann::json& array_node = field.at(key);
+    const nlohmann::json& data = field.at(key);
 
-    // fallback to -1 if array is empty or is null
-    if (array_node.empty() == true || array_node[0].is_null() == true) {
-        return -1;
+    std::vector<double> values;
+    values.reserve(data.size());
+
+    for (const auto& element : data) {
+        // fallback to NaN when data is not available
+        if (element.is_null())
+            values.push_back(std::numeric_limits<double>::quiet_NaN());
+        else
+            values.push_back(element.get<double>());
     }
-    return array_node[0].get<int>();
+
+    return values;
+}
+
+std::vector<int> GetParsedVectorInt(const nlohmann::json& field, const char* key)
+{
+    const nlohmann::json& data = field.at(key);
+
+    std::vector<int> values;
+    values.reserve(data.size());
+
+    for (const auto& element : data) {
+        // fallback to -1 when data is not available
+        if (element.is_null())
+            values.push_back(-1);
+        else
+            values.push_back(element.get<int>());
+    }
+
+    return values;
 }

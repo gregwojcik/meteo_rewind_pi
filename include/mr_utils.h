@@ -26,7 +26,9 @@
 #ifndef MR_UTILS_H
 #define MR_UTILS_H
 
+#include <ctime>
 #include <string>
+#include <vector>
 #include <wx/datetime.h>
 #include <nlohmann/json.hpp>
 
@@ -43,10 +45,13 @@ void checkGlError(const char* op, const char* filename, int linenumber);
 // returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();
 
-// extracts double value from json `hourly` field, fallback to NaN
-double GetWeatherDouble(const nlohmann::json& field, const char* key);
+// formats a std::time_t timestamp using std::strftime in UTC timezone
+std::string FormatTimestamp(std::time_t ts, const char* format);
 
-// extracts int value from json `hourly` field, fallback to -1
-int GetWeatherInt(const nlohmann::json& field, const char* key);
+// extracts all double values from json `hourly` array, null elements become NaN
+std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key);
+
+// extracts all int values from json `hourly` array, null elements become -1
+std::vector<int> GetParsedVectorInt(const nlohmann::json& field, const char* key);
 
 #endif // MR_UTILS_H

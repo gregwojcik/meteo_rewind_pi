@@ -43,8 +43,11 @@ struct FetchResultPayload {
     size_t segment_idx;
     size_t point_idx;
 
-    // pointer to weather data for the point
+    // interpolated weather for the point (nullptr if not present)
     std::unique_ptr<WeatherData> data;
+
+    // meteogram data for charts (empty if not present)
+    std::vector<WeatherData> meteogram;
 };
 
 /**
@@ -59,7 +62,7 @@ public:
     ~MrWeatherFetcher();
 
     // tries to start data fetching in worker thread
-    void TryFetch(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats);
+    void TryFetch(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats, FetchMode mode);
 
     // returns true if data fetching is in progress
     bool IsFetching() const { return m_is_fetching; }
@@ -69,10 +72,13 @@ private:
     std::atomic<bool> m_is_fetching = false;
 
     // worker thread - performs API calls
-    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats);
+    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats, FetchMode mode);
 
-    // builds API URL for given coordinates and timestamp
-    std::string BuildApiUrl(double lat, double lon, const char* hour_str);
+    // builds API URL for given coordinates and hour range
+    std::string BuildApiUrl(double lat, double lon, const char* start_hour, const char* end_hour);
+
+    // parses JSON hourly response into a vector of WeatherData (one per hour)
+    bool ParseApiResponse(const std::string& res_json, std::vector<WeatherData>& out_series);
 
     // parses a successful JSON response from open-meteo into out_data, returns false on error
     bool ParseApiResponse(const std::string& res_json, WeatherData& out_data);

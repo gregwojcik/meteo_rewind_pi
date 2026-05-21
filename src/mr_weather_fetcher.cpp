@@ -145,24 +145,29 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, A
             for (const TrackPoint& pt : seg.points) {
                 out_stats->points_total++;
 
-                std::string hour_str = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M");
-                std::string start_hour_str, end_hour_str;
+                std::string point_hour = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M");
+                std::string fetch_start_hour, fetch_end_hour;
+
+                // fraction is filled in 'Interpolated' mode
                 double fraction = 0.0;
 
                 if (mode == FetchMode::Interpolated) {
                     // 2h: current hour and next hour surrounding the point for interpolation
-                    std::time_t curr_ts = pt.timestamp - (pt.timestamp % 3600);
-                    std::time_t next_ts = curr_ts + 3600;
+                    std::time_t curr_hour_full = pt.timestamp - (pt.timestamp % HOUR_SEC);
+                    std::time_t next_hour_full = curr_hour_full + HOUR_SEC;
 
-                    fraction = static_cast<double>(pt.timestamp % 3600) / 3600.0;
+                    fraction = static_cast<double>(pt.timestamp % HOUR_SEC) / HOUR_SEC;
 
-                    start_hour_str = FormatTimestamp(curr_ts, "%Y-%m-%dT%H:00");
-                    end_hour_str   = FormatTimestamp(next_ts, "%Y-%m-%dT%H:00");
+                    fetch_start_hour = FormatTimestamp(curr_hour_full, "%Y-%m-%dT%H:00");
+                    fetch_end_hour   = FormatTimestamp(next_hour_full, "%Y-%m-%dT%H:00");
                 }
                 else if (mode == FetchMode::Meteogram) {
                     // 24h: full day from 00:00 to 23:00 for charts
-                    start_hour_str = FormatTimestamp(pt.timestamp, "%Y-%m-%dT00:00");
-                    end_hour_str   = FormatTimestamp(pt.timestamp, "%Y-%m-%dT23:00");
+                    std::time_t curr_day = pt.timestamp;
+                    std::time_t next_day = curr_day + DAY_SEC;
+
+                    fetch_start_hour = FormatTimestamp(curr_day, "%Y-%m-%dT00:00");
+                    fetch_end_hour   = FormatTimestamp(next_day, "%Y-%m-%dT00:00");
                 }
 
                 // clear response buffer and http code from previous fetch
@@ -170,7 +175,7 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, A
                 http_code = 0;
 
                 // build URL for current point
-                std::string url = BuildApiUrl(pt.lat, pt.lon, start_hour_str.c_str(), end_hour_str.c_str());
+                std::string url = BuildApiUrl(pt.lat, pt.lon, fetch_start_hour.c_str(), fetch_end_hour.c_str());
 
                 // execute request
                 curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
@@ -191,7 +196,7 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, A
                 if (http_code < 200 || http_code >= 300) {
                     out_stats->fetch_failed++;
                     wxLogMessage("MeteoRewind: [API] Unexpected status code (%ld) for lat=%f lon=%f hour=%s",
-                        http_code, pt.lat, pt.lon, hour_str.c_str());
+                        http_code, pt.lat, pt.lon, point_hour.c_str());
                     p++;
                     continue;
                 }
@@ -217,7 +222,7 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, A
 
                     wxLogMessage("MeteoRewind: [API] (%ld) lat=%f lon=%f hour=%s frac=%.2f "
                                  "temp=%.1f wind=%.1f@%.0f code=%d",
-                                 http_code, pt.lat, pt.lon, hour_str.c_str(), fraction,
+                                 http_code, pt.lat, pt.lon, point_hour.c_str(), fraction,
                                  payload->data->temperature_2m,
                                  payload->data->wind_speed_10m,
                                  payload->data->wind_direction_10m,
@@ -227,7 +232,7 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, A
                     payload->meteogram = std::move(parsed_series);
 
                     wxLogMessage("MeteoRewind: [API] (%ld) lat=%f lon=%f hour=%s meteogram fetched (size: %zu)",
-                                 http_code, pt.lat, pt.lon, hour_str.c_str(),
+                                 http_code, pt.lat, pt.lon, point_hour.c_str(),
                                  payload->meteogram.size());
                 }
 

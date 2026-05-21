@@ -16,6 +16,10 @@ wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxCommandEvent);
 // fired once per successfully fetched point
 wxDECLARE_EVENT(EVT_FETCH_POINT_READY, wxCommandEvent);
 
+// constants for time calculations
+constexpr int HOUR_SEC = 3600;
+constexpr int DAY_SEC  = 86400;
+
 // determines what time range WorkerThread requests per point
 enum class FetchMode {
     Interpolated, // 2h range (curr + next hour), interpolate into WeatherData

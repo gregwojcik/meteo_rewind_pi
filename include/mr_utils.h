@@ -29,6 +29,7 @@
 #include <ctime>
 #include <string>
 #include <vector>
+#include <utility>
 #include <wx/datetime.h>
 #include <nlohmann/json.hpp>
 
@@ -53,5 +54,14 @@ std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const cha
 
 // extracts all int values from json `hourly` array, null elements become -1
 std::vector<int> GetParsedVectorInt(const nlohmann::json& field, const char* key);
+
+// performs linear interpolation between two values given fraction in range [0, 1)
+double InterpolateLinear(double a, double b, double fraction);
+
+// performs nearest-neighbor interpolation between two values given fraction in range [0, 1)
+int InterpolateNearest(int a, int b, double fraction);
+
+// performs interpolation for two vectors (val + dir), decomposes to u/v, interpolates, recomposes, follows meteorological convention
+std::pair<double, double> InterpolateVector(double speed_a, double dir_a, double speed_b, double dir_b, double fraction);
 
 #endif // MR_UTILS_H

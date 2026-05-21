@@ -103,6 +103,33 @@ bool MrWeatherFetcher::ParseApiResponse(const std::string& res_json, std::vector
     }
 }
 
+WeatherData MrWeatherFetcher::InterpolateWeatherData(const std::vector<WeatherData>& in_series, double fraction)
+{
+    WeatherData out_data;
+    const WeatherData& a = in_series.at(0);
+    const WeatherData& b = in_series.at(1);
+
+    // scalar parameters — linear interpolation
+    out_data.temperature_2m = InterpolateLinear(a.temperature_2m, b.temperature_2m, fraction);
+    out_data.pressure_msl   = InterpolateLinear(a.pressure_msl,   b.pressure_msl,   fraction);
+    out_data.cloud_cover    = InterpolateLinear(a.cloud_cover,    b.cloud_cover,    fraction);
+    out_data.precipitation  = InterpolateLinear(a.precipitation,  b.precipitation,  fraction);
+    out_data.wind_gusts_10m = InterpolateLinear(a.wind_gusts_10m, b.wind_gusts_10m, fraction);
+    out_data.wave_period    = InterpolateLinear(a.wave_period,    b.wave_period,    fraction);
+
+    // discrete parameters — nearest neighbor
+    out_data.weather_code = InterpolateNearest(a.weather_code, b.weather_code, fraction);
+
+    // vector parameters — U/V decomposition for pairs (value, direction)
+    auto [wind_speed, wind_dir] = InterpolateVector(a.wind_speed_10m, a.wind_direction_10m,
+                                                    b.wind_speed_10m, b.wind_direction_10m,
+                                                    fraction);
+    out_data.wind_speed_10m     = wind_speed;
+    out_data.wind_direction_10m = wind_dir;
+
+    return out_data;
+}
+
 void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats, FetchMode mode)
 {
     /* Check if fetch mode is valid */
@@ -216,9 +243,8 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, A
                 payload->point_idx   = p;
 
                 if (mode == FetchMode::Interpolated) {
-                    auto weather_data = std::make_unique<WeatherData>();
-                    InterpolateWeatherData(parsed_series, fraction, *weather_data);
-                    payload->data = std::move(weather_data);
+                    auto weather_data = std::make_unique<WeatherData>(InterpolateWeatherData(parsed_series, fraction));
+                    payload->data     = std::move(weather_data);
 
                     wxLogMessage("MeteoRewind: [API] (%ld) lat=%f lon=%f hour=%s frac=%.2f "
                                  "temp=%.1f wind=%.1f@%.0f code=%d",

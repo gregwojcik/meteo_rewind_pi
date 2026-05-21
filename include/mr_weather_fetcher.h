@@ -84,8 +84,8 @@ private:
     // parses JSON hourly response into a vector of WeatherData (one per hour)
     bool ParseApiResponse(const std::string& res_json, std::vector<WeatherData>& out_series);
 
-    // parses a successful JSON response from open-meteo into out_data, returns false on error
-    bool ParseApiResponse(const std::string& res_json, WeatherData& out_data);
+    // interpolates 2-element series at fraction into a single WeatherData
+    WeatherData InterpolateWeatherData(const std::vector<WeatherData>& in_series, double fraction);
 };
 
 #endif // MR_WEATHER_FETCHER_H

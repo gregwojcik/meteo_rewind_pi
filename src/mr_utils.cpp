@@ -260,3 +260,76 @@ std::vector<int> GetParsedVectorInt(const nlohmann::json& field, const char* key
 
     return values;
 }
+
+double InterpolateLinear(double a, double b, double fraction)
+{
+    // fallbacks when data is NaN
+    if (std::isnan(a) && std::isnan(b)) return std::numeric_limits<double>::quiet_NaN();
+    if (std::isnan(a)) return b;
+    if (std::isnan(b)) return a;
+
+    return a + fraction * (b - a);
+}
+
+int InterpolateNearest(int a, int b, double fraction)
+{
+    // fallbacks when data is -1
+    if (a == -1 && b == -1) return -1;
+    if (a == -1) return b;
+    if (b == -1) return a;
+    
+    return (fraction < 0.5) ? a : b;
+}
+
+std::pair<double, double> InterpolateVector(double val_a, double dir_a,
+                                            double val_b, double dir_b,
+                                            double fraction)
+{
+    constexpr double DEG_TO_RAD = M_PI / 180.0;
+    constexpr double RAD_TO_DEG = 180.0 / M_PI;
+
+    // check for valid data
+    bool is_a_valid = !std::isnan(val_a) && !std::isnan(dir_a);
+    bool is_b_valid = !std::isnan(val_b) && !std::isnan(dir_b);
+
+    // fallback when both values are NaN
+    if (!is_a_valid && !is_b_valid) {
+        return {std::numeric_limits<double>::quiet_NaN(),
+                std::numeric_limits<double>::quiet_NaN()};
+    }
+
+    // fallback when only one point is valid
+    if (!is_a_valid) {
+        return {val_b, dir_b};
+    }
+    if (!is_b_valid) {
+        return {val_a, dir_a};
+    }
+
+    // decompose vectors into U (east-west) and V (north-south) components
+    double u_a = val_a * std::sin(dir_a * DEG_TO_RAD);
+    double v_a = val_a * std::cos(dir_a * DEG_TO_RAD);
+    double u_b = val_b * std::sin(dir_b * DEG_TO_RAD);
+    double v_b = val_b * std::cos(dir_b * DEG_TO_RAD);
+
+    // interpolate each component linearly
+    double u = u_a + fraction * (u_b - u_a);
+    double v = v_a + fraction * (v_b - v_a);
+
+    // calculate speed as vector length
+    double out_val = std::sqrt(u * u + v * v);
+    double out_dir = 0.0;
+
+    if (out_val < 0.05) {
+        // near 0 values mean vectors cancelled each other, fallback to NN for direction and 0 for value
+        out_dir = (fraction < 0.5) ? dir_a : dir_b;
+        out_val = 0.0;
+    }
+    else {
+        // calculate direction from interpolated components
+        double dir = std::atan2(u, v) * RAD_TO_DEG;
+        out_dir = (dir < 0.0) ? dir + 360.0 : dir;
+    }
+
+    return {out_val, out_dir};
+}

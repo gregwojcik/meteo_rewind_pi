@@ -114,25 +114,33 @@ void MrControlDialog::OnImportGpx(wxCommandEvent& event)
 
 void MrControlDialog::OnParseGpx(wxCommandEvent& event)
 {
-    if (m_gpx_filepath.IsEmpty() || !m_plugin) return;
+    if (!m_plugin || m_gpx_filepath.IsEmpty()) return;
+    
     m_plugin->ParseGpx(m_gpx_filepath);
+}
+
+void MrControlDialog::OnGpxSampled(bool success)
+{
+    if (success) {
+        m_btn_fetch->Enable(true);
+    } else {
+        wxMessageBox(wxT("GPX Sampling failed"), wxT("GPX Sampling Error"), wxOK | wxICON_ERROR, this);
+        m_btn_fetch->Enable(false);
+    }
+}
+
+void MrControlDialog::OnGpxParsed(bool success, const wxString& error_msg)
+{
+    if (!success) {
+        wxMessageBox(error_msg, wxT("GPX Parse Error"), wxOK | wxICON_ERROR, this);
+    }
 }
 
 void MrControlDialog::OnFetchApi(wxCommandEvent& event)
 {
     if (!m_plugin) return;
+    
     m_plugin->FetchApi();
-}
-
-void MrControlDialog::OnGpxLoaded(bool success, const wxString& error_msg)
-{
-    if (success) {
-        m_btn_fetch->Enable(true);
-    } 
-    else {
-        wxMessageBox(error_msg, wxT("GPX Parse Error"), wxOK | wxICON_ERROR, this);
-        m_btn_fetch->Enable(false);
-    }
 }
 
 void MrControlDialog::OnFetchStarted()

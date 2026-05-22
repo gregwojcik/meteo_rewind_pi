@@ -53,6 +53,7 @@
 #include "tpicons.h"
 #include "mr_gpx_parser.h"
 #include "mr_control_dialog.h"
+#include "mr_utils.h"
 
 #ifndef DECL_EXP
 #ifdef __WXMSW__
@@ -476,24 +477,48 @@ void meteo_rewind_pi::ParseGpx(const wxString& filepath)
     GpxParseError status = parser.Parse(filepath.ToStdString(), m_tracks, m_gpx_parse_stats);
 
     // check and report parse errors
-    bool ok = (status == GpxParseError::OK);
-    wxString error_msg;
+    bool parse_ok = (status == GpxParseError::OK);
+    wxString parse_error_msg;
 
-    if (!ok) {
+    if (!parse_ok) {
         switch (status) {
-            case GpxParseError::FILE_NOT_FOUND: error_msg = wxT("File not found");    break;
-            case GpxParseError::XML_MALFORMED:  error_msg = wxT("Invalid XML/GPX");   break;
-            case GpxParseError::NO_TRACKS:      error_msg = wxT("No tracks in file"); break;
-            default:                            error_msg = wxT("Unknown error");     break;
+            case GpxParseError::FILE_NOT_FOUND: parse_error_msg = wxT("File not found");    break;
+            case GpxParseError::XML_MALFORMED:  parse_error_msg = wxT("Invalid XML/GPX");   break;
+            case GpxParseError::NO_TRACKS:      parse_error_msg = wxT("No tracks in file"); break;
+            default:                            parse_error_msg = wxT("Unknown error");     break;
         }
-        wxLogMessage("MeteoRewind: [GPX] Parse error: %s", error_msg.c_str());
+        wxLogMessage("MeteoRewind: [GPX] Parse error: %s", parse_error_msg.c_str());
     }
     else {
         wxLogMessage("MeteoRewind: [GPX] Parsed successfully");
     }
 
-    // notify control dialog (UI)
-    if (m_control_dialog) m_control_dialog->OnGpxLoaded(ok, error_msg);
+    // notify UI on GPX parsing result
+    if (m_control_dialog) {
+        m_control_dialog->OnGpxParsed(parse_ok, parse_error_msg);
+    }
+
+    if (parse_ok) {
+        // sample the GPX file
+        bool sample_ok = SampleGpx();
+
+        // notify UI on GPX sampling result
+        if (m_control_dialog) {
+            m_control_dialog->OnGpxSampled(sample_ok);
+        }
+    }
+}
+
+bool meteo_rewind_pi::SampleGpx()
+{
+    if (m_tracks.tracks.empty()) return false;
+
+    // mark points as relevant based on metrics
+    int relevant_count = MarkRelevantPoints(m_tracks);
+    
+    wxLogMessage("MeteoRewind: [GPX] Sampling complete — relevant points: %d/%d", relevant_count, m_gpx_parse_stats.points_count);
+    
+    return true;
 }
 
 void meteo_rewind_pi::FetchApi()

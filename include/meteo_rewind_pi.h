@@ -189,6 +189,9 @@ public:
     // runs `MrGpxParser`, collects parsed data, statistics and status, calls `OnGpxLoaded` on UI
     void ParseGpx(const wxString& filepath);
 
+    // samples points using distance and time thresholds, sets `is_relevant` flag
+    bool SampleGpx();
+
     // runs `MrWeatherFetcher`, tries to fetch API data, handles events by `m_fetch_handler`, calls `OnFetchStarted` on UI
     void FetchApi();
 

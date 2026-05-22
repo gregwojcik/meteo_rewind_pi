@@ -31,6 +31,7 @@
 
 #include "meteo_rewind_pi.h"
 #include "mr_utils.h"
+#include "mr_globals.h"
 #include "ocpn_plugin.h"
 
 // This function parses a string containing a GPX time representation
@@ -225,6 +226,54 @@ std::string FormatTimestamp(std::time_t ts, const char* format)
     return std::string(buf);
 }
 
+double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
+{
+    double d_lat = (lat_2 - lat_1) * DEG_TO_RAD;
+    double d_lon = (lon_2 - lon_1) * DEG_TO_RAD;
+
+    double a = std::sin(d_lat / 2.0) * std::sin(d_lat / 2.0)
+             + std::cos(lat_1 * DEG_TO_RAD) * std::cos(lat_2 * DEG_TO_RAD)
+             * std::sin(d_lon / 2.0) * std::sin(d_lon / 2.0);
+
+    double c = 2.0 * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
+
+    return EARTH_RADIUS_M * c;
+}
+
+int MarkRelevantPoints(Tracks& tracks)
+{
+    int relevant_count = 0;
+    const TrackPoint* anchor = nullptr;
+
+    for (auto& trk : tracks.tracks) {
+        for (auto& seg : trk.segments) {
+            for (auto& pt : seg.points) {
+
+                // first point in the entire track becomes the anchor
+                if (!anchor) {
+                    pt.is_relevant = true;
+                    relevant_count++;
+                    anchor = &pt;
+                    continue;
+                }
+
+                // compute time and distance delta from the anchor
+                double dt = std::difftime(pt.timestamp, anchor->timestamp);
+                double dd = HaversineDistance(anchor->lat, anchor->lon, pt.lat, pt.lon);
+
+                // mark as relevant if time or distance threshold exceeded
+                if (dt >= SAMPLING_TIME_THRESHOLD_S || dd >= SAMPLING_DIST_THRESHOLD_M) {
+                    pt.is_relevant = true;
+                    relevant_count++;
+                    anchor = &pt;
+                }
+            }
+        }
+    }
+
+    return relevant_count;
+}
+
 std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key)
 {
     const nlohmann::json& data = field.at(key);
@@ -285,9 +334,6 @@ std::pair<double, double> InterpolateVector(double val_a, double dir_a,
                                             double val_b, double dir_b,
                                             double fraction)
 {
-    constexpr double DEG_TO_RAD = M_PI / 180.0;
-    constexpr double RAD_TO_DEG = 180.0 / M_PI;
-
     // check for valid data
     bool is_a_valid = !std::isnan(val_a) && !std::isnan(dir_a);
     bool is_b_valid = !std::isnan(val_b) && !std::isnan(dir_b);

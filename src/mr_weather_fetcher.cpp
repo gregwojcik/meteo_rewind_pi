@@ -170,7 +170,14 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, A
         for (const TrackSegment& seg : track.segments) {
             size_t p = 0;
             for (const TrackPoint& pt : seg.points) {
+
                 out_stats->points_total++;
+
+                if (mode == FetchMode::Interpolated && !pt.is_relevant) {
+                    out_stats->points_skipped++;
+                    p++;
+                    continue;
+                }
 
                 std::string point_hour = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M");
                 std::string fetch_start_hour, fetch_end_hour;

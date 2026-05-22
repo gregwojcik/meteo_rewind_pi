@@ -14,7 +14,8 @@ public:
     ~MrControlDialog();
 
     // handlers for controller callbacks, updates UI state
-    void OnGpxLoaded(bool success, const wxString& error_msg);
+    void OnGpxParsed(bool success, const wxString& error_msg);
+    void OnGpxSampled(bool success);
     void OnFetchStarted();
     void OnFetchCompleted();
 

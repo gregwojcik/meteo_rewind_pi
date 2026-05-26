@@ -11,8 +11,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
     : wxDialog(parent, wxID_ANY, _("MeteoRewind"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
       m_plugin(plugin),
       m_txt_filepath(nullptr),
-      m_btn_parse(nullptr),
-      m_btn_fetch(nullptr)
+      m_btn_parse_gpx(nullptr),
+      m_btn_fetch_route(nullptr)
 {
     /* Create main sizer */
     wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
@@ -43,10 +43,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
     );
     
     // parse button
-    m_btn_parse = new wxButton(this, wxID_ANY, wxT("Parse File"));
-    m_btn_parse->Enable(false);
+    m_btn_parse_gpx = new wxButton(this, wxID_ANY, wxT("Parse File"));
+    m_btn_parse_gpx->Enable(false);
     btn_row->Add(
-        m_btn_parse,
+        m_btn_parse_gpx,
         1,
         wxLEFT,
         4
@@ -60,11 +60,11 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
         8
     );
 
-    // fetch button
-    m_btn_fetch = new wxButton(this, wxID_ANY, wxT("Fetch Weather"));
-    m_btn_fetch->Enable(false);
+    // fetch route button
+    m_btn_fetch_route = new wxButton(this, wxID_ANY, wxT("Fetch Route"));
+    m_btn_fetch_route->Enable(false);
     main_sizer->Add(
-        m_btn_fetch,
+        m_btn_fetch_route,
         0,
         wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM,
         8
@@ -74,8 +74,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
 
     /* Bind UI events */
     btn_import->Bind(wxEVT_BUTTON, &MrControlDialog::OnImportGpx,  this);
-    m_btn_parse->Bind(wxEVT_BUTTON, &MrControlDialog::OnParseGpx, this);
-    m_btn_fetch->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchApi, this);
+    m_btn_parse_gpx->Bind(wxEVT_BUTTON, &MrControlDialog::OnParseGpx, this);
+    m_btn_fetch_route->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchRoute, this);
 
     Bind(wxEVT_CLOSE_WINDOW, &MrControlDialog::OnClose, this);
 }
@@ -108,7 +108,7 @@ void MrControlDialog::OnImportGpx(wxCommandEvent& event)
     if (dlg.ShowModal() == wxID_OK) {
         m_gpx_filepath = dlg.GetPath();
         m_txt_filepath->SetValue(m_gpx_filepath);
-        m_btn_parse->Enable(true);
+        m_btn_parse_gpx->Enable(true);
     }
 }
 
@@ -122,10 +122,10 @@ void MrControlDialog::OnParseGpx(wxCommandEvent& event)
 void MrControlDialog::OnGpxSampled(bool success)
 {
     if (success) {
-        m_btn_fetch->Enable(true);
+        m_btn_fetch_route->Enable(true);
     } else {
         wxMessageBox(wxT("GPX Sampling failed"), wxT("GPX Sampling Error"), wxOK | wxICON_ERROR, this);
-        m_btn_fetch->Enable(false);
+        m_btn_fetch_route->Enable(false);
     }
 }
 
@@ -136,19 +136,19 @@ void MrControlDialog::OnGpxParsed(bool success, const wxString& error_msg)
     }
 }
 
-void MrControlDialog::OnFetchApi(wxCommandEvent& event)
+void MrControlDialog::OnFetchRoute(wxCommandEvent& event)
 {
     if (!m_plugin) return;
     
-    m_plugin->FetchApi();
+    m_plugin->FetchApi(FetchRequest{ FetchMode::Route });
 }
 
 void MrControlDialog::OnFetchStarted()
 {
-    m_btn_fetch->Enable(false);
+    m_btn_fetch_route->Enable(false);
 }
 
 void MrControlDialog::OnFetchCompleted()
 {
-    m_btn_fetch->Enable(true);
+    m_btn_fetch_route->Enable(true);
 }

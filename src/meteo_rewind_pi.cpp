@@ -521,7 +521,7 @@ bool meteo_rewind_pi::SampleGpx()
     return true;
 }
 
-void meteo_rewind_pi::FetchApi()
+void meteo_rewind_pi::FetchApi(FetchRequest request)
 {
     // TODO: add error handling when TryFetch couldn't start fetching
 
@@ -529,7 +529,7 @@ void meteo_rewind_pi::FetchApi()
 
     // try to fetch data, uses `m_fetch_handler` to manage events posted by worker thread
     m_api_fetch_stats = ApiFetchStats();
-    m_fetcher.TryFetch(m_fetch_handler, &m_tracks, &m_api_fetch_stats, FetchMode::Interpolated);
+    m_fetcher.TryFetch(m_fetch_handler, &m_tracks, request, &m_api_fetch_stats);
 
     // notify control dialog (UI)
     if (m_control_dialog) m_control_dialog->OnFetchStarted();
@@ -547,9 +547,18 @@ void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
         .segments[payload->segment_idx]
         .points[payload->point_idx];
 
+    // ensure that point is marked as relevant
+    pt.is_relevant = true;
+
     // update weather data if provided
-    if (payload->data) pt.weather = std::move(payload->data);
-    if (!payload->meteogram.empty()) pt.meteogram = std::move(payload->meteogram);
+    if (payload->data) {
+        pt.weather = std::move(payload->data);
+    }
+
+    // update meteogram if provided
+    if (!payload->meteogram.empty()) {
+        pt.meteogram    = std::move(payload->meteogram);
+    }
 
     delete payload;
 }

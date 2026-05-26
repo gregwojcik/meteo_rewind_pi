@@ -20,10 +20,22 @@ wxDECLARE_EVENT(EVT_FETCH_POINT_READY, wxCommandEvent);
 constexpr int HOUR_SEC = 3600;
 constexpr int DAY_SEC  = 86400;
 
-// determines what time range WorkerThread requests per point
+// determines the fetch strategy used by `WorkerThread`
 enum class FetchMode {
-    Interpolated, // 2h range (curr + next hour), interpolate into WeatherData
-    Meteogram     // 24h range (00:00-23:00), store as vector<WeatherData>
+    Route,
+    Meteogram
+};
+
+// encapsulates all parameters needed for a single fetch operation
+struct FetchRequest {
+    
+    FetchMode mode;
+
+    // for Meteogram mode: identifies the single point to fetch
+    // unused (and ignored) in Route mode
+    size_t track_idx   = 0;
+    size_t segment_idx = 0;
+    size_t point_idx   = 0;
 };
 
 // ApiFetchStats - statistics of API fetching operation
@@ -66,7 +78,7 @@ public:
     ~MrWeatherFetcher();
 
     // tries to start data fetching in worker thread
-    void TryFetch(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats, FetchMode mode);
+    void TryFetch(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, ApiFetchStats* out_stats);
 
     // returns true if data fetching is in progress
     bool IsFetching() const { return m_is_fetching; }
@@ -76,7 +88,7 @@ private:
     std::atomic<bool> m_is_fetching = false;
 
     // worker thread - performs API calls
-    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, ApiFetchStats* out_stats, FetchMode mode);
+    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, ApiFetchStats* out_stats);
 
     // builds API URL for given coordinates and hour range
     std::string BuildApiUrl(double lat, double lon, const char* start_hour, const char* end_hour);

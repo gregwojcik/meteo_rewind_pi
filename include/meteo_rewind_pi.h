@@ -192,8 +192,8 @@ public:
     // samples points using distance and time thresholds, sets `is_relevant` flag
     bool SampleGpx();
 
-    // runs `MrWeatherFetcher`, tries to fetch API data, handles events by `m_fetch_handler`, calls `OnFetchStarted` on UI
-    void FetchApi();
+    // runs `MrWeatherFetcher` with given mode
+    void FetchApi(FetchRequest request);
 
     tpicons *m_ptpicons;
     bool     eventsEnabled;

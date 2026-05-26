@@ -25,14 +25,14 @@ private:
     wxString    m_gpx_filepath;
 
     wxTextCtrl* m_txt_filepath;
-    wxButton*   m_btn_parse;
-    wxButton*   m_btn_fetch;
+    wxButton*   m_btn_parse_gpx;
+    wxButton*   m_btn_fetch_route;
 
     // handlers for UI events, calls controller methods
     void OnClose(wxCloseEvent& event);
     void OnImportGpx(wxCommandEvent& event);
     void OnParseGpx(wxCommandEvent& event);
-    void OnFetchApi(wxCommandEvent& event);
+    void OnFetchRoute(wxCommandEvent& event);
 };
 
 #endif // MR_CONTROL_DIALOG_H

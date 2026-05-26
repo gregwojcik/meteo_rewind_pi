@@ -21,4 +21,8 @@ constexpr double EARTH_RADIUS_M = 6371000.0;
 constexpr double SAMPLING_TIME_THRESHOLD_S = 3600.0;   // 1 hour
 constexpr double SAMPLING_DIST_THRESHOLD_M = 4500.0;  // 4.5 km
 
+// constants for time calculations
+constexpr int HOUR_SEC = 3600;
+constexpr int DAY_SEC  = 86400;
+
 #endif // MR_GLOBALS_H

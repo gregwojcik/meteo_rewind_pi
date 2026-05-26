@@ -32,7 +32,6 @@
 #include "meteo_rewind_pi.h"
 #include "mr_utils.h"
 #include "mr_globals.h"
-#include "ocpn_plugin.h"
 
 // This function parses a string containing a GPX time representation
 // and returns a wxDateTime containing the UTC corresponding to the

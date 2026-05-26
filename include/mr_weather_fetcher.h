@@ -16,10 +16,6 @@ wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxCommandEvent);
 // fired once per successfully fetched point
 wxDECLARE_EVENT(EVT_FETCH_POINT_READY, wxCommandEvent);
 
-// constants for time calculations
-constexpr int HOUR_SEC = 3600;
-constexpr int DAY_SEC  = 86400;
-
 // determines the fetch strategy used by `WorkerThread`
 enum class FetchMode {
     Route,

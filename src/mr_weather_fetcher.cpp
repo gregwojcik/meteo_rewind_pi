@@ -5,6 +5,7 @@
 
 #include "mr_weather_fetcher.h"
 #include "mr_utils.h"
+#include "mr_globals.h"
 
 using json = nlohmann::json;
 

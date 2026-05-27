@@ -388,16 +388,19 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
 
             if (pts.empty()) continue;
 
-            GLubyte r = 0, g = 0, b = 0;
+            GLubyte r = 128, g = 128, b = 128;
 
             // draw points
-            glColor4ub(r, g, b, 200);
+            // glColor4ub(r, g, b, 200);
             glBegin(GL_POINTS);
 
             for (size_t i = 0; i < pts.size(); i++) {
-                wxPoint pp;
-                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
-                glVertex2i(pp.x, pp.y);
+                if (pts[i].weather != nullptr) {
+                    glColor4ub(255, 0, 0, 200);
+                    wxPoint pp;
+                    GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
+                    glVertex2i(pp.x, pp.y);
+                }
             }
 
             glEnd();

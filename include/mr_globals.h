@@ -19,7 +19,7 @@ constexpr double EARTH_RADIUS_M = 6371000.0;
 
 // constants for sampling
 constexpr double SAMPLING_TIME_THRESHOLD_S = 3600.0;   // 1 hour
-constexpr double SAMPLING_DIST_THRESHOLD_M = 4500.0;  // 4.5 km
+constexpr double SAMPLING_DIST_THRESHOLD_M = 9000.0;   // 9 km
 
 // constants for time calculations
 constexpr int HOUR_SEC = 3600;

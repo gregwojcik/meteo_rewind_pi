@@ -4,7 +4,12 @@
 #include <wx/dialog.h>
 #include <wx/button.h>
 #include <wx/textctrl.h>
+#include <wx/listctrl.h>
+#include <wx/choice.h>
+#include <wx/checkbox.h>
+#include <wx/stattext.h>
 #include <wx/string.h>
+#include <wx/datectrl.h>
 
 class meteo_rewind_pi;
 
@@ -13,26 +18,102 @@ public:
     MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin);
     ~MrControlDialog();
 
-    // handlers for controller callbacks, updates UI state
-    void OnGpxParsed(bool success, const wxString& error_msg);
-    void OnGpxSampled(bool success);
+    /* **************************************** */
+    /*            Controller Callbacks          */
+    /* **************************************** */
+
+    void OnFileListChanged();
+    void OnGpxParsed(bool success);
     void OnFetchStarted();
     void OnFetchCompleted();
 
 private:
     meteo_rewind_pi* m_plugin;
 
-    wxString    m_gpx_filepath;
+    /* **************************************** */
+    /*              UI Components               */
+    /* **************************************** */
 
-    wxTextCtrl* m_txt_filepath;
-    wxButton*   m_btn_parse_gpx;
-    wxButton*   m_btn_fetch_route;
+    // Section 1 - Track Files
+    wxListCtrl*       m_file_list;
+    wxButton*         m_btn_add_file;
+    wxButton*         m_btn_remove_file;
+    wxTextCtrl*       m_txt_tracks_summary;
+    wxDatePickerCtrl* m_date_from;
+    wxDatePickerCtrl* m_date_to;
+    wxButton*         m_btn_process;
 
-    // handlers for UI events, calls controller methods
+    // Section 2 - API
+    wxTextCtrl*   m_txt_fetch_info;
+    wxCheckBox*   m_chk_api_basic;
+    wxCheckBox*   m_chk_api_marine;
+    wxButton*     m_btn_fetch;
+
+    // Section 3 - Visualization
+    wxChoice*   m_choice_scalar1;
+    wxChoice*   m_choice_scalar2;
+    wxChoice*   m_choice_vector;
+    wxCheckBox* m_chk_weather_code;
+    wxButton*   m_btn_apply;
+
+    // Section 4 - Actions
+    wxButton* m_btn_save;
+    wxButton* m_btn_load;
+    wxButton* m_btn_info;
+
+    /* **************************************** */
+    /*            UI Event Handlers             */
+    /* **************************************** */
+
+    // Handles dialog close event, calls plugin's cleanup and destroys dialog
     void OnClose(wxCloseEvent& event);
-    void OnImportGpx(wxCommandEvent& event);
-    void OnParseGpx(wxCommandEvent& event);
-    void OnFetchRoute(wxCommandEvent& event);
+
+    // Opens file dialog, passes new file to controller, handles warnings/errors
+    void OnAddFile(wxCommandEvent& event);
+
+    // Requests file removal by controller
+    void OnRemoveFile(wxCommandEvent& event);
+
+    // Handles file selection change in file list, allows for actions on selected file
+    void OnFileSelectionChanged(wxListEvent& event);
+
+    // Handles file check toggle in file list, updates controller and UI state
+    void OnFileCheckToggle(wxListEvent& event);
+
+    // Handles `Process` button, triggers GPX parsing and processing in controller
+    void OnParseFiles(wxCommandEvent& event);
+
+    // Handles API selection change, updates UI
+    // (TODO: fills APIs in fetch request)
+    void OnApiSelectionChanged(wxCommandEvent& event);
+
+    // Handles `Fetch` button, triggers data fetching in controller    
+    void OnFetchData(wxCommandEvent& event);
+
+    // Handles visualization options change, updates UI and notifies controller
+    void OnScalarChanged(wxCommandEvent& event);
+    void OnApplyVis(wxCommandEvent& event);
+
+    // Handles `More Info` button, shows additional info about plugin
+    // (TODO 1: fill content)
+    // (TODO 2: maybe move button somewhere else)
+    void OnInfo(wxCommandEvent& event);
+
+    /* **************************************** */
+    /*            UI Update Helpers             */
+    /* **************************************** */
+
+    void UpdateFileList();
+    void UpdateTracksSummary();
+    void UpdateDateRange();
+    void UpdateFetchInfo();
+    void ToggleProcessButton();
+    void ToggleFetchButton();
+    void ToggleApiSection(bool is_enabled);
+    void ToggleVisSection(bool is_enabled);
+    void RebuildScalarChoices();
+    void RebuildVectorChoices();
+    void RebuildSymbolChoices();
 };
 
 #endif // MR_CONTROL_DIALOG_H

@@ -34,7 +34,7 @@ MrWeatherFetcher::~MrWeatherFetcher()
 {
 }
 
-void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, ApiFetchStats* out_stats)
+void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, DataFetchStats* out_stats)
 {
     // check if fetch already in progress - if so, return - else, raise flag
     if (m_is_fetching.exchange(true)) {
@@ -131,7 +131,7 @@ WeatherData MrWeatherFetcher::InterpolateWeatherData(const std::vector<WeatherDa
     return out_data;
 }
 
-void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, ApiFetchStats* out_stats)
+void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, DataFetchStats* out_stats)
 {
     // fetch result data
     std::string http_body;
@@ -158,7 +158,7 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Tracks* tracks, F
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
 
     /* ROUTE MODE - get data for all relevant points after sampling */
-    if (request.mode == FetchMode::Route) {
+    if (request.mode == FetchMode::Track) {
 
         // iterate over all tracks -> segments -> points, keeping track of indices
         size_t t = 0;

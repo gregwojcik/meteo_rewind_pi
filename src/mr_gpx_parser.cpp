@@ -40,8 +40,62 @@ std::time_t MrGpxParser::ParseTimestamp(const char* str)
 #endif
 }
 
+/* Scan GPX file - count elements and extract time range (no Tracks built) */
+FileError MrGpxParser::Scan(const std::string& file_path, FileScanStats& out_stats)
+{
+    tinyxml2::XMLDocument doc;
+    tinyxml2::XMLError err = doc.LoadFile(file_path.c_str());
+
+    if (err != tinyxml2::XML_SUCCESS) {
+        return (err == tinyxml2::XML_ERROR_FILE_NOT_FOUND) ? FileError::FILE_NOT_FOUND : FileError::XML_MALFORMED;
+    }
+
+    tinyxml2::XMLElement* root = doc.RootElement();
+    if (!root) {
+        return FileError::XML_MALFORMED;
+    }
+
+    for (tinyxml2::XMLElement* trk = root->FirstChildElement("trk"); trk; trk = trk->NextSiblingElement("trk"))
+    {
+        out_stats.tracks_count++;
+
+        for (tinyxml2::XMLElement* seg = trk->FirstChildElement("trkseg"); seg; seg = seg->NextSiblingElement("trkseg"))
+        {
+            out_stats.segments_count++;
+
+            for (tinyxml2::XMLElement* trkpt = seg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
+            {
+                out_stats.points_count++;
+
+                tinyxml2::XMLElement* time_el = trkpt->FirstChildElement("time");
+                const char* time_str = time_el ? time_el->GetText() : nullptr;
+                if (!time_str) continue;
+
+                std::time_t ts = ParseTimestamp(time_str);
+                if (ts == 0) continue;
+
+                if (out_stats.time_start == 0 || ts < out_stats.time_start) {
+                    out_stats.time_start = ts;
+                }
+                if (ts > out_stats.time_end) {
+                    out_stats.time_end = ts;
+                }
+            }
+        }
+    }
+
+    if (out_stats.tracks_count == 0) {
+        return FileError::NO_TRACKS;
+    }
+
+    wxLogMessage("MeteoRewind [GPX]: Scan OK - tracks=%d, segments=%d, points=%d",
+                 out_stats.tracks_count, out_stats.segments_count, out_stats.points_count);
+
+    return FileError::OK;
+}
+
 /* Main function to parse GPX file */
-GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks, GpxParseStats& out_stats)
+FileError MrGpxParser::Parse(const std::string& file_path, Tracks& out_tracks, FileParseStats& out_stats)
 {
     out_tracks.tracks.clear();
 
@@ -51,14 +105,14 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
     
     if (err != tinyxml2::XML_SUCCESS) {
         wxLogMessage("MeteoRewind [GPX]: (!!!) Cannot Open File: %s", file_path.c_str());
-        return (err == tinyxml2::XML_ERROR_FILE_NOT_FOUND) ? GpxParseError::FILE_NOT_FOUND : GpxParseError::XML_MALFORMED;
+        return (err == tinyxml2::XML_ERROR_FILE_NOT_FOUND) ? FileError::FILE_NOT_FOUND : FileError::XML_MALFORMED;
     }
 
     tinyxml2::XMLElement* root = doc.RootElement();
 
     if (!root) {
         wxLogMessage("MeteoRewind [GPX]: (!!!) No Root Element in file");
-        return GpxParseError::XML_MALFORMED;
+        return FileError::XML_MALFORMED;
     }
 
 
@@ -165,7 +219,7 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
     /* Check if any tracks were loaded */
     if (out_tracks.tracks.empty()) {
         wxLogMessage("MeteoRewind [GPX]: (!!!) No Tracks Found in File");
-        return GpxParseError::NO_TRACKS;
+        return FileError::NO_TRACKS;
     }
 
 
@@ -185,5 +239,5 @@ GpxParseError MrGpxParser::Parse(const std::string& file_path, Tracks& out_track
                  out_stats.skipped_not_monotonic
                 );
 
-    return GpxParseError::OK;
+    return FileError::OK;
 }

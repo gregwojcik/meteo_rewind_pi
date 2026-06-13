@@ -55,6 +55,33 @@
 #include "mr_control_dialog.h"
 #include "mr_utils.h"
 
+/* Visualization parameter registries */
+const ScalarParams SCALAR_PARAMS[] = {
+    { ScalarParam::None,                 wxT("(None)"),                 ApiSource::Any    },
+    { ScalarParam::Temperature,          wxT("Temperature"),            ApiSource::Basic  },
+    { ScalarParam::WindSpeed,            wxT("Wind Speed"),             ApiSource::Basic  },
+    { ScalarParam::WindGusts,            wxT("Wind Gusts"),             ApiSource::Basic  },
+    { ScalarParam::SeaLevelPressure,     wxT("Sea Level Pressure"),     ApiSource::Basic  },
+    { ScalarParam::CloudCover,           wxT("Cloud Cover"),            ApiSource::Basic  },
+    { ScalarParam::Precipitation,        wxT("Precipitation"),          ApiSource::Basic  },
+    { ScalarParam::WaveHeight,           wxT("Wave Height"),            ApiSource::Marine },
+    { ScalarParam::WavePeriod,           wxT("Wave Period"),            ApiSource::Marine },
+    { ScalarParam::WindWaveHeight,       wxT("Wind Wave Height"),       ApiSource::Marine },
+    { ScalarParam::SwellWaveHeight,      wxT("Swell Wave Height"),      ApiSource::Marine },
+    { ScalarParam::OceanCurrentVelocity, wxT("Ocean Current Velocity"), ApiSource::Marine },
+};
+const int SCALAR_PARAMS_COUNT = sizeof(SCALAR_PARAMS) / sizeof(SCALAR_PARAMS[0]);
+
+const VectorParams VECTOR_PARAMS[] = {
+    { VectorParam::None,                  wxT("(None)"),                  ApiSource::Any    },
+    { VectorParam::WindDirection,         wxT("Wind Direction"),          ApiSource::Basic  },
+    { VectorParam::WaveDirection,         wxT("Wave Direction"),          ApiSource::Marine },
+    { VectorParam::WindWaveDirection,     wxT("Wind Wave Direction"),     ApiSource::Marine },
+    { VectorParam::SwellWaveDirection,    wxT("Swell Wave Direction"),    ApiSource::Marine },
+    { VectorParam::OceanCurrentDirection, wxT("Ocean Current Direction"), ApiSource::Marine },
+};
+const int VECTOR_PARAMS_COUNT = sizeof(VECTOR_PARAMS) / sizeof(VECTOR_PARAMS[0]);
+
 #ifndef DECL_EXP
 #ifdef __WXMSW__
 #define DECL_EXP     __declspec(dllexport)
@@ -469,70 +496,171 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     return true;
 }
 
-void meteo_rewind_pi::ParseGpx(const wxString& filepath)
+FileError meteo_rewind_pi::AddFile(const wxString& filepath)
 {
-    // clean initialisation
-    m_tracks = Tracks();
-    m_gpx_parse_stats = GpxParseStats();
+    // check file count limit
+    if ((int)m_files.entries.size() >= MAX_FILE_COUNT) {
+        return FileError::LIMIT_REACHED;
+    }
 
-    // parse GPX file, get results in `m_tracks`, stats in `m_gpx_parse_stats` and error in `status`
-    MrGpxParser parser;
-    GpxParseError status = parser.Parse(filepath.ToStdString(), m_tracks, m_gpx_parse_stats);
-
-    // check and report parse errors
-    bool parse_ok = (status == GpxParseError::OK);
-    wxString parse_error_msg;
-
-    if (!parse_ok) {
-        switch (status) {
-            case GpxParseError::FILE_NOT_FOUND: parse_error_msg = wxT("File not found");    break;
-            case GpxParseError::XML_MALFORMED:  parse_error_msg = wxT("Invalid XML/GPX");   break;
-            case GpxParseError::NO_TRACKS:      parse_error_msg = wxT("No tracks in file"); break;
-            default:                            parse_error_msg = wxT("Unknown error");     break;
+    // check for duplicate file
+    for (const auto& entry : m_files.entries) {
+        if (entry.filepath == filepath) {
+            return FileError::DUPLICATE_FILE;
         }
-        wxLogMessage("MeteoRewind: [GPX] Parse error: %s", parse_error_msg.c_str());
-    }
-    else {
-        wxLogMessage("MeteoRewind: [GPX] Parsed successfully");
     }
 
-    // notify UI on GPX parsing result
-    if (m_control_dialog) {
-        m_control_dialog->OnGpxParsed(parse_ok, parse_error_msg);
-    }
+    FileEntry entry;
+    entry.id       = m_next_file_id++;
+    entry.filepath = filepath;
 
-    if (parse_ok) {
-        // sample the GPX file
-        bool sample_ok = SampleGpx();
+    // run quick scan to check if file is valid and get basic statistics
+    FileError status = ScanFile(filepath, entry.scan_res);
+    entry.scan_ok = (status == FileError::OK);
 
-        // notify UI on GPX sampling result
+    // if scan ok, add file to list
+    if (entry.scan_ok) {
+        m_files.entries.push_back(entry);
+
+        // notify UI to rebuild file list
         if (m_control_dialog) {
-            m_control_dialog->OnGpxSampled(sample_ok);
+            m_control_dialog->OnFileListChanged();
+        }
+    }
+
+    return status;
+}
+
+void meteo_rewind_pi::RemoveFile(int file_id)
+{
+    // loop through files, match id, remove entry
+    for (size_t i = 0; i < m_files.entries.size(); i++) {
+        if (m_files.entries[i].id == file_id) {
+            m_files.entries.erase(m_files.entries.begin() + i);
+
+            // notify UI to rebuild file list
+            if (m_control_dialog) {
+                m_control_dialog->OnFileListChanged();
+            }
+            break;
         }
     }
 }
 
-bool meteo_rewind_pi::SampleGpx()
+void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
+{
+    // loop through files, match id, update checked state
+    for (size_t i = 0; i < m_files.entries.size(); i++) {
+        if (m_files.entries[i].id == file_id) {
+            m_files.entries[i].is_checked = new_state;
+            break;
+        }
+    }
+}
+
+FileError meteo_rewind_pi::ScanFile(const wxString& filepath, FileScanStats& out_result)
+{
+    MrGpxParser parser;
+    return parser.Scan(filepath.ToStdString(), out_result);
+}
+
+void meteo_rewind_pi::ParseFiles()
+{
+    // init new containers for parsed data
+    m_tracks = Tracks();
+    m_file_parse_stats = FileParseStats();
+
+    // loop over all files, skip unchecked or invalid ones
+    for (const auto& entry : m_files.entries) {
+        if (!entry.is_checked || !entry.scan_ok) continue;
+
+        wxString filepath = entry.filepath;
+        Tracks file_tracks;
+        FileParseStats file_stats;
+
+        // parse file, get tracks, stats and error
+        MrGpxParser parser;
+        FileError status = parser.Parse(filepath.ToStdString(), file_tracks, file_stats);
+
+        if (status != FileError::OK) {
+            wxLogMessage("MeteoRewind: [GPX] Parse error for: %s", filepath.c_str());
+            continue;
+        }
+
+        // append parsed tracks to m_tracks
+        for (auto& track : file_tracks.tracks) {
+            m_tracks.tracks.push_back(std::move(track));
+        }
+
+        // accumulate stats
+        m_file_parse_stats.tracks_count   += file_stats.tracks_count;
+        m_file_parse_stats.segments_count += file_stats.segments_count;
+        m_file_parse_stats.points_count   += file_stats.points_count;
+        m_file_parse_stats.points_raw     += file_stats.points_raw;
+
+        m_file_parse_stats.skipped_missing_latlon   += file_stats.skipped_missing_latlon;
+        m_file_parse_stats.skipped_invalid_coords   += file_stats.skipped_invalid_coords;
+        m_file_parse_stats.skipped_missing_time     += file_stats.skipped_missing_time;
+        m_file_parse_stats.skipped_time_parse_error += file_stats.skipped_time_parse_error;
+        m_file_parse_stats.skipped_not_monotonic    += file_stats.skipped_not_monotonic;
+
+        if (m_file_parse_stats.time_start == 0 || (file_stats.time_start != 0 && file_stats.time_start < m_file_parse_stats.time_start)) {
+            m_file_parse_stats.time_start = file_stats.time_start;
+        }  
+        if (file_stats.time_end > m_file_parse_stats.time_end) {
+            m_file_parse_stats.time_end = file_stats.time_end;
+        }  
+    }
+
+    if (m_tracks.tracks.empty()) {
+        wxLogMessage("MeteoRewind: [GPX] No tracks loaded from any file.");
+        if (m_control_dialog) {
+            m_control_dialog->OnGpxParsed(false);
+        }
+        return;
+    }
+
+    wxLogMessage("MeteoRewind: [GPX] Merged tracks - tracks=%d, segments=%d, points=%d",
+                 m_file_parse_stats.tracks_count,
+                 m_file_parse_stats.segments_count,
+                 m_file_parse_stats.points_count);
+
+    // sample the merged tracks and store relevant count
+    bool sample_ok = SampleTracks();
+
+    // notify UI
+    if (m_control_dialog) {
+        m_control_dialog->OnGpxParsed(sample_ok);
+    }
+}
+
+void meteo_rewind_pi::ApplyVis(const VisParams& params)
+{
+    m_vis_params = params;
+    RequestRefresh(m_parent_window);
+}
+
+bool meteo_rewind_pi::SampleTracks()
 {
     if (m_tracks.tracks.empty()) return false;
 
     // mark points as relevant based on metrics
-    int relevant_count = MarkRelevantPoints(m_tracks);
+    m_tracks.relevant_count = MarkRelevantPoints(m_tracks);
     
-    wxLogMessage("MeteoRewind: [GPX] Sampling complete — relevant points: %d/%d", relevant_count, m_gpx_parse_stats.points_count);
+    wxLogMessage("MeteoRewind: [GPX] Sampling complete — relevant points: %d/%d", m_tracks.relevant_count, m_file_parse_stats.points_count);
     
     return true;
 }
 
-void meteo_rewind_pi::FetchApi(FetchRequest request)
+void meteo_rewind_pi::FetchData(FetchRequest request)
 {
     // TODO: add error handling when TryFetch couldn't start fetching
 
     if (m_tracks.tracks.empty()) return;
 
     // try to fetch data, uses `m_fetch_handler` to manage events posted by worker thread
-    m_api_fetch_stats = ApiFetchStats();
-    m_fetcher.TryFetch(m_fetch_handler, &m_tracks, request, &m_api_fetch_stats);
+    m_data_fetch_stats = DataFetchStats();
+    m_fetcher.TryFetch(m_fetch_handler, &m_tracks, request, &m_data_fetch_stats);
 
     // notify control dialog (UI)
     if (m_control_dialog) m_control_dialog->OnFetchStarted();
@@ -570,9 +698,9 @@ void meteo_rewind_pi::FetchCompleted(wxCommandEvent& event)
 {
     // logging final statistics
     wxLogMessage("MeteoRewind: [NET] Fetch complete. Total: %d, OK: %d, Failed: %d",
-        m_api_fetch_stats.points_total,
-        m_api_fetch_stats.fetch_success,
-        m_api_fetch_stats.fetch_failed);
+        m_data_fetch_stats.points_total,
+        m_data_fetch_stats.fetch_success,
+        m_data_fetch_stats.fetch_failed);
 
     // requests refresh of main window
     RequestRefresh(m_parent_window);

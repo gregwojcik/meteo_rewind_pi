@@ -6,11 +6,12 @@ class tpicons;
 #define meteo_rewind_POSITION -1
 #define ID_NONE -1
 
-// constants for gpx parser
-constexpr size_t MAX_TRACK_NAME_LENGTH = 100;
-
 // needed for ocpndc.cpp to compile. Normally would be in glChartCanvas.cpp
 extern float g_GLMinSymbolLineWidth;
+
+// constants for gpx parser
+constexpr size_t MAX_TRACK_NAME_LENGTH = 100;
+constexpr size_t MAX_FILE_COUNT        = 10;
 
 // constants for unit conversions
 constexpr double DEG_TO_RAD = M_PI / 180.0;
@@ -22,7 +23,7 @@ constexpr double SAMPLING_TIME_THRESHOLD_S = 3600.0;   // 1 hour
 constexpr double SAMPLING_DIST_THRESHOLD_M = 9000.0;   // 9 km
 
 // constants for time calculations
-constexpr int HOUR_SEC = 3600;
-constexpr int DAY_SEC  = 86400;
+constexpr size_t HOUR_SEC = 3600;
+constexpr size_t DAY_SEC  = 86400;
 
 #endif // MR_GLOBALS_H

@@ -72,6 +72,9 @@ struct Track {
 // Tracks - top-level container for all tracks parsed from a GPX file
 struct Tracks {
     std::vector<Track> tracks;
+
+    // Number of points marked as relevant, used for visualization & estimates, updated after sampling
+    int relevant_count = 0;
 };
 
 #endif  // _MR_TYPES_H_

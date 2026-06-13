@@ -135,11 +135,90 @@ std::cout << x  << std::endl ; } while (0)
 #include <wx/fileconf.h>
 #include <wx/timer.h>
 
+#include <vector>
+
 #include "mr_types.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
 #include "mr_gpx_parser.h"
 #include "mr_weather_fetcher.h"
+
+// ApiSource - categorizes parameters by their API source for UI filtering
+enum class ApiSource {
+    Any,
+    Basic, // Open-Meteo Historical Weather API (/v1/archive)
+    Marine // Open-Meteo Marine API (/v1/marine)
+};
+
+// ScalarParam - visualization parameter for scalar data, should be used with `ScalarParams` registry
+enum class ScalarParam {
+    None = 0,
+    Temperature,
+    WindSpeed,
+    WindGusts,
+    SeaLevelPressure,
+    CloudCover,
+    Precipitation,
+    WaveHeight,
+    WavePeriod,
+    WindWaveHeight,
+    SwellWaveHeight,
+    OceanCurrentVelocity,
+};
+
+// VectorParam - visualization parameter for vector data, should be used with `VectorParams` registry
+enum class VectorParam {
+    None = 0,
+    WindDirection,
+    WaveDirection,
+    WindWaveDirection,
+    SwellWaveDirection,
+    OceanCurrentDirection,
+};
+
+// ScalarParams - definition entry for a scalar visualization parameter
+struct ScalarParams {
+    ScalarParam   id;
+    const wxChar* label;
+    ApiSource     source;
+};
+
+// VectorParams - definition entry for a vector visualization parameter
+struct VectorParams {
+    VectorParam   id;
+    const wxChar* label;
+    ApiSource     source;
+};
+
+// Parameter registries, contains all available parameters and their data for UI and filtering
+extern const ScalarParams SCALAR_PARAMS[];
+extern const int SCALAR_PARAMS_COUNT;
+extern const VectorParams VECTOR_PARAMS[];
+extern const int VECTOR_PARAMS_COUNT;
+
+// VisParams - current visualization parameter selections
+struct VisParams {
+    ScalarParam scalar1      = ScalarParam::None;
+    ScalarParam scalar2      = ScalarParam::None;
+    VectorParam vector       = VectorParam::None;
+    bool        weather_code = false;
+};
+
+// FileEntry - per-file entry managed by the plugin after scanning
+struct FileEntry {
+    int           id;                   // id assigned by plugin, used for managing file (removal, check toggle)
+    wxString      filepath;             // full path to file  
+    FileScanStats scan_res;             // results of quick scan, contains basic stats for UI
+    bool          scan_ok    = false;   // flag whether scan was successful
+    bool          is_checked = true;    // flag whether file is selected for processing
+};
+
+// Files - container for all files managed by plugin
+struct Files {
+    std::vector<FileEntry> entries;
+    std::time_t trim_start = 0;
+    std::time_t trim_end   = 0;
+};
 
 class meteo_rewind_pi : public opencpn_plugin_118
 {
@@ -186,14 +265,33 @@ public:
     void SetToolbarTool(void);
     void ToggleToolbarIcon(void);
 
-    // runs `MrGpxParser`, collects parsed data, statistics and status, calls `OnGpxLoaded` on UI
-    void ParseGpx(const wxString& filepath);
+    // Scans filepath, creates `FileEntry` and appends to `m_files.entries`; returns scan error or OK
+    FileError AddFile(const wxString& filepath);
 
-    // samples points using distance and time thresholds, sets `is_relevant` flag
-    bool SampleGpx();
+    // Quickly scans gpx file, returns FileScanStats, do not build `Tracks`
+    FileError ScanFile(const wxString& filepath, FileScanStats& out_result);
 
-    // runs `MrWeatherFetcher` with given mode
-    void FetchApi(FetchRequest request);
+    // Removes file with given id from `m_files.entries`
+    void RemoveFile(int file_id);
+
+    // Toggles whether file is selected for parsing based on passed status
+    void FileCheckToggle(int file_id, bool new_state);
+
+    // Parses checked gpx files from `m_files.entries`, merges into `m_tracks`, samples, notifies UI
+    void ParseFiles();
+
+    // Applies visual parameters and refreshes chart
+    void ApplyVis(const VisParams& params);
+
+    // Samples points using distance and time thresholds, sets `is_relevant` flag
+    // (TODO 1: points in less than 0.25 mile apart could mean we are in a port, maybe deduplicate them somehow...)
+    bool SampleTracks();
+
+    // Runs `MrWeatherFetcher` with given mode
+    // (TODO 1: should also get API selection to know what to fetch, how to behave with meteogram mode ???)
+    // (TODO 2: fetch should be cancellable)
+    // (TODO 3: handle fetch errors better, maybe like in `AddFile` - `FetchError`)
+    void FetchData(FetchRequest request);
 
     tpicons *m_ptpicons;
     bool     eventsEnabled;
@@ -205,9 +303,11 @@ public:
     bool             m_viewport_valid;
 
     Tracks           m_tracks;
+    Files            m_files;
 
-    GpxParseStats    m_gpx_parse_stats;
-    ApiFetchStats    m_api_fetch_stats;
+    FileParseStats   m_file_parse_stats;
+    DataFetchStats   m_data_fetch_stats;
+    VisParams        m_vis_params;
 
     MrControlDialog* m_control_dialog;
 
@@ -216,10 +316,10 @@ private:
     void SaveConfig(void);
     void LoadConfig(void);
 
-    // handles writing fetched data to `m_tracks` after each point is fetched
+    // Handles writing fetched data to `m_tracks` after each point is fetched
     void PointFetched(wxCommandEvent& event);
 
-    // handles actions after fetch is completed
+    // Handles actions after fetch is completed
     void FetchCompleted(wxCommandEvent& event);
 
     MrWeatherFetcher m_fetcher;
@@ -227,6 +327,8 @@ private:
 
     double  m_cursor_lat;
     double  m_cursor_lon;
+
+    int     m_next_file_id = 1;
 };
 
 #endif

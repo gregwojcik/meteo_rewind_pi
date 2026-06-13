@@ -18,7 +18,7 @@ wxDECLARE_EVENT(EVT_FETCH_POINT_READY, wxCommandEvent);
 
 // determines the fetch strategy used by `WorkerThread`
 enum class FetchMode {
-    Route,
+    Track,
     Meteogram
 };
 
@@ -28,14 +28,14 @@ struct FetchRequest {
     FetchMode mode;
 
     // for Meteogram mode: identifies the single point to fetch
-    // unused (and ignored) in Route mode
+    // unused (and ignored) in Track mode
     size_t track_idx   = 0;
     size_t segment_idx = 0;
     size_t point_idx   = 0;
 };
 
-// ApiFetchStats - statistics of API fetching operation
-struct ApiFetchStats {
+// DataFetchStats - statistics of API fetching operation
+struct DataFetchStats {
 
     // point counts
     int points_total   = 0;
@@ -74,7 +74,7 @@ public:
     ~MrWeatherFetcher();
 
     // tries to start data fetching in worker thread
-    void TryFetch(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, ApiFetchStats* out_stats);
+    void TryFetch(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, DataFetchStats* out_stats);
 
     // returns true if data fetching is in progress
     bool IsFetching() const { return m_is_fetching; }
@@ -84,7 +84,7 @@ private:
     std::atomic<bool> m_is_fetching = false;
 
     // worker thread - performs API calls
-    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, ApiFetchStats* out_stats);
+    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, DataFetchStats* out_stats);
 
     // builds API URL for given coordinates and hour range
     std::string BuildApiUrl(double lat, double lon, const char* start_hour, const char* end_hour);

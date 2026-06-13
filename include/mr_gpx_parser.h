@@ -4,16 +4,27 @@
 #include "mr_types.h"
 #include <string>
 
-// GpxParseError - runtime errors returned by GPX parser
-enum class GpxParseError {
+// FileError - errors returned by GPX parser
+enum class FileError {
     OK = 0,
     FILE_NOT_FOUND,
     XML_MALFORMED,
     NO_TRACKS,
+    DUPLICATE_FILE,
+    LIMIT_REACHED,
 };
 
-// GpxParseStats - statistics of single GPX file parsing
-struct GpxParseStats {
+// FileScanStats - quick scan to validate file and update UI with basic stats
+struct FileScanStats {
+    int         tracks_count   = 0;
+    int         segments_count = 0;
+    int         points_count   = 0;
+    std::time_t time_start     = 0;
+    std::time_t time_end       = 0;
+};
+
+// FileParseStats - full parse to populate tracks and return detailed stats
+struct FileParseStats {
 
     // Point counts
     int points_raw   = 0;
@@ -25,6 +36,10 @@ struct GpxParseStats {
     // Track counts
     int tracks_count   = 0;
 
+    // Time range
+    std::time_t time_start = 0;
+    std::time_t time_end   = 0;
+
     // Rejection reasons
     int skipped_missing_latlon   = 0;
     int skipped_invalid_coords   = 0;
@@ -35,11 +50,14 @@ struct GpxParseStats {
 
 class MrGpxParser {
 public:
-    // parse gpx file, populate tracks and return stats
-    GpxParseError Parse(const std::string& file_path, Tracks& out_tracks, GpxParseStats& out_stats);
+    // Scan gpx file, return basic stats for UI and check if file is valid
+    FileError Scan(const std::string& file_path, FileScanStats& out_stats);
+
+    // Parse gpx file, populate tracks and return stats
+    FileError Parse(const std::string& file_path, Tracks& out_tracks, FileParseStats& out_stats);
 
 private:
-    // helper to parse timestamp string to std::time_t
+    // Helper to parse timestamp string to std::time_t
     std::time_t ParseTimestamp(const char* str);
 };
 

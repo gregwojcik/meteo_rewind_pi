@@ -34,7 +34,7 @@
 #include <nlohmann/json.hpp>
 
 #include "version.h"
-#include "mr_types.h"
+#include "mr_types_data.h"
 
 const wxChar *ParseGPXDateTime(wxDateTime &dt, const wxChar *datetime);
 

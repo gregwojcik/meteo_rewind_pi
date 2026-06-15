@@ -3,7 +3,7 @@
 #include "wx/wx.h"
 #endif
 
-#include "mr_types.h"
+#include "mr_types_data.h"
 #include "mr_globals.h"
 #include "mr_gpx_parser.h"
 

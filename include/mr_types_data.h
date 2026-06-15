@@ -1,13 +1,14 @@
-#ifndef _MR_TYPES_H_
-#define _MR_TYPES_H_
+#ifndef _MR_TYPES_DATA_H_
+#define _MR_TYPES_DATA_H_
 
 #include <ctime>
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <string>
 #include <vector>
 
-// WeatherData - interpolated weather parameters for a single track point
+// `WeatherData` - interpolated weather parameters for a single track point
 struct WeatherData {
 
     // Historical - atmospheric
@@ -36,7 +37,7 @@ struct WeatherData {
     double ocean_current_direction = std::numeric_limits<double>::quiet_NaN();
 };
 
-// TrackPoint - a single GPS point
+// `TrackPoint` - a single GPS point
 struct TrackPoint {
 
     // Populated by GPX Parser
@@ -57,19 +58,19 @@ struct TrackPoint {
     std::vector<WeatherData> meteogram;
 };
 
-// TrackSegment - an ordered collection of TrackPoints from a single GPX <trkseg> element
+// `TrackSegment` - an ordered collection of TrackPoints from a single GPX <trkseg> element
 struct TrackSegment {
     std::string name;
     std::vector<TrackPoint> points;
 };
 
-// Track - a named route from a GPX <trk> element, has one or more segments
+// `Track` - a named route from a GPX <trk> element, has one or more segments
 struct Track {
     std::string name;
     std::vector<TrackSegment> segments;
 };
 
-// Tracks - top-level container for all tracks parsed from a GPX file
+// `Tracks` - top-level container for all tracks parsed from a GPX file
 struct Tracks {
     std::vector<Track> tracks;
 
@@ -77,4 +78,4 @@ struct Tracks {
     int relevant_count = 0;
 };
 
-#endif  // _MR_TYPES_H_
+#endif  // _MR_TYPES_DATA_H_

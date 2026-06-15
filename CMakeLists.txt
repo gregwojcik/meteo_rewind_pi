@@ -192,7 +192,10 @@ set(HDRS
 	include/tpicons.h
 	include/mr_utils.h
 	include/mr_globals.h
-	include/mr_types.h
+	include/mr_types_data.h
+	include/mr_types_file.h
+	include/mr_types_vis.h
+	include/mr_types_fetch.h
 	include/mr_gpx_parser.h
 	include/mr_control_dialog.h
 	include/mr_weather_fetcher.h

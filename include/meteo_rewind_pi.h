@@ -137,88 +137,14 @@ std::cout << x  << std::endl ; } while (0)
 
 #include <vector>
 
-#include "mr_types.h"
+#include "mr_types_data.h"
+#include "mr_types_file.h"
+#include "mr_types_vis.h"
+#include "mr_types_fetch.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
 #include "mr_gpx_parser.h"
 #include "mr_weather_fetcher.h"
-
-// ApiSource - categorizes parameters by their API source for UI filtering
-enum class ApiSource {
-    Any,
-    Basic, // Open-Meteo Historical Weather API (/v1/archive)
-    Marine // Open-Meteo Marine API (/v1/marine)
-};
-
-// ScalarParam - visualization parameter for scalar data, should be used with `ScalarParams` registry
-enum class ScalarParam {
-    None = 0,
-    Temperature,
-    WindSpeed,
-    WindGusts,
-    SeaLevelPressure,
-    CloudCover,
-    Precipitation,
-    WaveHeight,
-    WavePeriod,
-    WindWaveHeight,
-    SwellWaveHeight,
-    OceanCurrentVelocity,
-};
-
-// VectorParam - visualization parameter for vector data, should be used with `VectorParams` registry
-enum class VectorParam {
-    None = 0,
-    WindDirection,
-    WaveDirection,
-    WindWaveDirection,
-    SwellWaveDirection,
-    OceanCurrentDirection,
-};
-
-// ScalarParams - definition entry for a scalar visualization parameter
-struct ScalarParams {
-    ScalarParam   id;
-    const wxChar* label;
-    ApiSource     source;
-};
-
-// VectorParams - definition entry for a vector visualization parameter
-struct VectorParams {
-    VectorParam   id;
-    const wxChar* label;
-    ApiSource     source;
-};
-
-// Parameter registries, contains all available parameters and their data for UI and filtering
-extern const ScalarParams SCALAR_PARAMS[];
-extern const int SCALAR_PARAMS_COUNT;
-extern const VectorParams VECTOR_PARAMS[];
-extern const int VECTOR_PARAMS_COUNT;
-
-// VisParams - current visualization parameter selections
-struct VisParams {
-    ScalarParam scalar1      = ScalarParam::None;
-    ScalarParam scalar2      = ScalarParam::None;
-    VectorParam vector       = VectorParam::None;
-    bool        weather_code = false;
-};
-
-// FileEntry - per-file entry managed by the plugin after scanning
-struct FileEntry {
-    int           id;                   // id assigned by plugin, used for managing file (removal, check toggle)
-    wxString      filepath;             // full path to file  
-    FileScanStats scan_res;             // results of quick scan, contains basic stats for UI
-    bool          scan_ok    = false;   // flag whether scan was successful
-    bool          is_checked = true;    // flag whether file is selected for processing
-};
-
-// Files - container for all files managed by plugin
-struct Files {
-    std::vector<FileEntry> entries;
-    std::time_t trim_start = 0;
-    std::time_t trim_end   = 0;
-};
 
 class meteo_rewind_pi : public opencpn_plugin_118
 {

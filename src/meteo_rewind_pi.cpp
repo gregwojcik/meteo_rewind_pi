@@ -55,33 +55,6 @@
 #include "mr_control_dialog.h"
 #include "mr_utils.h"
 
-/* Visualization parameter registries */
-const ScalarParams SCALAR_PARAMS[] = {
-    { ScalarParam::None,                 wxT("(None)"),                 ApiSource::Any    },
-    { ScalarParam::Temperature,          wxT("Temperature"),            ApiSource::Basic  },
-    { ScalarParam::WindSpeed,            wxT("Wind Speed"),             ApiSource::Basic  },
-    { ScalarParam::WindGusts,            wxT("Wind Gusts"),             ApiSource::Basic  },
-    { ScalarParam::SeaLevelPressure,     wxT("Sea Level Pressure"),     ApiSource::Basic  },
-    { ScalarParam::CloudCover,           wxT("Cloud Cover"),            ApiSource::Basic  },
-    { ScalarParam::Precipitation,        wxT("Precipitation"),          ApiSource::Basic  },
-    { ScalarParam::WaveHeight,           wxT("Wave Height"),            ApiSource::Marine },
-    { ScalarParam::WavePeriod,           wxT("Wave Period"),            ApiSource::Marine },
-    { ScalarParam::WindWaveHeight,       wxT("Wind Wave Height"),       ApiSource::Marine },
-    { ScalarParam::SwellWaveHeight,      wxT("Swell Wave Height"),      ApiSource::Marine },
-    { ScalarParam::OceanCurrentVelocity, wxT("Ocean Current Velocity"), ApiSource::Marine },
-};
-const int SCALAR_PARAMS_COUNT = sizeof(SCALAR_PARAMS) / sizeof(SCALAR_PARAMS[0]);
-
-const VectorParams VECTOR_PARAMS[] = {
-    { VectorParam::None,                  wxT("(None)"),                  ApiSource::Any    },
-    { VectorParam::WindDirection,         wxT("Wind Direction"),          ApiSource::Basic  },
-    { VectorParam::WaveDirection,         wxT("Wave Direction"),          ApiSource::Marine },
-    { VectorParam::WindWaveDirection,     wxT("Wind Wave Direction"),     ApiSource::Marine },
-    { VectorParam::SwellWaveDirection,    wxT("Swell Wave Direction"),    ApiSource::Marine },
-    { VectorParam::OceanCurrentDirection, wxT("Ocean Current Direction"), ApiSource::Marine },
-};
-const int VECTOR_PARAMS_COUNT = sizeof(VECTOR_PARAMS) / sizeof(VECTOR_PARAMS[0]);
-
 #ifndef DECL_EXP
 #ifdef __WXMSW__
 #define DECL_EXP     __declspec(dllexport)
@@ -113,7 +86,6 @@ extern "C" DECL_EXP void destroy_pi(opencpn_plugin* p)
 {
     delete p;
 }
-
 
 //---------------------------------------------------------------------------------------------------------
 //

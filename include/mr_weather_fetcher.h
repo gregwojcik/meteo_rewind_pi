@@ -29,7 +29,7 @@ public:
     ~MrWeatherFetcher();
 
     // tries to start data fetching in worker thread
-    void TryFetch(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, DataFetchStats* out_stats);
+    void TryFetch(wxEvtHandler* owner, const Track* track, FetchRequest request, DataFetchStats* out_stats);
 
     // returns true if data fetching is in progress
     bool IsFetching() const { return m_is_fetching; }
@@ -39,10 +39,10 @@ private:
     std::atomic<bool> m_is_fetching = false;
 
     // worker thread - performs API calls
-    void WorkerThread(wxEvtHandler* owner, const Tracks* tracks, FetchRequest request, DataFetchStats* out_stats);
+    void WorkerThread(wxEvtHandler* owner, const Track* track, FetchRequest request, DataFetchStats* out_stats);
 
     // builds API URL for given coordinates and hour range
-    std::string BuildApiUrl(double lat, double lon, const char* start_hour, const char* end_hour);
+    std::string BuildApiUrl(double lat, double lon, const char* hour_min, const char* hour_max);
 
     // parses JSON hourly response into a vector of WeatherData (one per hour)
     bool ParseApiResponse(const std::string& res_json, std::vector<WeatherData>& out_series);

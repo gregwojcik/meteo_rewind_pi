@@ -51,7 +51,7 @@
 #include "wxWTranslateCatalog.h"
 
 #include "tpicons.h"
-#include "mr_gpx_parser.h"
+#include "mr_file_parser.h"
 #include "mr_control_dialog.h"
 #include "mr_utils.h"
 
@@ -365,7 +365,7 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
 bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority){
 
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || m_tracks.tracks.empty() || !vp || !vp->bValid) return false;
+    if (!m_btpDialog || m_track.segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -378,46 +378,42 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     glLineWidth(2.0f);
     glPointSize(5.0f);
 
-    /* Tracks Visualization */
-    for (size_t t = 0; t < m_tracks.tracks.size(); t++) {
-        const auto& track = m_tracks.tracks[t];
+    /* Track Visualization */
+    for (const auto& segment : m_track.segments) {
+        const auto& pts = segment.points;
 
-        for (const auto& segment : track.segments) {
-            const auto& pts = segment.points;
+        if (pts.empty()) continue;
 
-            if (pts.empty()) continue;
+        GLubyte r = 128, g = 128, b = 128;
 
-            GLubyte r = 128, g = 128, b = 128;
+        // draw points
+        // glColor4ub(r, g, b, 200);
+        glBegin(GL_POINTS);
 
-            // draw points
-            // glColor4ub(r, g, b, 200);
-            glBegin(GL_POINTS);
-
-            for (size_t i = 0; i < pts.size(); i++) {
-                if (pts[i].weather != nullptr) {
-                    glColor4ub(255, 0, 0, 200);
-                    wxPoint pp;
-                    GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
-                    glVertex2i(pp.x, pp.y);
-                }
+        for (size_t i = 0; i < pts.size(); i++) {
+            if (pts[i].weather != nullptr) {
+                glColor4ub(255, 0, 0, 200);
+                wxPoint pp;
+                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
+                glVertex2i(pp.x, pp.y);
             }
-
-            glEnd();
-
-            // draw lines
-            glColor4ub(r, g, b, 200);
-            glBegin(GL_LINES);
-
-            for (size_t i = 0; i + 1 < pts.size(); i++) {
-                wxPoint p0, p1;
-                GetCanvasPixLL(vp, &p0, pts[i].lat, pts[i].lon);
-                GetCanvasPixLL(vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
-                glVertex2i(p0.x, p0.y);
-                glVertex2i(p1.x, p1.y);
-            }
-
-            glEnd();
         }
+
+        glEnd();
+
+        // draw lines
+        glColor4ub(r, g, b, 200);
+        glBegin(GL_LINES);
+
+        for (size_t i = 0; i + 1 < pts.size(); i++) {
+            wxPoint p0, p1;
+            GetCanvasPixLL(vp, &p0, pts[i].lat, pts[i].lon);
+            GetCanvasPixLL(vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
+            glVertex2i(p0.x, p0.y);
+            glVertex2i(p1.x, p1.y);
+        }
+
+        glEnd();
     }
 
     glPopMatrix();
@@ -429,39 +425,35 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
 bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, int canvasIndex, int priority)
 {
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || m_tracks.tracks.empty() || !vp || !vp->bValid) return false;
+    if (!m_btpDialog || m_track.segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
-    /* Tracks Visualization */
-    for (size_t t = 0; t < m_tracks.tracks.size(); t++) {
-        const auto& track = m_tracks.tracks[t];
+    /* Track Visualization */
+    for (const auto& segment : m_track.segments) {
+        const auto& pts = segment.points;
 
-        for (const auto& segment : track.segments) {
-            const auto& pts = segment.points;
+        if (pts.empty()) continue;
 
-            if (pts.empty()) continue;
+        wxColour trackColor(0, 0, 0);
 
-            wxColour trackColor(0, 0, 0);
+        // draw points
+        dc.SetPen(wxPen(trackColor, 1));
+        dc.SetBrush(wxBrush(trackColor));
 
-            // draw points
-            dc.SetPen(wxPen(trackColor, 1));
-            dc.SetBrush(wxBrush(trackColor));
+        for (size_t i = 0; i < pts.size(); i++) {
+            wxPoint pp;
+            GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
+            dc.DrawCircle(pp, 2);
+        }
 
-            for (size_t i = 0; i < pts.size(); i++) {
-                wxPoint pp;
-                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
-                dc.DrawCircle(pp, 2);
-            }
+        // draw lines
+        dc.SetPen(wxPen(trackColor, 2));
 
-            // draw lines
-            dc.SetPen(wxPen(trackColor, 2));
-
-            for (size_t i = 0; i + 1 < pts.size(); i++) {
-                wxPoint p0, p1;
-                GetCanvasPixLL(vp, &p0, pts[i].lat, pts[i].lon);
-                GetCanvasPixLL(vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
-                dc.DrawLine(p0, p1);
-            }
+        for (size_t i = 0; i + 1 < pts.size(); i++) {
+            wxPoint p0, p1;
+            GetCanvasPixLL(vp, &p0, pts[i].lat, pts[i].lon);
+            GetCanvasPixLL(vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
+            dc.DrawLine(p0, p1);
         }
     }
 
@@ -472,27 +464,27 @@ FileError meteo_rewind_pi::AddFile(const wxString& filepath)
 {
     // check file count limit
     if ((int)m_files.entries.size() >= MAX_FILE_COUNT) {
-        return FileError::LIMIT_REACHED;
+        return FileError::ERR_FILE_LIMIT_REACHED;
     }
 
     // check for duplicate file
     for (const auto& entry : m_files.entries) {
-        if (entry.filepath == filepath) {
-            return FileError::DUPLICATE_FILE;
+        if (entry.filepath == filepath.ToStdString()) {
+            return FileError::ERR_DUPLICATED_FILE;
         }
     }
 
     FileEntry entry;
     entry.id       = m_next_file_id++;
-    entry.filepath = filepath;
+    entry.filepath = filepath.ToStdString();
 
-    // run quick scan to check if file is valid and get basic statistics
-    FileError status = ScanFile(filepath, entry.scan_res);
-    entry.scan_ok = (status == FileError::OK);
+    // parse file into track points
+    MrFileParser parser;
+    FileError status = parser.ParseFile(entry.filepath, entry);
 
-    // if scan ok, add file to list
-    if (entry.scan_ok) {
-        m_files.entries.push_back(entry);
+    // if parse ok, add file to list
+    if (status == FileError::OK) {
+        m_files.entries.push_back(std::move(entry));
 
         // notify UI to rebuild file list
         if (m_control_dialog) {
@@ -530,109 +522,48 @@ void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
     }
 }
 
-FileError meteo_rewind_pi::ScanFile(const wxString& filepath, FileScanStats& out_result)
+FileError meteo_rewind_pi::ProcessFiles()
 {
-    MrGpxParser parser;
-    return parser.Scan(filepath.ToStdString(), out_result);
-}
-
-void meteo_rewind_pi::ParseFiles()
-{
-    // init new containers for parsed data
-    m_tracks = Tracks();
-    m_file_parse_stats = FileParseStats();
-
-    // loop over all files, skip unchecked or invalid ones
-    for (const auto& entry : m_files.entries) {
-        if (!entry.is_checked || !entry.scan_ok) continue;
-
-        wxString filepath = entry.filepath;
-        Tracks file_tracks;
-        FileParseStats file_stats;
-
-        // parse file, get tracks, stats and error
-        MrGpxParser parser;
-        FileError status = parser.Parse(filepath.ToStdString(), file_tracks, file_stats);
-
-        if (status != FileError::OK) {
-            wxLogMessage("MeteoRewind: [GPX] Parse error for: %s", filepath.c_str());
-            continue;
-        }
-
-        // append parsed tracks to m_tracks
-        for (auto& track : file_tracks.tracks) {
-            m_tracks.tracks.push_back(std::move(track));
-        }
-
-        // accumulate stats
-        m_file_parse_stats.tracks_count   += file_stats.tracks_count;
-        m_file_parse_stats.segments_count += file_stats.segments_count;
-        m_file_parse_stats.points_count   += file_stats.points_count;
-        m_file_parse_stats.points_raw     += file_stats.points_raw;
-
-        m_file_parse_stats.skipped_missing_latlon   += file_stats.skipped_missing_latlon;
-        m_file_parse_stats.skipped_invalid_coords   += file_stats.skipped_invalid_coords;
-        m_file_parse_stats.skipped_missing_time     += file_stats.skipped_missing_time;
-        m_file_parse_stats.skipped_time_parse_error += file_stats.skipped_time_parse_error;
-        m_file_parse_stats.skipped_not_monotonic    += file_stats.skipped_not_monotonic;
-
-        if (m_file_parse_stats.time_start == 0 || (file_stats.time_start != 0 && file_stats.time_start < m_file_parse_stats.time_start)) {
-            m_file_parse_stats.time_start = file_stats.time_start;
-        }  
-        if (file_stats.time_end > m_file_parse_stats.time_end) {
-            m_file_parse_stats.time_end = file_stats.time_end;
-        }  
+    MrFileParser parser;
+    FileError status = parser.ProcessFiles(m_files, m_track, m_file_process_stats);
+    
+    if (status == FileError::OK) {
+        SampleTracks();
     }
 
-    if (m_tracks.tracks.empty()) {
-        wxLogMessage("MeteoRewind: [GPX] No tracks loaded from any file.");
-        if (m_control_dialog) {
-            m_control_dialog->OnGpxParsed(false);
-        }
+    return status;
+}
+
+void meteo_rewind_pi::SampleTracks()
+{
+    if (m_track.segments.empty()) {
+        wxLogMessage("MeteoRewind: [GPX] Sample Failed: No tracks found.");
         return;
     }
 
-    wxLogMessage("MeteoRewind: [GPX] Merged tracks - tracks=%d, segments=%d, points=%d",
-                 m_file_parse_stats.tracks_count,
-                 m_file_parse_stats.segments_count,
-                 m_file_parse_stats.points_count);
-
-    // sample the merged tracks and store relevant count
-    bool sample_ok = SampleTracks();
-
-    // notify UI
-    if (m_control_dialog) {
-        m_control_dialog->OnGpxParsed(sample_ok);
-    }
-}
-
-void meteo_rewind_pi::ApplyVis(const VisParams& params)
-{
-    m_vis_params = params;
-    RequestRefresh(m_parent_window);
-}
-
-bool meteo_rewind_pi::SampleTracks()
-{
-    if (m_tracks.tracks.empty()) return false;
-
     // mark points as relevant based on metrics
-    m_tracks.relevant_count = MarkRelevantPoints(m_tracks);
+    m_track.relevant_count = MarkRelevantPoints(m_track);
     
-    wxLogMessage("MeteoRewind: [GPX] Sampling complete — relevant points: %d/%d", m_tracks.relevant_count, m_file_parse_stats.points_count);
-    
-    return true;
+    wxLogMessage("MeteoRewind: [GPX] Sample OK - relevant points: %d/%d", m_track.relevant_count, m_file_process_stats.pt_count);
+}
+
+FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
+{
+    if (m_track.segments.empty()) return FileError::ERR_TRACKS_NOT_FOUND;
+
+    MrFileParser parser;
+    return parser.ExportFile(m_track, filepath.ToStdString());
 }
 
 void meteo_rewind_pi::FetchData(FetchRequest request)
 {
     // TODO: add error handling when TryFetch couldn't start fetching
 
-    if (m_tracks.tracks.empty()) return;
+    if (m_track.segments.empty()) return;
 
     // try to fetch data, uses `m_fetch_handler` to manage events posted by worker thread
     m_data_fetch_stats = DataFetchStats();
-    m_fetcher.TryFetch(m_fetch_handler, &m_tracks, request, &m_data_fetch_stats);
+    m_fetcher.TryFetch(m_fetch_handler, &m_track, request, &m_data_fetch_stats);
 
     // notify control dialog (UI)
     if (m_control_dialog) m_control_dialog->OnFetchStarted();
@@ -644,11 +575,8 @@ void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
     auto* payload = static_cast<FetchResultPayload*>(event.GetClientData());
     if (!payload) return;
 
-    // finds the point in `m_tracks` and updates its weather data
-    TrackPoint& pt = m_tracks
-        .tracks[payload->track_idx]
-        .segments[payload->segment_idx]
-        .points[payload->point_idx];
+    // finds the point in `m_track` and updates its weather data
+    TrackPoint& pt = m_track.segments[payload->segment_idx].points[payload->point_idx];
 
     // ensure that point is marked as relevant
     pt.is_relevant = true;
@@ -660,7 +588,7 @@ void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
 
     // update meteogram if provided
     if (!payload->meteogram.empty()) {
-        pt.meteogram    = std::move(payload->meteogram);
+        pt.meteogram = std::move(payload->meteogram);
     }
 
     delete payload;
@@ -679,6 +607,12 @@ void meteo_rewind_pi::FetchCompleted(wxCommandEvent& event)
 
     // notify control dialog (UI)
     if (m_control_dialog) m_control_dialog->OnFetchCompleted();
+}
+
+void meteo_rewind_pi::ApplyVis(const VisParams& params)
+{
+    m_vis_params = params;
+    RequestRefresh(m_parent_window);
 }
 
 void meteo_rewind_pi::OnTimer(wxTimerEvent& ev)

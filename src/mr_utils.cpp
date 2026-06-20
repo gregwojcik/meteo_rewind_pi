@@ -209,7 +209,32 @@ const char* GetUserAgent()
     return user_agent.c_str();
 }
 
-std::string FormatTimestamp(std::time_t ts, const char* format)
+std::time_t IsoToTimestamp(const char* timestamp)
+{
+    if (!timestamp) return 0;
+
+    struct tm t = {};
+    int matched = sscanf(timestamp, "%d-%d-%dT%d:%d:%d",
+                         &t.tm_year, &t.tm_mon, &t.tm_mday,
+                         &t.tm_hour, &t.tm_min, &t.tm_sec);
+
+    // TODO: add support for other formats
+
+    if (matched != 6) return 0;
+
+    // adjust read values for struct tm (year from 1900, month from 0)
+    t.tm_year -= 1900;
+    t.tm_mon  -= 1;
+
+    // convert to UTC epoch for each platform
+#ifdef _WIN32
+    return _mkgmtime(&t);
+#else
+    return timegm(&t);
+#endif
+}
+
+std::string TimestampToIso(std::time_t ts, const char* format)
 {
     std::tm utc_tm = {};
 
@@ -239,33 +264,31 @@ double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
     return EARTH_RADIUS_M * c;
 }
 
-int MarkRelevantPoints(Tracks& tracks)
+int MarkRelevantPoints(Track& track)
 {
     int relevant_count = 0;
     const TrackPoint* anchor = nullptr;
 
-    for (auto& trk : tracks.tracks) {
-        for (auto& seg : trk.segments) {
-            for (auto& pt : seg.points) {
+    for (auto& seg : track.segments) {
+        for (auto& pt : seg.points) {
 
-                // first point in the entire track becomes the anchor
-                if (!anchor) {
-                    pt.is_relevant = true;
-                    relevant_count++;
-                    anchor = &pt;
-                    continue;
-                }
+            // first point in the entire track becomes the anchor
+            if (!anchor) {
+                pt.is_relevant = true;
+                relevant_count++;
+                anchor = &pt;
+                continue;
+            }
 
-                // compute time and distance delta from the anchor
-                double dt = std::difftime(pt.timestamp, anchor->timestamp);
-                double dd = HaversineDistance(anchor->lat, anchor->lon, pt.lat, pt.lon);
+            // compute time and distance delta from the anchor
+            double time_diff = std::difftime(pt.timestamp, anchor->timestamp);
+            double dist_diff = HaversineDistance(anchor->lat, anchor->lon, pt.lat, pt.lon);
 
-                // mark as relevant if time or distance threshold exceeded
-                if (dt >= SAMPLING_TIME_THRESHOLD_S || dd >= SAMPLING_DIST_THRESHOLD_M) {
-                    pt.is_relevant = true;
-                    relevant_count++;
-                    anchor = &pt;
-                }
+            // mark as relevant if time or distance threshold exceeded
+            if (time_diff >= SAMPLING_TIME_THRESHOLD_S || dist_diff >= SAMPLING_DIST_THRESHOLD_M) {
+                pt.is_relevant = true;
+                relevant_count++;
+                anchor = &pt;
             }
         }
     }

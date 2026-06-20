@@ -5,7 +5,6 @@
 #include <cmath>
 #include <limits>
 #include <memory>
-#include <string>
 #include <vector>
 
 // `WeatherData` - interpolated weather parameters for a single track point
@@ -43,7 +42,6 @@ struct TrackPoint {
     // Populated by GPX Parser
     double      lat        = std::numeric_limits<double>::quiet_NaN();
     double      lon        = std::numeric_limits<double>::quiet_NaN();
-    double      elevation  = std::numeric_limits<double>::quiet_NaN();
     std::time_t timestamp  = 0;
 
     // Populated by Network Fetcher
@@ -58,21 +56,14 @@ struct TrackPoint {
     std::vector<WeatherData> meteogram;
 };
 
-// `TrackSegment` - an ordered collection of TrackPoints from a single GPX <trkseg> element
+// `TrackSegment` - an ordered collection of TrackPoints forming a continuous path
 struct TrackSegment {
-    std::string name;
     std::vector<TrackPoint> points;
 };
 
-// `Track` - a named route from a GPX <trk> element, has one or more segments
+// `Track` - a single combined route, split into segments by time/distance gaps
 struct Track {
-    std::string name;
     std::vector<TrackSegment> segments;
-};
-
-// `Tracks` - top-level container for all tracks parsed from a GPX file
-struct Tracks {
-    std::vector<Track> tracks;
 
     // Number of points marked as relevant, used for visualization & estimates, updated after sampling
     int relevant_count = 0;

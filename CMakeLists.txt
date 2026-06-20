@@ -182,7 +182,7 @@ set(SRCS
 	src/tpicons.cpp
 	src/meteo_rewind_pi.cpp
 	src/mr_utils.cpp
-	src/mr_gpx_parser.cpp
+	src/mr_file_parser.cpp
 	src/mr_control_dialog.cpp
 	src/mr_weather_fetcher.cpp
 )
@@ -196,7 +196,7 @@ set(HDRS
 	include/mr_types_file.h
 	include/mr_types_vis.h
 	include/mr_types_fetch.h
-	include/mr_gpx_parser.h
+	include/mr_file_parser.h
 	include/mr_control_dialog.h
 	include/mr_weather_fetcher.h
 )

@@ -23,7 +23,6 @@ public:
     /* **************************************** */
 
     void OnFileListChanged();
-    void OnGpxParsed(bool success);
     void OnFetchStarted();
     void OnFetchCompleted();
 
@@ -59,6 +58,7 @@ private:
     // Section 4 - Actions
     wxButton* m_btn_save;
     wxButton* m_btn_load;
+    wxButton* m_btn_export;
     wxButton* m_btn_info;
 
     /* **************************************** */
@@ -81,7 +81,10 @@ private:
     void OnFileCheckToggle(wxListEvent& event);
 
     // Handles `Process` button, triggers GPX parsing and processing in controller
-    void OnParseFiles(wxCommandEvent& event);
+    void OnProcessFiles(wxCommandEvent& event);
+
+    // Handles `Export Tracks` button, opens save dialog and exports merged GPX
+    void OnExportTracks(wxCommandEvent& event);
 
     // Handles API selection change, updates UI
     // (TODO: fills APIs in fetch request)

@@ -38,7 +38,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
       m_btn_apply(nullptr),
       m_btn_save(nullptr),
       m_btn_load(nullptr),
-      m_btn_info(nullptr)
+      m_btn_info(nullptr),
+      m_btn_export(nullptr)
 {
 
     /* Main sizer */
@@ -111,6 +112,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
 
         files_sizer->Add(m_btn_process, 0, wxEXPAND | wxALL, 6);
     }
+
 
 
     /* ************************* */
@@ -210,9 +212,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
     /* ************************* */
     /* SECTION 4 - Actions       */
     /* ************************* */
-    wxStaticBoxSizer* actions_sizer = new wxStaticBoxSizer(wxHORIZONTAL, this, wxT("Additional Actions"));
+    wxStaticBoxSizer* actions_sizer = new wxStaticBoxSizer(wxVERTICAL, this, wxT("Additional Actions"));
+    wxGridSizer* actions_grid = new wxGridSizer(2, 2, 6, 6);
 
-    // `Save`, `Load` and `Info` buttons
+    // `Save`, `Load`, `Export` and `Info` buttons
     {
         m_btn_save = new wxButton(this, wxID_ANY, wxT("Save to File"));
         m_btn_save->Enable(false); // temporary
@@ -220,13 +223,19 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
         m_btn_load = new wxButton(this, wxID_ANY, wxT("Load from File"));
         m_btn_load->Enable(false); // temporary
 
+        m_btn_export = new wxButton(this, wxID_ANY, wxT("Export to GPX"));
+        m_btn_export->Enable(false);
+
         m_btn_info = new wxButton(this, wxID_ANY, wxT("More Info"));
     }
 
-    /* Add buttons to actions sizer */
-    actions_sizer->Add(m_btn_save, 1, wxALL, 6);
-    actions_sizer->Add(m_btn_load, 1, wxALL, 6);
-    actions_sizer->Add(m_btn_info, 1, wxALL, 6);
+    /* Add buttons to actions grid */
+    actions_grid->Add(m_btn_save, 1, wxEXPAND);
+    actions_grid->Add(m_btn_load, 1, wxEXPAND);
+    actions_grid->Add(m_btn_export, 1, wxEXPAND);
+    actions_grid->Add(m_btn_info, 1, wxEXPAND);
+
+    actions_sizer->Add(actions_grid, 1, wxEXPAND | wxALL, 6);
 
 
     /* ************************* */
@@ -268,7 +277,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
     m_file_list->Bind(wxEVT_LIST_ITEM_CHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_ITEM_UNCHECKED, &MrControlDialog::OnFileCheckToggle, this);
 
-    m_btn_process->Bind(wxEVT_BUTTON, &MrControlDialog::OnParseFiles, this);
+    m_btn_process->Bind(wxEVT_BUTTON, &MrControlDialog::OnProcessFiles, this);
+    m_btn_export->Bind(wxEVT_BUTTON, &MrControlDialog::OnExportTracks, this);
 
     m_chk_api_basic->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnApiSelectionChanged, this);
     m_chk_api_marine->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnApiSelectionChanged, this);
@@ -307,8 +317,7 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
         wxEmptyString,
         wxEmptyString,
         wxT("GPX Files (*.gpx)|*.gpx|All Files (*.*)|*.*"),
-        wxFD_OPEN | wxFD_FILE_MUST_EXIST
-    );
+        wxFD_OPEN | wxFD_FILE_MUST_EXIST);
 
     if (dlg.ShowModal() != wxID_OK) return;
 
@@ -322,20 +331,20 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
         int icon = wxICON_ERROR;
 
         switch (status) {
-            case FileError::FILE_NOT_FOUND: 
+            case FileError::ERR_FILE_NOT_FOUND: 
                 err_msg = wxT("File was not found.");
                 break;
-            case FileError::XML_MALFORMED:  
+            case FileError::ERR_FILE_MALFORMED:  
                 err_msg = wxT("Invalid file format.");
                 break;
-            case FileError::NO_TRACKS:      
+            case FileError::ERR_TRACKS_NOT_FOUND:      
                 err_msg = wxT("No tracks in file.");
                 break;
-            case FileError::DUPLICATE_FILE:
+            case FileError::ERR_DUPLICATED_FILE:
                 err_msg = wxT("This file is already in the list.");
                 icon = wxICON_INFORMATION;
                 break;
-            case FileError::LIMIT_REACHED:
+            case FileError::ERR_FILE_LIMIT_REACHED:
                 err_msg = wxT("Maximum number of files reached.");
                 icon = wxICON_INFORMATION;
                 break;
@@ -387,10 +396,71 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
     ToggleProcessButton();
 }
 
-void MrControlDialog::OnParseFiles(wxCommandEvent& event)
+void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
 {
     if (m_plugin) {
-        m_plugin->ParseFiles();
+        // read date range from pickers and pass to trim fields before parsing
+        wxDateTime dt_from = m_date_from->GetValue();
+        wxDateTime dt_to   = m_date_to->GetValue();
+
+        // trim_max covers the full selected day (end of day = 23:59:59)
+        dt_to.SetHour(23); dt_to.SetMinute(59); dt_to.SetSecond(59);
+
+        m_plugin->m_files.trim_min = dt_from.IsValid() ? (std::time_t)dt_from.GetTicks() : 0;
+        m_plugin->m_files.trim_max = dt_to.IsValid() ? (std::time_t)dt_to.GetTicks() : 0;
+
+        FileError status = m_plugin->ProcessFiles();
+        
+        if (status != FileError::OK) {
+            wxString err_msg;
+
+            switch (status) {
+                case FileError::ERR_FILE_NOT_FOUND:
+                    err_msg = wxT("Some files were not found while processing.");
+                    break;
+                case FileError::ERR_FILE_MALFORMED:
+                    err_msg = wxT("Some files have invalid format.");
+                    break;
+                case FileError::ERR_TRACKS_NOT_FOUND:
+                    err_msg = wxT("Some files have no valid tracks.");
+                    break;
+                default:
+                    err_msg = wxT("Failed to process track files.");
+                    break;
+            }
+
+            wxMessageBox(err_msg, wxT("Process Error"), wxOK | wxICON_ERROR, this);
+            m_btn_fetch->Enable(false);
+            return;
+        }
+
+        UpdateFetchInfo();
+
+        m_btn_export->Enable(true);
+        ToggleFetchButton();
+        ToggleApiSection(true);
+        ToggleVisSection(false);
+    }
+}
+
+void MrControlDialog::OnExportTracks(wxCommandEvent& event)
+{
+    if (!m_plugin) return;
+
+    wxFileDialog dlg(
+        this,
+        wxT("Save GPX file"),
+        wxEmptyString,
+        wxEmptyString,
+        wxT("GPX files (*.gpx)|*.gpx"),
+        wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
+
+    if (dlg.ShowModal() == wxID_CANCEL) return;
+
+    FileError status = m_plugin->ExportTracks(dlg.GetPath());
+
+    if (status != FileError::OK) {
+        wxMessageBox(wxT("Failed to save GPX file."), wxT("Export Error"), wxOK | wxICON_ERROR, this);
     }
 }
 
@@ -401,9 +471,9 @@ void MrControlDialog::OnApiSelectionChanged(wxCommandEvent& event)
 
 void MrControlDialog::OnFetchData(wxCommandEvent& event)
 {
-    if (m_plugin){
-        m_plugin->FetchData(FetchRequest{ FetchMode::Track });
-    }
+    if (!m_plugin) return;
+
+    m_plugin->FetchData(FetchRequest{ FetchMode::Track });
 }
 
 void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
@@ -443,8 +513,7 @@ void MrControlDialog::OnInfo(wxCommandEvent& event)
         wxT("TODO: Add plugin information..."),
         wxT("MeteoRewind Info"),
         wxOK | wxICON_INFORMATION,
-        this
-    );
+        this);
 }
 
 
@@ -460,21 +529,6 @@ void MrControlDialog::OnFileListChanged()
     // show or hide Add button based on file count limit
     m_btn_add_file->Show((int)m_plugin->m_files.entries.size() < MAX_FILE_COUNT);
     GetSizer()->Layout();
-}
-
-void MrControlDialog::OnGpxParsed(bool success)
-{
-    if (!success) {
-        wxMessageBox(wxT("Failed to process track files."),
-                     wxT("Process Error"), wxOK | wxICON_ERROR, this);
-        m_btn_fetch->Enable(false);
-        return;
-    }
-
-    UpdateFetchInfo();
-    ToggleFetchButton();
-    ToggleApiSection(true);
-    ToggleVisSection(false);
 }
 
 void MrControlDialog::OnFetchStarted()
@@ -505,7 +559,7 @@ void MrControlDialog::UpdateFileList()
 
     // iterate over all files in plugin and add them, restore checked state
     for (const auto& entry : m_plugin->m_files.entries) {
-        wxFileName fn(entry.filepath);
+        wxFileName fn(wxString::FromUTF8(entry.filepath.c_str()));
         long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
 
         // store file id for identification in events
@@ -513,43 +567,38 @@ void MrControlDialog::UpdateFileList()
 
         // build file list based on plugin's file entries
         m_file_list->CheckItem(idx, entry.is_checked);
-        m_file_list->SetItem(idx, 1, wxString::FromUTF8(FormatTimestamp(entry.scan_res.time_start, "%d-%m-%Y").c_str()));
-        m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.scan_res.time_end, "%d-%m-%Y").c_str()));
-        m_file_list->SetItem(idx, 3, wxString::Format(wxT("%d"), entry.scan_res.points_count));
+        m_file_list->SetItem(idx, 1, wxString::FromUTF8(TimestampToIso(entry.stats.time_min, "%d-%m-%Y").c_str()));
+        m_file_list->SetItem(idx, 2, wxString::FromUTF8(TimestampToIso(entry.stats.time_max, "%d-%m-%Y").c_str()));
+        m_file_list->SetItem(idx, 3, wxString::Format(wxT("%d"), entry.stats.pt_count));
     }
 }
 
 void MrControlDialog::UpdateTracksSummary()
 {
     // aggregate scan stats from checked files only
-    int total_tracks   = 0;
-    int total_segments = 0;
     int total_points   = 0;
-    std::time_t range_start = 0;
-    std::time_t range_end   = 0;
+    std::time_t range_min = 0;
+    std::time_t range_max = 0;
 
     bool any_checked = false;
 
-    // loop over files, look for checked and scanned ok, sum stats and find time ranges
+    // loop over files, look for checked, sum stats and find time ranges
     for (const auto& entry : m_plugin->m_files.entries) {
         if (!entry.is_checked) continue;
-        if (!entry.scan_ok) continue;
 
         any_checked = true;
 
-        const FileScanStats& s = entry.scan_res;
+        const FileParseStats& s = entry.stats;
 
         // sum stats
-        total_tracks   += s.tracks_count;
-        total_segments += s.segments_count;
-        total_points   += s.points_count;
+        total_points += s.pt_count;
 
         // find max time range
-        if (range_start == 0 || (s.time_start < range_start)) {
-            range_start = s.time_start;
+        if (range_min == 0 || (s.time_min < range_min)) {
+            range_min = s.time_min;
         }
-        if (range_end == 0 || (s.time_end > range_end)) {
-            range_end = s.time_end;
+        if (range_max == 0 || (s.time_max > range_max)) {
+            range_max = s.time_max;
         }
     }
 
@@ -559,16 +608,11 @@ void MrControlDialog::UpdateTracksSummary()
     }
 
     // format time range
-    wxString time_start_str = wxString::FromUTF8(FormatTimestamp(range_start, "%d.%m.%Y %H:%M").c_str());
-    wxString time_end_str = wxString::FromUTF8(FormatTimestamp(range_end, "%d.%m.%Y %H:%M").c_str());
+    wxString time_min_str = wxString::FromUTF8(TimestampToIso(range_min, "%d.%m.%Y %H:%M").c_str());
+    wxString time_max_str = wxString::FromUTF8(TimestampToIso(range_max, "%d.%m.%Y %H:%M").c_str());
 
     // build tracks summary
-    wxString summary = wxString::Format(
-        wxT("Tracks: %d | Segments: %d | Points: %d\n"
-            "Time range: %s - %s"),
-        total_tracks, total_segments, total_points,
-        time_start_str, time_end_str
-    );
+    wxString summary = wxString::Format(wxT("Points: %d)\n Time range: %s - %s"), total_points, time_min_str, time_max_str);
 
     // set tracks summary
     m_txt_tracks_summary->SetValue(summary);
@@ -577,24 +621,23 @@ void MrControlDialog::UpdateTracksSummary()
 void MrControlDialog::UpdateDateRange()
 {
     // find min/max time across all checked files and reset date pickers
-    std::time_t range_start = 0;
-    std::time_t range_end   = 0;
+    std::time_t range_min = 0;
+    std::time_t range_max = 0;
 
     for (const auto& entry : m_plugin->m_files.entries) {
         if (!entry.is_checked) continue;
-        if (!entry.scan_ok) continue;
 
-        const FileScanStats& s = entry.scan_res;
-        if (range_start == 0 || (s.time_start != 0 && s.time_start < range_start))
-            range_start = s.time_start;
-        if (s.time_end > range_end)
-            range_end = s.time_end;
+        const FileParseStats& s = entry.stats;
+        if (range_min == 0 || (s.time_min != 0 && s.time_min < range_min))
+            range_min = s.time_min;
+        if (s.time_max > range_max)
+            range_max = s.time_max;
     }
 
-    if (range_start == 0) return;
+    if (range_min == 0) return;
 
-    wxDateTime dt_from((time_t)range_start);
-    wxDateTime dt_to((time_t)range_end);
+    wxDateTime dt_from((time_t)range_min);
+    wxDateTime dt_to((time_t)range_max);
 
     m_date_from->SetValue(dt_from);
     m_date_to->SetValue(dt_to);
@@ -604,7 +647,7 @@ void MrControlDialog::UpdateFetchInfo()
 {
     if (!m_plugin) return;
 
-    int relevant = m_plugin->m_tracks.relevant_count;
+    int relevant = m_plugin->m_track.relevant_count;
 
     int api_count = 0;
     if (m_chk_api_basic->GetValue()) api_count++;
@@ -613,7 +656,7 @@ void MrControlDialog::UpdateFetchInfo()
     int est_calls = relevant * api_count;
 
     wxString info = wxString::Format(
-        wxT("Relevant points: %d\n"
+        wxT("Points to fetch: %d\n"
             "API calls: %d x %d API(s) = %d\n"
             "API limits: -/600 min, -/5000 hr, -/10000 day"),
         relevant, relevant, api_count, est_calls
@@ -626,9 +669,9 @@ void MrControlDialog::ToggleProcessButton()
 {
     bool any_checked = false;
 
-    // loop over files, if any is checked and scanned ok, enable process button
+    // loop over files, if any is checked, enable process button
     for (const auto& entry : m_plugin->m_files.entries) {
-        if (entry.is_checked && entry.scan_ok) {
+        if (entry.is_checked) {
             any_checked = true;
             break;
         }
@@ -640,7 +683,7 @@ void MrControlDialog::ToggleProcessButton()
 void MrControlDialog::ToggleFetchButton()
 {
     // fetch enabled when plugin has sampled data
-    bool has_data = m_plugin && !m_plugin->m_tracks.tracks.empty();
+    bool has_data = m_plugin && !m_plugin->m_track.segments.empty();
     m_btn_fetch->Enable(has_data);
 }
 

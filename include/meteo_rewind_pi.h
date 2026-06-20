@@ -143,7 +143,7 @@ std::cout << x  << std::endl ; } while (0)
 #include "mr_types_fetch.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
-#include "mr_gpx_parser.h"
+#include "mr_file_parser.h"
 #include "mr_weather_fetcher.h"
 
 class meteo_rewind_pi : public opencpn_plugin_118
@@ -194,30 +194,30 @@ public:
     // Scans filepath, creates `FileEntry` and appends to `m_files.entries`; returns scan error or OK
     FileError AddFile(const wxString& filepath);
 
-    // Quickly scans gpx file, returns FileScanStats, do not build `Tracks`
-    FileError ScanFile(const wxString& filepath, FileScanStats& out_result);
-
     // Removes file with given id from `m_files.entries`
     void RemoveFile(int file_id);
 
     // Toggles whether file is selected for parsing based on passed status
     void FileCheckToggle(int file_id, bool new_state);
 
-    // Parses checked gpx files from `m_files.entries`, merges into `m_tracks`, samples, notifies UI
-    void ParseFiles();
-
-    // Applies visual parameters and refreshes chart
-    void ApplyVis(const VisParams& params);
+    // Parses checked gpx files from `m_files.entries`, merges into `m_track`, samples, notifies UI
+    FileError ProcessFiles();
 
     // Samples points using distance and time thresholds, sets `is_relevant` flag
     // (TODO 1: points in less than 0.25 mile apart could mean we are in a port, maybe deduplicate them somehow...)
-    bool SampleTracks();
+    void SampleTracks();
+
+    // Exports merged track to a GPX file at the given filepath, returns true on success
+    FileError ExportTracks(const wxString& filepath);
 
     // Runs `MrWeatherFetcher` with given mode
     // (TODO 1: should also get API selection to know what to fetch, how to behave with meteogram mode ???)
     // (TODO 2: fetch should be cancellable)
     // (TODO 3: handle fetch errors better, maybe like in `AddFile` - `FetchError`)
     void FetchData(FetchRequest request);
+
+    // Applies visual parameters and refreshes chart
+    void ApplyVis(const VisParams& params);
 
     tpicons *m_ptpicons;
     bool     eventsEnabled;
@@ -228,10 +228,10 @@ public:
     PlugIn_ViewPort  m_current_vp;
     bool             m_viewport_valid;
 
-    Tracks           m_tracks;
+    Track            m_track;
     Files            m_files;
 
-    FileParseStats   m_file_parse_stats;
+    FileProcessStats m_file_process_stats;
     DataFetchStats   m_data_fetch_stats;
     VisParams        m_vis_params;
 
@@ -242,7 +242,7 @@ private:
     void SaveConfig(void);
     void LoadConfig(void);
 
-    // Handles writing fetched data to `m_tracks` after each point is fetched
+    // Handles writing fetched data to `m_track` after each point is fetched
     void PointFetched(wxCommandEvent& event);
 
     // Handles actions after fetch is completed

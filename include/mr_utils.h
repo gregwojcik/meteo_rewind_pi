@@ -47,8 +47,11 @@ void checkGlError(const char* op, const char* filename, int linenumber);
 // returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();
 
+// parses ISO8601 string to std::time_t
+std::time_t IsoToTimestamp(const char* timestamp);
+
 // formats a std::time_t timestamp using std::strftime in UTC timezone
-std::string FormatTimestamp(std::time_t ts, const char* format);
+std::string TimestampToIso(std::time_t ts, const char* format);
 
 // extracts all double values from json `hourly` array, null elements become NaN
 std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key);
@@ -69,6 +72,6 @@ std::pair<double, double> InterpolateVector(double val_a, double dir_a, double v
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);
 
 // marks points as is_relevant based on time and distance thresholds, returns count of relevant points
-int MarkRelevantPoints(Tracks& tracks);
+int MarkRelevantPoints(Track& track);
 
 #endif // MR_UTILS_H

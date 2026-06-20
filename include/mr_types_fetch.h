@@ -20,7 +20,6 @@ struct FetchRequest {
 
     // for Meteogram mode: identifies the single point to fetch
     // unused (and ignored) in Track mode
-    size_t track_idx   = 0;
     size_t segment_idx = 0;
     size_t point_idx   = 0;
 };
@@ -41,8 +40,7 @@ struct DataFetchStats {
 // `FetchResultPayload` - payload transferred from worker to main for every point fetched
 struct FetchResultPayload {
 
-    // point indices in the original track
-    size_t track_idx;
+    // point indices in the track
     size_t segment_idx;
     size_t point_idx;
 

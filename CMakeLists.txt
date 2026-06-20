@@ -69,11 +69,11 @@ set(PACKAGE "meteo_rewind_pi")
 set(SHORT_DESCRIPTION "Visualize weather history based on your saved GPX tracks.")
 set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind speed and direction, precipitation, storms, wave height, and more. Uses free OpenMeteo API to retrieve weather data and stores it on your device for offline access.")
 
-set(VERSION_MAJOR "1")
-set(VERSION_MINOR "0")
-set(VERSION_PATCH "358")
-set(VERSION_TWEAK "1")
-set(VERSION_DATE "28/03/2026") # DD/MM/YYYY format
+set(VERSION_MAJOR "0")
+set(VERSION_MINOR "26")
+set(VERSION_PATCH "1")
+set(VERSION_TWEAK "0")
+set(VERSION_DATE "20/06/2026") # DD/MM/YYYY format
 set(OCPN_MIN_VERSION "ov58")
 
 set(OCPN_API_VERSION_MAJOR "1")

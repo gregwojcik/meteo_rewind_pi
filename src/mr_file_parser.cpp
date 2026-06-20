@@ -14,7 +14,7 @@
 #include <cstdio>
 #include <ctime>
 
-FileError MrFileParser::ParseFile(const std::string& file_path, FileEntry& out_entry)
+FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry)
 {
     out_entry.stats = FileParseStats();
     out_entry.points.clear();
@@ -119,7 +119,7 @@ FileError MrFileParser::ParseFile(const std::string& file_path, FileEntry& out_e
     return FileError::OK;
 }
 
-FileError MrFileParser::ProcessFiles(const Files& files_data, Track& out_track, FileProcessStats& out_stats)
+FileError MrFileParser::Process(const Files& files_data, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max)
 {
     out_track = Track();
     out_stats = FileProcessStats();
@@ -155,7 +155,7 @@ FileError MrFileParser::ProcessFiles(const Files& files_data, Track& out_track, 
 
     // deduplicate and trim by time range, update stats
     out_stats.r_duplicated = DeduplicatePoints(all_points);
-    out_stats.r_trimmed = TrimPointsByTime(all_points, files_data.trim_min, files_data.trim_max);
+    out_stats.r_trimmed = TrimPointsByTime(all_points, trim_min, trim_max);
 
     // check if any points remain after processing
     if (all_points.empty()) {
@@ -177,7 +177,7 @@ FileError MrFileParser::ProcessFiles(const Files& files_data, Track& out_track, 
     return FileError::OK;
 }
 
-FileError MrFileParser::ExportFile(const Track& track, const std::string& file_path)
+FileError MrFileParser::Export(const Track& track, const std::string& file_path)
 {
     if (track.segments.empty()) {
         wxLogMessage("MeteoRewind [GPX]: Export Failed: No tracks to export.");

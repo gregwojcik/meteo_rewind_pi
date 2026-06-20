@@ -57,8 +57,6 @@ struct FileEntry {
 // `Files` - container for all files managed by plugin
 struct Files {
     std::vector<FileEntry> entries;
-    std::time_t trim_min = 0;
-    std::time_t trim_max = 0;
 };
 
 #endif  // _MR_TYPES_FILE_H_

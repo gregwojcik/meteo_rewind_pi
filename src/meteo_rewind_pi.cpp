@@ -480,7 +480,7 @@ FileError meteo_rewind_pi::AddFile(const wxString& filepath)
 
     // parse file into track points
     MrFileParser parser;
-    FileError status = parser.ParseFile(entry.filepath, entry);
+    FileError status = parser.Parse(entry.filepath, entry);
 
     // if parse ok, add file to list
     if (status == FileError::OK) {
@@ -522,10 +522,10 @@ void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
     }
 }
 
-FileError meteo_rewind_pi::ProcessFiles()
+FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_max)
 {
     MrFileParser parser;
-    FileError status = parser.ProcessFiles(m_files, m_track, m_file_process_stats);
+    FileError status = parser.Process(m_files, m_track, m_file_process_stats, trim_min, trim_max);
     
     if (status == FileError::OK) {
         SampleTracks();
@@ -552,7 +552,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
     if (m_track.segments.empty()) return FileError::ERR_TRACKS_NOT_FOUND;
 
     MrFileParser parser;
-    return parser.ExportFile(m_track, filepath.ToStdString());
+    return parser.Export(m_track, filepath.ToStdString());
 }
 
 void meteo_rewind_pi::FetchData(FetchRequest request)

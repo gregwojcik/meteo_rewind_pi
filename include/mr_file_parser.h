@@ -8,13 +8,13 @@
 class MrFileParser {
 public:
     // Parse a single GPX file into an entry's points and basic stats
-    FileError ParseFile(const std::string& file_path, FileEntry& out_entry);
+    FileError Parse(const std::string& file_path, FileEntry& out_entry);
 
     // Process checked files: merge, sort, deduplicate, trim, segment into a single Track
-    FileError ProcessFiles(const Files& files_data, Track& out_track, FileProcessStats& out_stats);
+    FileError Process(const Files& files_data, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min = 0, std::time_t trim_max = 0);
 
     // Export track to GPX file
-    FileError ExportFile(const Track& track, const std::string& file_path);
+    FileError Export(const Track& track, const std::string& file_path);
 
 private:
     /* Helpers */

@@ -406,10 +406,10 @@ void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
         // trim_max covers the full selected day (end of day = 23:59:59)
         dt_to.SetHour(23); dt_to.SetMinute(59); dt_to.SetSecond(59);
 
-        m_plugin->m_files.trim_min = dt_from.IsValid() ? (std::time_t)dt_from.GetTicks() : 0;
-        m_plugin->m_files.trim_max = dt_to.IsValid() ? (std::time_t)dt_to.GetTicks() : 0;
+        std::time_t t_min = dt_from.IsValid() ? (std::time_t)dt_from.GetTicks() : 0;
+        std::time_t t_max = dt_to.IsValid() ? (std::time_t)dt_to.GetTicks() : 0;
 
-        FileError status = m_plugin->ProcessFiles();
+        FileError status = m_plugin->ProcessFiles(t_min, t_max);
         
         if (status != FileError::OK) {
             wxString err_msg;

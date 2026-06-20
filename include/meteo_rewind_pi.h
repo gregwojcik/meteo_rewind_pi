@@ -201,7 +201,7 @@ public:
     void FileCheckToggle(int file_id, bool new_state);
 
     // Parses checked gpx files from `m_files.entries`, merges into `m_track`, samples, notifies UI
-    FileError ProcessFiles();
+    FileError ProcessFiles(std::time_t trim_min, std::time_t trim_max);
 
     // Samples points using distance and time thresholds, sets `is_relevant` flag
     // (TODO 1: points in less than 0.25 mile apart could mean we are in a port, maybe deduplicate them somehow...)

@@ -12,10 +12,11 @@
 #include <wx/datectrl.h>
 
 class meteo_rewind_pi;
+class MrModel;
 
 class MrControlDialog : public wxDialog {
 public:
-    MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin);
+    MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model);
     ~MrControlDialog();
 
     /* **************************************** */
@@ -27,7 +28,11 @@ public:
     void OnFetchCompleted();
 
 private:
+    // Pointer to the main plugin (read/write)
     meteo_rewind_pi* m_plugin;
+
+    // Reference to the data model (read-only)
+    const MrModel& m_model;
 
     /* **************************************** */
     /*              UI Components               */

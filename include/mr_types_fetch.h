@@ -2,8 +2,8 @@
 #define _MR_TYPES_FETCH_H_
 
 #include <cstddef>
-#include <memory>
 #include <vector>
+#include <optional>
 
 #include "mr_types_data.h"
 
@@ -44,8 +44,8 @@ struct FetchResultPayload {
     size_t segment_idx;
     size_t point_idx;
 
-    // interpolated weather for the point (nullptr if not present)
-    std::unique_ptr<WeatherData> data;
+    // interpolated weather for the point (empty if not present)
+    std::optional<WeatherData> weather;
 
     // meteogram data for charts (empty if not present)
     std::vector<WeatherData> meteogram;

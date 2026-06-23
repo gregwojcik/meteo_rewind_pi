@@ -4,8 +4,8 @@
 #include <ctime>
 #include <cmath>
 #include <limits>
-#include <memory>
 #include <vector>
+#include <optional>
 
 // `WeatherData` - interpolated weather parameters for a single track point
 struct WeatherData {
@@ -49,8 +49,8 @@ struct TrackPoint {
     bool is_relevant = false;
     int  utc_offset_seconds = 0;
 
-    // Populated by interpolated API weather data (nullptr = no data)
-    std::unique_ptr<WeatherData> weather;
+    // Populated by interpolated API weather data (empty = no data)
+    std::optional<WeatherData> weather;
 
     // Populated on user click for meteogram charts (empty = not fetched)
     std::vector<WeatherData> meteogram;

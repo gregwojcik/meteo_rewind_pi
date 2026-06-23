@@ -137,10 +137,7 @@ std::cout << x  << std::endl ; } while (0)
 
 #include <vector>
 
-#include "mr_types_data.h"
-#include "mr_types_file.h"
-#include "mr_types_vis.h"
-#include "mr_types_fetch.h"
+#include "mr_model.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
 #include "mr_file_parser.h"
@@ -228,13 +225,7 @@ public:
     PlugIn_ViewPort  m_current_vp;
     bool             m_viewport_valid;
 
-    Track            m_track;
-    Files            m_files;
-
-    FileProcessStats m_file_process_stats;
-    DataFetchStats   m_data_fetch_stats;
-    VisParams        m_vis_params;
-
+    // Plugin's main control dialog - View
     MrControlDialog* m_control_dialog;
 
 private:
@@ -248,13 +239,14 @@ private:
     // Handles actions after fetch is completed
     void FetchCompleted(wxCommandEvent& event);
 
+    // Plugin's main data model; contains track, files, and stats; exposes set/get methods for controller and view
+    MrModel          m_model;
+
     MrWeatherFetcher m_fetcher;
     wxEvtHandler*    m_fetch_handler;
 
     double  m_cursor_lat;
     double  m_cursor_lon;
-
-    int     m_next_file_id = 1;
 };
 
-#endif
+#endif  // METEO_REWINDPI_H

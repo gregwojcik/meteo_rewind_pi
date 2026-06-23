@@ -34,7 +34,7 @@ MrWeatherFetcher::~MrWeatherFetcher()
 {
 }
 
-void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, const Track* track, FetchRequest request, DataFetchStats* out_stats)
+void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, Track track, FetchRequest request)
 {
     // check if fetch already in progress - if so, return - else, raise flag
     if (m_is_fetching.exchange(true)) {
@@ -44,7 +44,7 @@ void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, const Track* track, FetchRe
 
     wxLogMessage("MeteoRewind: [NET] Starting API call...");
 
-    std::thread(&MrWeatherFetcher::WorkerThread, this, owner, track, request, out_stats).detach();
+    std::thread(&MrWeatherFetcher::WorkerThread, this, owner, std::move(track), request).detach();
 }
 
 std::string MrWeatherFetcher::BuildApiUrl(double lat, double lon, const char* hour_min, const char* hour_max)
@@ -131,11 +131,14 @@ WeatherData MrWeatherFetcher::InterpolateWeatherData(const std::vector<WeatherDa
     return out_data;
 }
 
-void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, FetchRequest request, DataFetchStats* out_stats)
+void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, Track track, FetchRequest request)
 {
     // fetch result data
     std::string http_body;
     long        http_code = 0;
+
+    // fetch stats
+    DataFetchStats out_stats;
 
     /* Initialize libcurl & set options */
     CURL* curl = curl_easy_init();
@@ -161,17 +164,15 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, Fet
     if (request.mode == FetchMode::Track) {
 
         // iterate over segments & points, keeping track of indices
-        size_t s = 0;
-        for (const TrackSegment& seg : track->segments) {
-            size_t p = 0;
-            for (const TrackPoint& pt : seg.points) {
+        for (size_t s = 0; s < track.segments.size(); s++) {
+            for (size_t p = 0; p < track.segments[s].points.size(); p++) {
 
-                out_stats->points_total++;
+                out_stats.points_total++;
+                const TrackPoint& pt = track.segments[s].points[p];
 
                 // skip irrelevant points
                 if (!pt.is_relevant) {
-                    out_stats->points_skipped++;
-                    p++;
+                    out_stats.points_skipped++;
                     continue;
                 }
 
@@ -194,31 +195,28 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, Fet
                 curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
 
                 CURLcode res = curl_easy_perform(curl);
-                out_stats->points_fetched++;
+                out_stats.points_fetched++;
 
                 if (res != CURLE_OK) {
-                    out_stats->fetch_failed++;
+                    out_stats.fetch_failed++;
                     wxLogMessage("MeteoRewind: [API] ERROR: lat=%f lon=%f: %s",
                         pt.lat, pt.lon, curl_easy_strerror(res));
-                    p++;
                     continue;
                 }
 
                 curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
 
                 if (http_code < 200 || http_code >= 300) {
-                    out_stats->fetch_failed++;
+                    out_stats.fetch_failed++;
                     wxLogMessage("MeteoRewind: [API] ERROR: Unexpected status code (%ld) for lat=%f lon=%f hour=%s",
                         http_code, pt.lat, pt.lon, point_hour.c_str());
-                    p++;
                     continue;
                 }
 
                 // parse API JSON response into weather data series
                 std::vector<WeatherData> parsed_series;
                 if (!ParseApiResponse(http_body, parsed_series)) {
-                    out_stats->fetch_failed++;
-                    p++;
+                    out_stats.fetch_failed++;
                     continue;
                 }
 
@@ -226,34 +224,31 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, Fet
                 auto* payload = new FetchResultPayload();
                 payload->segment_idx = s;
                 payload->point_idx   = p;
-                payload->data = std::make_unique<WeatherData>(InterpolateWeatherData(parsed_series, fraction));
+                payload->weather     = InterpolateWeatherData(parsed_series, fraction);
 
                 wxLogMessage("MeteoRewind: [API] (%ld) lat=%f lon=%f hour=%s frac=%.2f "
                              "temp=%.1f wind=%.1f@%.0f code=%d",
                              http_code, pt.lat, pt.lon, point_hour.c_str(), fraction,
-                             payload->data->temperature_2m,
-                             payload->data->wind_speed_10m,
-                             payload->data->wind_direction_10m,
-                             payload->data->weather_code);
+                             payload->weather->temperature_2m,
+                             payload->weather->wind_speed_10m,
+                             payload->weather->wind_direction_10m,
+                             payload->weather->weather_code);
 
-                out_stats->fetch_success++;
+                out_stats.fetch_success++;
 
                 // send parsed data to main thread for safe write into track
                 auto* evt = new wxCommandEvent(EVT_FETCH_POINT_READY);
                 evt->SetClientData(payload);
                 wxQueueEvent(owner, evt);
-                
-                p++;
             }
-            s++;
         }
     }
     /* METEOGRAM MODE - get 25h window of data & interpolation for one given point */
     else if (request.mode == FetchMode::Meteogram) {
 
-        out_stats->points_total = 1;
+        out_stats.points_total = 1;
 
-        const TrackPoint& pt = track->segments[request.segment_idx].points[request.point_idx];
+        const TrackPoint& pt = track.segments[request.segment_idx].points[request.point_idx];
 
         // 25h window centered on the point's floor hour
         std::time_t point_full_hour = pt.timestamp - (pt.timestamp % HOUR_SEC);
@@ -271,10 +266,10 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, Fet
         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
 
         CURLcode res = curl_easy_perform(curl);
-        out_stats->points_fetched++;
+        out_stats.points_fetched++;
 
         if (res != CURLE_OK) {
-            out_stats->fetch_failed++;
+            out_stats.fetch_failed++;
             wxLogMessage("MeteoRewind: [API] ERROR: Meteogram lat=%f lon=%f: %s",
                 pt.lat, pt.lon, curl_easy_strerror(res));
         }
@@ -282,7 +277,7 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, Fet
             curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
 
             if (http_code < 200 || http_code >= 300) {
-                out_stats->fetch_failed++;
+                out_stats.fetch_failed++;
                 wxLogMessage("MeteoRewind: [API] ERROR: Unexpected status code (%ld) for lat=%f lon=%f hour=%s",
                     http_code, pt.lat, pt.lon, point_hour.c_str());
             }
@@ -290,13 +285,13 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, Fet
                 // parse API JSON response
                 std::vector<WeatherData> parsed_series;
                 if (!ParseApiResponse(http_body, parsed_series)) {
-                    out_stats->fetch_failed++;
+                    out_stats.fetch_failed++;
                 }
                 else {
                     // validate response size
                     if (parsed_series.size() != 25) {
                         wxLogMessage("MeteoRewind: [API] ERROR: Meteogram unexpected series size (expected 25)");
-                        out_stats->fetch_failed++;
+                        out_stats.fetch_failed++;
                     }
                     else {
                         // extract data for interpolation (12 & 13 are the previous and next hours for the 25h window)
@@ -308,19 +303,19 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, Fet
                         auto* payload = new FetchResultPayload();
                         payload->segment_idx = request.segment_idx;
                         payload->point_idx   = request.point_idx;
-                        payload->data        = std::make_unique<WeatherData>(InterpolateWeatherData(data_pair, fraction));
+                        payload->weather     = InterpolateWeatherData(data_pair, fraction);
                         payload->meteogram   = std::move(parsed_series);
 
                         wxLogMessage("MeteoRewind: [API] (%ld) Meteogram lat=%f lon=%f hour=%s frac=%.2f "
                                      "temp=%.1f wind=%.1f@%.0f code=%d series=%zu",
                                      http_code, pt.lat, pt.lon, point_hour.c_str(), fraction,
-                                     payload->data->temperature_2m,
-                                     payload->data->wind_speed_10m,
-                                     payload->data->wind_direction_10m,
-                                     payload->data->weather_code,
+                                     payload->weather->temperature_2m,
+                                     payload->weather->wind_speed_10m,
+                                     payload->weather->wind_direction_10m,
+                                     payload->weather->weather_code,
                                      payload->meteogram.size());
 
-                        out_stats->fetch_success++;
+                        out_stats.fetch_success++;
 
                         auto* evt = new wxCommandEvent(EVT_FETCH_POINT_READY);
                         evt->SetClientData(payload);
@@ -337,11 +332,11 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, const Track* track, Fet
     /* Statistics */
     wxLogMessage("MeteoRewind: [NET] Fetch complete. "
                  "Total points: %d, Fetched: %d, Success: %d, Failed: %d, Skipped: %d",
-                 out_stats->points_total,
-                 out_stats->points_fetched,
-                 out_stats->fetch_success,
-                 out_stats->fetch_failed,
-                 out_stats->points_skipped);
+                 out_stats.points_total,
+                 out_stats.points_fetched,
+                 out_stats.fetch_success,
+                 out_stats.fetch_failed,
+                 out_stats.points_skipped);
     
     /* Cleanup */
     curl_easy_cleanup(curl);

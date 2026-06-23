@@ -16,10 +16,11 @@
 
 
 /* Constructor */
-MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin)
-    : wxDialog(parent, wxID_ANY, _(wxT("MeteoRewind")), wxDefaultPosition,
+MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model)
+    : wxDialog(parent, wxID_ANY, _("Meteo Rewind"), wxDefaultPosition,
                wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
       m_plugin(plugin),
+      m_model(model),
       m_file_list(nullptr),
       m_btn_add_file(nullptr),
       m_btn_remove_file(nullptr),
@@ -527,7 +528,7 @@ void MrControlDialog::OnFileListChanged()
     ToggleProcessButton();
 
     // show or hide Add button based on file count limit
-    m_btn_add_file->Show((int)m_plugin->m_files.entries.size() < MAX_FILE_COUNT);
+    m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
     GetSizer()->Layout();
 }
 
@@ -558,7 +559,7 @@ void MrControlDialog::UpdateFileList()
     m_file_list->DeleteAllItems();
 
     // iterate over all files in plugin and add them, restore checked state
-    for (const auto& entry : m_plugin->m_files.entries) {
+    for (const auto& entry : m_model.GetFiles().entries) {
         wxFileName fn(wxString::FromUTF8(entry.filepath.c_str()));
         long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
 
@@ -583,7 +584,7 @@ void MrControlDialog::UpdateTracksSummary()
     bool any_checked = false;
 
     // loop over files, look for checked, sum stats and find time ranges
-    for (const auto& entry : m_plugin->m_files.entries) {
+    for (const auto& entry : m_model.GetFiles().entries) {
         if (!entry.is_checked) continue;
 
         any_checked = true;
@@ -624,7 +625,7 @@ void MrControlDialog::UpdateDateRange()
     std::time_t range_min = 0;
     std::time_t range_max = 0;
 
-    for (const auto& entry : m_plugin->m_files.entries) {
+    for (const auto& entry : m_model.GetFiles().entries) {
         if (!entry.is_checked) continue;
 
         const FileParseStats& s = entry.stats;
@@ -647,7 +648,7 @@ void MrControlDialog::UpdateFetchInfo()
 {
     if (!m_plugin) return;
 
-    int relevant = m_plugin->m_track.relevant_count;
+    int relevant = m_model.GetTrack().relevant_count;
 
     int api_count = 0;
     if (m_chk_api_basic->GetValue()) api_count++;
@@ -667,23 +668,13 @@ void MrControlDialog::UpdateFetchInfo()
 
 void MrControlDialog::ToggleProcessButton()
 {
-    bool any_checked = false;
-
-    // loop over files, if any is checked, enable process button
-    for (const auto& entry : m_plugin->m_files.entries) {
-        if (entry.is_checked) {
-            any_checked = true;
-            break;
-        }
-    }
-
-    m_btn_process->Enable(any_checked);
+    m_btn_process->Enable(m_model.HasCheckedFiles());
 }
 
 void MrControlDialog::ToggleFetchButton()
 {
     // fetch enabled when plugin has sampled data
-    bool has_data = m_plugin && !m_plugin->m_track.segments.empty();
+    bool has_data = m_plugin && !m_model.GetTrack().segments.empty();
     m_btn_fetch->Enable(has_data);
 }
 

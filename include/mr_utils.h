@@ -71,7 +71,4 @@ std::pair<double, double> InterpolateVector(double val_a, double dir_a, double v
 // returns distance in meters between two points using the Haversine formula
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);
 
-// marks points as is_relevant based on time and distance thresholds, returns count of relevant points
-int MarkRelevantPoints(Track& track);
-
 #endif // MR_UTILS_H

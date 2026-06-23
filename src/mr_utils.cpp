@@ -264,38 +264,6 @@ double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
     return EARTH_RADIUS_M * c;
 }
 
-int MarkRelevantPoints(Track& track)
-{
-    int relevant_count = 0;
-    const TrackPoint* anchor = nullptr;
-
-    for (auto& seg : track.segments) {
-        for (auto& pt : seg.points) {
-
-            // first point in the entire track becomes the anchor
-            if (!anchor) {
-                pt.is_relevant = true;
-                relevant_count++;
-                anchor = &pt;
-                continue;
-            }
-
-            // compute time and distance delta from the anchor
-            double time_diff = std::difftime(pt.timestamp, anchor->timestamp);
-            double dist_diff = HaversineDistance(anchor->lat, anchor->lon, pt.lat, pt.lon);
-
-            // mark as relevant if time or distance threshold exceeded
-            if (time_diff >= SAMPLING_TIME_THRESHOLD_S || dist_diff >= SAMPLING_DIST_THRESHOLD_M) {
-                pt.is_relevant = true;
-                relevant_count++;
-                anchor = &pt;
-            }
-        }
-    }
-
-    return relevant_count;
-}
-
 std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key)
 {
     const nlohmann::json& data = field.at(key);

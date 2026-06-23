@@ -328,7 +328,7 @@ void meteo_rewind_pi::ToggleToolbarIcon( void )
         m_btpDialog = true;
         SetToolbarItemState( m_meteo_rewind_button_id, true );
         if (!m_control_dialog) {
-            m_control_dialog = new MrControlDialog(m_parent_window, this);
+            m_control_dialog = new MrControlDialog(m_parent_window, this, m_model);
         }
         m_control_dialog->Show();
     }
@@ -365,7 +365,7 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
 bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority){
 
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || m_track.segments.empty() || !vp || !vp->bValid) return false;
+    if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -379,7 +379,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     glPointSize(5.0f);
 
     /* Track Visualization */
-    for (const auto& segment : m_track.segments) {
+    for (const auto& segment : m_model.GetTrack().segments) {
         const auto& pts = segment.points;
 
         if (pts.empty()) continue;
@@ -391,7 +391,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
         glBegin(GL_POINTS);
 
         for (size_t i = 0; i < pts.size(); i++) {
-            if (pts[i].weather != nullptr) {
+            if (pts[i].weather.has_value()) {
                 glColor4ub(255, 0, 0, 200);
                 wxPoint pp;
                 GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
@@ -425,11 +425,11 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
 bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, int canvasIndex, int priority)
 {
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || m_track.segments.empty() || !vp || !vp->bValid) return false;
+    if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     /* Track Visualization */
-    for (const auto& segment : m_track.segments) {
+    for (const auto& segment : m_model.GetTrack().segments) {
         const auto& pts = segment.points;
 
         if (pts.empty()) continue;
@@ -463,28 +463,27 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
 FileError meteo_rewind_pi::AddFile(const wxString& filepath)
 {
     // check file count limit
-    if ((int)m_files.entries.size() >= MAX_FILE_COUNT) {
+    if ((int)m_model.GetFiles().entries.size() >= MAX_FILE_COUNT) {
         return FileError::ERR_FILE_LIMIT_REACHED;
     }
 
     // check for duplicate file
-    for (const auto& entry : m_files.entries) {
+    for (const auto& entry : m_model.GetFiles().entries) {
         if (entry.filepath == filepath.ToStdString()) {
             return FileError::ERR_DUPLICATED_FILE;
         }
     }
 
     FileEntry entry;
-    entry.id       = m_next_file_id++;
     entry.filepath = filepath.ToStdString();
 
     // parse file into track points
     MrFileParser parser;
     FileError status = parser.Parse(entry.filepath, entry);
 
-    // if parse ok, add file to list
+    // if parse ok, add file to model
     if (status == FileError::OK) {
-        m_files.entries.push_back(std::move(entry));
+        m_model.AddFileEntry(std::move(entry));
 
         // notify UI to rebuild file list
         if (m_control_dialog) {
@@ -497,37 +496,33 @@ FileError meteo_rewind_pi::AddFile(const wxString& filepath)
 
 void meteo_rewind_pi::RemoveFile(int file_id)
 {
-    // loop through files, match id, remove entry
-    for (size_t i = 0; i < m_files.entries.size(); i++) {
-        if (m_files.entries[i].id == file_id) {
-            m_files.entries.erase(m_files.entries.begin() + i);
+    // request file removal from model
+    m_model.RemoveFileEntry(file_id);
 
-            // notify UI to rebuild file list
-            if (m_control_dialog) {
-                m_control_dialog->OnFileListChanged();
-            }
-            break;
-        }
+    // notify UI to rebuild file list
+    if (m_control_dialog) {
+        m_control_dialog->OnFileListChanged();
     }
 }
 
 void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
 {
-    // loop through files, match id, update checked state
-    for (size_t i = 0; i < m_files.entries.size(); i++) {
-        if (m_files.entries[i].id == file_id) {
-            m_files.entries[i].is_checked = new_state;
-            break;
-        }
-    }
+    m_model.UpdateFileChecked(file_id, new_state);
 }
 
 FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_max)
 {
+    Track out_track;
+    FileProcessStats out_stats;
+
+    // process checked files into a single track
     MrFileParser parser;
-    FileError status = parser.Process(m_files, m_track, m_file_process_stats, trim_min, trim_max);
+    FileError status = parser.Process(m_model.GetFiles(), out_track, out_stats, trim_min, trim_max);
     
+    // if processing ok -> update `m_track`, `m_process_stats`, and sample relevant points
     if (status == FileError::OK) {
+        m_model.SetTrack(std::move(out_track));
+        m_model.SetProcessStats(out_stats);
         SampleTracks();
     }
 
@@ -536,34 +531,32 @@ FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_m
 
 void meteo_rewind_pi::SampleTracks()
 {
-    if (m_track.segments.empty()) {
+    if (m_model.GetTrack().segments.empty()) {
         wxLogMessage("MeteoRewind: [GPX] Sample Failed: No tracks found.");
         return;
     }
 
-    // mark points as relevant based on metrics
-    m_track.relevant_count = MarkRelevantPoints(m_track);
+    m_model.UpdateRelevantPoints();
     
-    wxLogMessage("MeteoRewind: [GPX] Sample OK - relevant points: %d/%d", m_track.relevant_count, m_file_process_stats.pt_count);
+    wxLogMessage("MeteoRewind: [GPX] Sample OK - relevant points: %d/%d", m_model.GetTrack().relevant_count, m_model.GetProcessStats().pt_count);
 }
 
 FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
 {
-    if (m_track.segments.empty()) return FileError::ERR_TRACKS_NOT_FOUND;
+    if (m_model.GetTrack().segments.empty()) return FileError::ERR_TRACKS_NOT_FOUND;
 
     MrFileParser parser;
-    return parser.Export(m_track, filepath.ToStdString());
+    return parser.Export(m_model.GetTrack(), filepath.ToStdString());
 }
 
 void meteo_rewind_pi::FetchData(FetchRequest request)
 {
     // TODO: add error handling when TryFetch couldn't start fetching
 
-    if (m_track.segments.empty()) return;
+    if (m_model.GetTrack().segments.empty()) return;
 
     // try to fetch data, uses `m_fetch_handler` to manage events posted by worker thread
-    m_data_fetch_stats = DataFetchStats();
-    m_fetcher.TryFetch(m_fetch_handler, &m_track, request, &m_data_fetch_stats);
+    m_fetcher.TryFetch(m_fetch_handler, m_model.GetTrack(), request);
 
     // notify control dialog (UI)
     if (m_control_dialog) m_control_dialog->OnFetchStarted();
@@ -575,34 +568,19 @@ void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
     auto* payload = static_cast<FetchResultPayload*>(event.GetClientData());
     if (!payload) return;
 
-    // finds the point in `m_track` and updates its weather data
-    TrackPoint& pt = m_track.segments[payload->segment_idx].points[payload->point_idx];
-
-    // ensure that point is marked as relevant
-    pt.is_relevant = true;
-
-    // update weather data if provided
-    if (payload->data) {
-        pt.weather = std::move(payload->data);
-    }
-
-    // update meteogram if provided
-    if (!payload->meteogram.empty()) {
-        pt.meteogram = std::move(payload->meteogram);
-    }
+    m_model.UpdateTrackPointWeather(payload->segment_idx, 
+                                    payload->point_idx, 
+                                    std::move(payload->weather), 
+                                    std::move(payload->meteogram));
 
     delete payload;
 }
 
 void meteo_rewind_pi::FetchCompleted(wxCommandEvent& event)
 {
-    // logging final statistics
-    wxLogMessage("MeteoRewind: [NET] Fetch complete. Total: %d, OK: %d, Failed: %d",
-        m_data_fetch_stats.points_total,
-        m_data_fetch_stats.fetch_success,
-        m_data_fetch_stats.fetch_failed);
+    // TODO 1: Handle fetch errors, add new struct `FetchError`, pass this info to UI
+    // TODO 2: Re-add `DataFetchStats` and set model
 
-    // requests refresh of main window
     RequestRefresh(m_parent_window);
 
     // notify control dialog (UI)
@@ -611,7 +589,8 @@ void meteo_rewind_pi::FetchCompleted(wxCommandEvent& event)
 
 void meteo_rewind_pi::ApplyVis(const VisParams& params)
 {
-    m_vis_params = params;
+    m_model.SetVisParams(params);
+    
     RequestRefresh(m_parent_window);
 }
 

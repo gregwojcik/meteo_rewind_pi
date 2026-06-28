@@ -19,8 +19,12 @@ constexpr double RAD_TO_DEG = 180.0 / PI;
 constexpr double EARTH_RADIUS_M = 6371000.0;
 
 // constants for sampling
-constexpr double SAMPLING_TIME_THRESHOLD_S = 3600.0;   // 1 hour
-constexpr double SAMPLING_DIST_THRESHOLD_M = 9000.0;   // 9 km
+constexpr double SAMPLING_TIME_THRESHOLD_S = 3600.0; // 1 hour
+constexpr double SAMPLING_DIST_THRESHOLD_M = 9000.0; // 9 km
+
+// constants for stationary (port) detection
+constexpr double PORT_TIME_THRESHOLD_S = 43200.0; // 12 hours
+constexpr double PORT_DIST_THRESHOLD_M = 463.0;   // 0.25 nautical miles
 
 // constants for segmenting
 constexpr double SEGMENTING_TIME_THRESHOLD_S = 14400.0; // 4 hours

@@ -43,30 +43,70 @@ bool MrModel::HasCheckedFiles() const
 void MrModel::UpdateRelevantPoints()
 {
     int relevant_count = 0;
-    const TrackPoint* anchor = nullptr;
 
     for (auto& seg : m_track.segments) {
-        for (auto& pt : seg.points) {
 
-            // first point in the entire track becomes the anchor
-            if (!anchor) {
-                pt.is_relevant = true;
-                relevant_count++;
-                anchor = &pt;
+        if (seg.points.empty()) continue;
+
+        size_t n = seg.points.size();
+        size_t anchor_idx = 0;
+
+        // set first point in seg as relevant
+        seg.points[0].is_relevant = true;
+        relevant_count++;
+
+        // loop over all points; check dist and time metrics agains curr anchor pt; if fulfilled - mark as relevant and update anchor
+        for (size_t i = 1; i < n; i++) {
+
+            auto& curr_pt = seg.points[i];
+            const auto& anchor = seg.points[anchor_idx];
+
+            double time_diff = std::difftime(curr_pt.timestamp, anchor.timestamp);
+            double dist_diff = HaversineDistance(anchor.lat, anchor.lon, curr_pt.lat, curr_pt.lon);
+
+            // pass if wihtin port thresholds
+            if ((time_diff < PORT_TIME_THRESHOLD_S) && (dist_diff < PORT_DIST_THRESHOLD_M)) {
                 continue;
             }
 
-            // compute time and distance delta from the anchor
-            double time_diff = std::difftime(pt.timestamp, anchor->timestamp);
-            double dist_diff = HaversineDistance(anchor->lat, anchor->lon, pt.lat, pt.lon);
+            // pass if within sampling thresholds
+            if ((time_diff < SAMPLING_TIME_THRESHOLD_S) && (dist_diff < SAMPLING_DIST_THRESHOLD_M)) {
+                continue;
+            }
 
-            // mark as relevant if time or distance threshold exceeded
-            if (time_diff >= SAMPLING_TIME_THRESHOLD_S || dist_diff >= SAMPLING_DIST_THRESHOLD_M) {
-                pt.is_relevant = true;
+            // mark as relevant and update anchor
+            curr_pt.is_relevant = true;
+            relevant_count++;
+            anchor_idx = i;
+        }
+
+        // end of segment; add last point and deduplicate within threshold
+        if (n > 1) {
+
+            // set last point in seg as relevant
+            if (!seg.points[n - 1].is_relevant) {
+                seg.points[n - 1].is_relevant = true;
                 relevant_count++;
-                anchor = &pt;
+            }
+
+            const auto& last_pt = seg.points[n - 1];
+
+            // loop over points, reversed order; check for pts within half of sampling thresholds; if found - uncheck `is_relevant`
+            for (size_t i = n - 2; i > 0; i--) {
+                auto& curr_pt = seg.points[i];
+                if (!curr_pt.is_relevant) continue;
+
+                double time_diff = std::difftime(last_pt.timestamp, curr_pt.timestamp);
+                double dist_diff = HaversineDistance(curr_pt.lat, curr_pt.lon, last_pt.lat, last_pt.lon);
+
+                if ((time_diff < SAMPLING_TIME_THRESHOLD_S / 2.0) && (dist_diff < SAMPLING_DIST_THRESHOLD_M / 2.0)) {
+                    curr_pt.is_relevant = false;
+                    relevant_count--;
+                    break;
+                }
             }
         }
+
     }
 
     m_track.relevant_count = relevant_count;

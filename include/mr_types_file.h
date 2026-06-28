@@ -41,8 +41,9 @@ struct FileProcessStats {
     int seg_count = 0;
 
     // Rejection reasons
-    int r_duplicated = 0;
-    int r_trimmed    = 0;
+    int r_duplicated   = 0;
+    int r_trimmed      = 0;
+    int r_single_point = 0;
 };
 
 // `FileEntry` - per-file entry managed by the plugin after scanning

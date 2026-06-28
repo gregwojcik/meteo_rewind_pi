@@ -397,6 +397,12 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
                 GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
                 glVertex2i(pp.x, pp.y);
             }
+            else if (pts[i].is_relevant) {
+                glColor4ub(0, 0, 0, 255);
+                wxPoint pp;
+                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
+                glVertex2i(pp.x, pp.y);
+            }
         }
 
         glEnd();
@@ -437,13 +443,22 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
         wxColour trackColor(0, 0, 0);
 
         // draw points
-        dc.SetPen(wxPen(trackColor, 1));
-        dc.SetBrush(wxBrush(trackColor));
-
         for (size_t i = 0; i < pts.size(); i++) {
-            wxPoint pp;
-            GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
-            dc.DrawCircle(pp, 2);
+
+            if (pts[i].weather.has_value()) {
+                dc.SetPen(wxPen(wxColour(255, 0, 0), 1));
+                dc.SetBrush(wxBrush(wxColour(255, 0, 0)));
+                wxPoint pp;
+                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
+                dc.DrawCircle(pp, 2);
+            }
+            else if (pts[i].is_relevant) {
+                dc.SetPen(wxPen(wxColour(0, 0, 0), 1));
+                dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
+                wxPoint pp;
+                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
+                dc.DrawCircle(pp, 2);
+            }
         }
 
         // draw lines
@@ -539,6 +554,8 @@ void meteo_rewind_pi::SampleTracks()
     m_model.UpdateRelevantPoints();
     
     wxLogMessage("MeteoRewind: [GPX] Sample OK - relevant points: %d/%d", m_model.GetTrack().relevant_count, m_model.GetProcessStats().pt_count);
+
+    RequestRefresh(m_parent_window);
 }
 
 FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)

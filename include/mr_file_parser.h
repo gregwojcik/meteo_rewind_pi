@@ -23,13 +23,13 @@ private:
     void SortPointsByTime(std::vector<TrackPoint>& points);
 
     // Remove duplicated and non-monotonic points from list, returns number of points removed
-    int  DeduplicatePoints(std::vector<TrackPoint>& points);
+    int DeduplicatePoints(std::vector<TrackPoint>& points);
 
     // Remove points outside of specified time range, returns number of points removed
-    int  TrimPointsByTime(std::vector<TrackPoint>& points, std::time_t trim_min, std::time_t trim_max);
+    int TrimPointsByTime(std::vector<TrackPoint>& points, std::time_t trim_min, std::time_t trim_max);
 
-    // Split list of points into segments by specified time and distance, returns number of segments created
-    int  SegmentPoints(std::vector<TrackPoint>& points, Track& out_track);
+    // Split list of points into segments by specified time and distance, returns number of points removed
+    int SegmentPoints(std::vector<TrackPoint>& points, Track& out_track);
 };
 
 #endif  // _MR_FILE_PARSER_H_

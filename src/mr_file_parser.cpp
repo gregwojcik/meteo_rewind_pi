@@ -163,14 +163,24 @@ FileError MrFileParser::Process(const Files& files_data, Track& out_track, FileP
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
-    // segment points into `TrackSegments`, update stats
-    out_stats.seg_count = SegmentPoints(all_points, out_track);
-    out_stats.pt_count = (int)all_points.size();
+    // segment points into `TrackSegments` and discard single-point segments
+    out_stats.r_single_point = SegmentPoints(all_points, out_track);
 
-    wxLogMessage("MeteoRewind [GPX]: Process OK - segments=%zu, points=%d (raw=%d, trimmed=%d, deduped=%d)",
-                 out_track.segments.size(),
+    // check if any segments remain
+    if (out_track.segments.empty()) {
+        wxLogMessage("MeteoRewind [GPX]: Process Failed: No valid multi-point segments remain.");
+        return FileError::ERR_TRACKS_NOT_FOUND;
+    }
+
+    // update stats
+    out_stats.seg_count = static_cast<int>(out_track.segments.size());
+    out_stats.pt_count = static_cast<int>(all_points.size()) - out_stats.r_single_point;
+
+    wxLogMessage("MeteoRewind [GPX]: Process OK - segments=%d, points=%d (raw=%d, r_single_pt=%d, r_trimmed=%d, r_duplicated=%d)",
+                 out_stats.seg_count,
                  out_stats.pt_count,
                  out_stats.pt_raw,
+                 out_stats.r_single_point,
                  out_stats.r_trimmed,
                  out_stats.r_duplicated);
 
@@ -277,29 +287,43 @@ int MrFileParser::SegmentPoints(std::vector<TrackPoint>& points, Track& out_trac
 {
     if (points.empty()) return 0;
 
-    int seg_count = 0;
+    int discarded_pts = 0;
+    TrackSegment curr_seg;
 
-    TrackSegment current_seg;
-    current_seg.points.push_back(std::move(points[0]));
+    // always add first point to segment
+    curr_seg.points.push_back(std::move(points[0]));
 
+    // check all next points for time/dist thresholds to determine if they belong to the current segment or a new one
     for (size_t i = 1; i < points.size(); i++) {
-        const TrackPoint& prev = current_seg.points.back();
+        const TrackPoint& prev = curr_seg.points.back();
         const TrackPoint& curr = points[i];
 
         double time_diff = std::difftime(curr.timestamp, prev.timestamp);
         double dist_diff = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);
 
         if (time_diff >= SEGMENTING_TIME_THRESHOLD_S || dist_diff >= SEGMENTING_DIST_THRESHOLD_M) {
-            out_track.segments.push_back(std::move(current_seg));
-            current_seg = TrackSegment();
-            seg_count++;
+
+            // add segments to track only if they have more than one point
+            if (curr_seg.points.size() > 1) {
+                out_track.segments.push_back(std::move(curr_seg));
+            }
+            else {
+                discarded_pts += static_cast<int>(curr_seg.points.size());
+            }
+
+            curr_seg = TrackSegment();
         }
 
-        current_seg.points.push_back(std::move(points[i]));
+        curr_seg.points.push_back(std::move(points[i]));
     }
 
-    out_track.segments.push_back(std::move(current_seg));
-    seg_count++;
+    // add last segment to track if it has more than one point
+    if (curr_seg.points.size() > 1) {
+        out_track.segments.push_back(std::move(curr_seg));
+    }
+    else {
+        discarded_pts += static_cast<int>(curr_seg.points.size());
+    }
 
-    return seg_count;
+    return discarded_pts;
 }

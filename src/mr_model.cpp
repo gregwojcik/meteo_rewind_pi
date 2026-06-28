@@ -102,8 +102,9 @@ void MrModel::UpdateRelevantPoints()
                 if ((time_diff < SAMPLING_TIME_THRESHOLD_S / 2.0) && (dist_diff < SAMPLING_DIST_THRESHOLD_M / 2.0)) {
                     curr_pt.is_relevant = false;
                     relevant_count--;
-                    break;
                 }
+                
+                break;
             }
         }
 

@@ -7,21 +7,32 @@
 
 #include "mr_types_data.h"
 
-// `FetchMode` - determines the fetch strategy used by `WorkerThread`
+// `FetchMode` - determines the fetch strategy used by WorkerThread
 enum class FetchMode {
     Track,
     Meteogram
 };
 
-// `FetchRequest` - parameters for a single fetch operation
+// `FetchPoint` - a single point scheduled for API fetch, built by the controller
+struct FetchPoint {
+    size_t      segment_idx;
+    size_t      point_idx;
+    double      lat;
+    double      lon;
+    std::time_t timestamp;
+};
+
+// `FetchRequest` - parameters for a fetch operation
 struct FetchRequest {
-    
+
     FetchMode mode;
 
-    // for Meteogram mode: identifies the single point to fetch
-    // unused (and ignored) in Track mode
-    size_t segment_idx = 0;
-    size_t point_idx   = 0;
+    // which API to query (basic is always required; marine is optional)
+    bool fetch_basic  = true;
+    bool fetch_marine = false;
+
+    // points to process; for Meteogram mode contains exactly one point
+    std::vector<FetchPoint> points;
 };
 
 // `DataFetchStats` - statistics of API fetching operation
@@ -29,16 +40,15 @@ struct DataFetchStats {
 
     // point counts
     int points_total   = 0;
-    int points_skipped = 0;
     int points_fetched = 0;
 
     // fetch results
-    int fetch_success  = 0;
-    int fetch_failed   = 0;
+    int fetch_success = 0;
+    int fetch_failed  = 0;
 };
 
-// `FetchResultPayload` - payload transferred from worker to main for every point fetched
-struct FetchResultPayload {
+// `FetchPayload` - payload transferred from worker to main thread for every fetched point
+struct FetchPayload {
 
     // point indices in the track
     size_t segment_idx;

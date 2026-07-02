@@ -37,6 +37,9 @@ public:
     // Runs sampling on `Track`, marks points as relevant when conditions are met, updates `relevant_count` in `Track`
     void UpdateRelevantPoints();
 
+    // Checks if there are any relevant points that do not have weather data yet
+    bool HasMissingWeatherData() const;
+
     /* **************************************** */
     /*           Weather & Fetching             */
     /* **************************************** */
@@ -44,6 +47,9 @@ public:
     // Fetch stats setter/getter
     const DataFetchStats& GetFetchStats() const { return m_fetch_stats; }
     void SetFetchStats(const DataFetchStats& stats) { m_fetch_stats = stats; }
+
+    // Returns a list of all relevant track points that do not have weather data yet
+    std::vector<FetchPoint> GetFetchPoints() const;
 
     // Updates `TrackPoint` with fetched weather data and meteogram, identified by segment and point indices
     void UpdateTrackPointWeather(size_t segment_idx, size_t point_idx, std::optional<WeatherData> data, std::vector<WeatherData> meteogram);

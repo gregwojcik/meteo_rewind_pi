@@ -208,10 +208,14 @@ public:
     FileError ExportTracks(const wxString& filepath);
 
     // Runs `MrWeatherFetcher` with given mode
-    // (TODO 1: should also get API selection to know what to fetch, how to behave with meteogram mode ???)
-    // (TODO 2: fetch should be cancellable)
-    // (TODO 3: handle fetch errors better, maybe like in `AddFile` - `FetchError`)
-    void FetchData(FetchRequest request);
+    // (TODO 1: handle fetch errors better, maybe like in `AddFile` - `FetchError`)
+    void FetchTrack(FetchRequest request);
+
+    // Returns true if data fetching is currently in progress
+    bool IsFetching() const;
+
+    // Signals the worker thread to cancel after the current batch
+    void CancelFetch();
 
     // Applies visual parameters and refreshes chart
     void ApplyVis(const VisParams& params);

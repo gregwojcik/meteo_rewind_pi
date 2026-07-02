@@ -12,6 +12,9 @@ extern float g_GLMinSymbolLineWidth;
 // constants for file parser
 constexpr size_t MAX_FILE_COUNT = 10;
 
+// constants for weather fetcher
+constexpr int FETCH_POOL_SIZE = 4;
+
 // constants for unit conversions
 constexpr double PI = 3.14159265358979323846;
 constexpr double DEG_TO_RAD = PI / 180.0;

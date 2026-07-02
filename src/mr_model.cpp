@@ -113,6 +113,35 @@ void MrModel::UpdateRelevantPoints()
     m_track.relevant_count = relevant_count;
 }
 
+bool MrModel::HasMissingWeatherData() const
+{
+    for (const auto& seg : m_track.segments) {
+        for (const auto& pt : seg.points) {
+            if ((pt.is_relevant) && (!pt.weather.has_value())) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::vector<FetchPoint> MrModel::GetFetchPoints() const
+{
+    std::vector<FetchPoint> pts;
+    
+    for (size_t s = 0; s < m_track.segments.size(); s++) {
+        for (size_t p = 0; p < m_track.segments[s].points.size(); p++) {
+
+            const TrackPoint& pt = m_track.segments[s].points[p];
+
+            if ((pt.is_relevant) && (!pt.weather.has_value())) {
+                pts.push_back({ s, p, pt.lat, pt.lon, pt.timestamp });
+            }
+        }
+    }
+    return pts;
+}
+
 void MrModel::UpdateTrackPointWeather(size_t segment_idx, size_t point_idx, std::optional<WeatherData> data, std::vector<WeatherData> meteogram)
 {
     // validate & set segment

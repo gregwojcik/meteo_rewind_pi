@@ -115,7 +115,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     }
 
 
-
     /* ************************* */
     /* SECTION 2 - API           */
     /* ************************* */
@@ -283,7 +282,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     m_chk_api_basic->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnApiSelectionChanged, this);
     m_chk_api_marine->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnApiSelectionChanged, this);
-    m_btn_fetch->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchData, this);
+    m_btn_fetch->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchTrack, this);
 
     m_choice_scalar1->Bind(wxEVT_CHOICE, &MrControlDialog::OnScalarChanged, this);
     m_choice_scalar2->Bind(wxEVT_CHOICE, &MrControlDialog::OnScalarChanged, this);
@@ -296,6 +295,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 MrControlDialog::~MrControlDialog()
 {
 }
+
 
 /* UI Event Handlers */
 
@@ -470,11 +470,21 @@ void MrControlDialog::OnApiSelectionChanged(wxCommandEvent& event)
     UpdateFetchInfo();
 }
 
-void MrControlDialog::OnFetchData(wxCommandEvent& event)
+void MrControlDialog::OnFetchTrack(wxCommandEvent& event)
 {
     if (!m_plugin) return;
 
-    m_plugin->FetchData(FetchRequest{ FetchMode::Track });
+    // "cancel button" behaviour
+    if (m_plugin->IsFetching()) {
+        m_plugin->CancelFetch();
+        return;
+    }
+
+    FetchRequest req;
+    req.mode         = FetchMode::Track;
+    req.fetch_marine = m_chk_api_marine->GetValue();
+
+    m_plugin->FetchTrack(req);
 }
 
 void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
@@ -534,20 +544,29 @@ void MrControlDialog::OnFileListChanged()
 
 void MrControlDialog::OnFetchStarted()
 {
-    m_btn_fetch->Enable(false);
+    m_btn_fetch->SetLabel(wxT("Cancel"));
+    m_btn_fetch->Enable(true);
     m_btn_process->Enable(false);
-    ToggleApiSection(false);
+    ToggleApiCheckboxes(false);
     ToggleVisSection(false);
 }
 
 void MrControlDialog::OnFetchCompleted()
 {
     ToggleProcessButton();
-    ToggleApiSection(false);
+    ToggleApiCheckboxes(false);
     ToggleVisSection(true);
     RebuildScalarChoices();
     RebuildVectorChoices();
     RebuildSymbolChoices();
+
+    if (m_model.HasMissingWeatherData()) {
+        m_btn_fetch->SetLabel(wxT("Fetch Remaining"));
+        m_btn_fetch->Enable(true);
+    } else {
+        m_btn_fetch->SetLabel(wxT("Fetch Data"));
+        m_btn_fetch->Enable(false);
+    }
 }
 
 
@@ -613,7 +632,10 @@ void MrControlDialog::UpdateTracksSummary()
     wxString time_max_str = wxString::FromUTF8(TimestampToIso(range_max, "%d.%m.%Y %H:%M").c_str());
 
     // build tracks summary
-    wxString summary = wxString::Format(wxT("Points: %d)\n Time range: %s - %s"), total_points, time_min_str, time_max_str);
+    wxString summary = wxString::Format(wxT("Points: %d\nTime range: %s - %s"),
+                                        total_points,
+                                        time_min_str,
+                                        time_max_str);
 
     // set tracks summary
     m_txt_tracks_summary->SetValue(summary);
@@ -649,6 +671,7 @@ void MrControlDialog::UpdateFetchInfo()
     if (!m_plugin) return;
 
     int relevant = m_model.GetTrack().relevant_count;
+    int segments = m_model.GetTrack().segments.size();
 
     int api_count = 0;
     if (m_chk_api_basic->GetValue()) api_count++;
@@ -657,10 +680,10 @@ void MrControlDialog::UpdateFetchInfo()
     int est_calls = relevant * api_count;
 
     wxString info = wxString::Format(
-        wxT("Points to fetch: %d\n"
+        wxT("Points to fetch: %d in %d segments\n"
             "API calls: %d x %d API(s) = %d\n"
             "API limits: -/600 min, -/5000 hr, -/10000 day"),
-        relevant, relevant, api_count, est_calls
+        relevant, segments, relevant, api_count, est_calls
     );
 
     m_txt_fetch_info->SetValue(info);
@@ -681,9 +704,14 @@ void MrControlDialog::ToggleFetchButton()
 void MrControlDialog::ToggleApiSection(bool is_enabled)
 {
     m_txt_fetch_info->Enable(is_enabled);
+    ToggleApiCheckboxes(is_enabled);
+    ToggleFetchButton();
+}
+
+void MrControlDialog::ToggleApiCheckboxes(bool is_enabled)
+{
     m_chk_api_basic->Enable(is_enabled);
     m_chk_api_marine->Enable(is_enabled);
-    m_btn_fetch->Enable(is_enabled);
 }
 
 void MrControlDialog::ToggleVisSection(bool is_enabled)

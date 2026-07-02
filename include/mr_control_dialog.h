@@ -96,7 +96,7 @@ private:
     void OnApiSelectionChanged(wxCommandEvent& event);
 
     // Handles `Fetch` button, triggers data fetching in controller    
-    void OnFetchData(wxCommandEvent& event);
+    void OnFetchTrack(wxCommandEvent& event);
 
     // Handles visualization options change, updates UI and notifies controller
     void OnScalarChanged(wxCommandEvent& event);
@@ -118,6 +118,7 @@ private:
     void ToggleProcessButton();
     void ToggleFetchButton();
     void ToggleApiSection(bool is_enabled);
+    void ToggleApiCheckboxes(bool is_enabled);
     void ToggleVisSection(bool is_enabled);
     void RebuildScalarChoices();
     void RebuildVectorChoices();

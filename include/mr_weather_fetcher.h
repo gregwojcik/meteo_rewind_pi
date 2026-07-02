@@ -14,13 +14,13 @@
 // fired once when the entire fetch loop finishes
 wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxCommandEvent);
 
-// fired once per successfully fetched point
-wxDECLARE_EVENT(EVT_FETCH_POINT_READY, wxCommandEvent);
+// fired once per successfully fetched point; carries FetchPayload* via GetClientData()
+wxDECLARE_EVENT(EVT_FETCH_READY, wxCommandEvent);
 
 /**
- * Class for asynchronous fetching of data from external API.
- * Performs blocking curl_easy_perform inside a detached std::thread.
- * For each successfully fetched point fires EVT_FETCH_POINT_READY.
+ * Class for asynchronous fetching of weather data from external API.
+ * Performs API calls inside a detached std::thread using curl_multi for Track mode and curl_easy for Meteogram mode.
+ * For each successfully fetched point fires EVT_FETCH_READY with a prepared FetchPayload*.
  * When done, fires EVT_FETCH_COMPLETE to the main thread.
  */
 class MrWeatherFetcher {
@@ -28,8 +28,11 @@ public:
     MrWeatherFetcher();
     ~MrWeatherFetcher();
 
-    // tries to start data fetching in worker thread; works asynchronously on copy of `Track`
-    void TryFetch(wxEvtHandler* owner, Track track, FetchRequest request);
+    // tries to start data fetching in a worker thread; non-blocking
+    void TryFetch(wxEvtHandler* owner, FetchRequest request);
+
+    // signals the worker thread to stop after the current batch
+    void CancelFetch() { m_cancel_req = true; }
 
     // returns true if data fetching is in progress
     bool IsFetching() const { return m_is_fetching; }
@@ -37,9 +40,16 @@ public:
 private:
     // flag to prevent multiple fetch operations at the same time
     std::atomic<bool> m_is_fetching = false;
+    std::atomic<bool> m_cancel_req  = false;
 
-    // worker thread - performs API calls
-    void WorkerThread(wxEvtHandler* owner, Track track, FetchRequest request);
+    // worker thread - performs API calls, parses responses, fires events to the main thread
+    void WorkerThread(wxEvtHandler* owner, FetchRequest request);
+
+    // fetches all points in request.points using curl_multi (parallel)
+    void FetchTrackMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats);
+
+    // fetches a single point using curl_easy (one request)
+    void FetchMeteogramMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats);
 
     // builds API URL for given coordinates and hour range
     std::string BuildApiUrl(double lat, double lon, const char* hour_min, const char* hour_max);

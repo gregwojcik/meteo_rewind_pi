@@ -154,7 +154,7 @@ int meteo_rewind_pi::Init(void)
 
     // event handler for fetch events
     m_fetch_handler = new wxEvtHandler();
-    m_fetch_handler->Bind(EVT_FETCH_POINT_READY, &meteo_rewind_pi::PointFetched, this);
+    m_fetch_handler->Bind(EVT_FETCH_READY, &meteo_rewind_pi::PointFetched, this);
     m_fetch_handler->Bind(EVT_FETCH_COMPLETE, &meteo_rewind_pi::FetchCompleted, this);
 
 #ifdef PLUGIN_USE_SVG
@@ -566,14 +566,28 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
     return parser.Export(m_model.GetTrack(), filepath.ToStdString());
 }
 
-void meteo_rewind_pi::FetchData(FetchRequest request)
+bool meteo_rewind_pi::IsFetching() const
+{
+    return m_fetcher.IsFetching();
+}
+
+void meteo_rewind_pi::CancelFetch()
+{
+    m_fetcher.CancelFetch();
+}
+
+void meteo_rewind_pi::FetchTrack(FetchRequest request)
 {
     // TODO: add error handling when TryFetch couldn't start fetching
 
-    if (m_model.GetTrack().segments.empty()) return;
+    // prepare points to fetch (`is_relevant` with no weather data)
+    std::vector<FetchPoint> pts = m_model.GetFetchPoints();
+    if (pts.empty()) return;
+
+    request.points = std::move(pts);
 
     // try to fetch data, uses `m_fetch_handler` to manage events posted by worker thread
-    m_fetcher.TryFetch(m_fetch_handler, m_model.GetTrack(), request);
+    m_fetcher.TryFetch(m_fetch_handler, std::move(request));
 
     // notify control dialog (UI)
     if (m_control_dialog) m_control_dialog->OnFetchStarted();
@@ -581,14 +595,16 @@ void meteo_rewind_pi::FetchData(FetchRequest request)
 
 void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
 {
-    // reads the payload from `FetchResultPayload` after receiving event `EVT_FETCH_POINT_READY`
-    auto* payload = static_cast<FetchResultPayload*>(event.GetClientData());
+    // reads the payload from `FetchPayload` after receiving event `EVT_FETCH_READY`
+    auto* payload = static_cast<FetchPayload*>(event.GetClientData());
     if (!payload) return;
 
     m_model.UpdateTrackPointWeather(payload->segment_idx, 
                                     payload->point_idx, 
                                     std::move(payload->weather), 
                                     std::move(payload->meteogram));
+
+    RequestRefresh(m_parent_window);
 
     delete payload;
 }

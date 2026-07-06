@@ -349,8 +349,8 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
                 err_msg = wxT("Maximum number of files reached.");
                 icon = wxICON_INFORMATION;
                 break;
-            default:
-                err_msg = wxT("Unknown error");
+            default: 
+                err_msg = wxT("How did we get here?");
                 break;
         }
         wxMessageBox(err_msg, title, wxOK | icon, this);
@@ -426,7 +426,7 @@ void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
                     err_msg = wxT("Some files have no valid tracks.");
                     break;
                 default:
-                    err_msg = wxT("Failed to process track files.");
+                    err_msg = wxT("How did we get here?");
                     break;
             }
 
@@ -551,7 +551,7 @@ void MrControlDialog::OnFetchStarted()
     ToggleVisSection(false);
 }
 
-void MrControlDialog::OnFetchCompleted()
+void MrControlDialog::OnFetchCompleted(FetchError error)
 {
     ToggleProcessButton();
     ToggleApiCheckboxes(false);
@@ -560,10 +560,39 @@ void MrControlDialog::OnFetchCompleted()
     RebuildVectorChoices();
     RebuildSymbolChoices();
 
-    if (m_model.HasMissingWeatherData()) {
+    // handle fetch errors
+    if (error != FetchError::OK) {
+        wxString err_msg;
+        wxString title = wxT("Fetch Error");
+        int icon = wxICON_ERROR;
+
+        switch (error) {
+            case FetchError::ERR_CONNECTION:
+                err_msg = wxT("Could not connect to API. Try again later.");
+                break;
+            case FetchError::ERR_ALL_FAILED:
+                err_msg = wxT("Could not fetch any points.\nYou can retry by clicking again 'Fetch Data'. Error could be caused by API limits, monitor your usage.");
+                break;
+            case FetchError::ERR_PARTIAL_FETCH:
+                err_msg = wxT("Some points could not be fetched.\nYou can retry by clicking 'Fetch Remaining'. Error could be caused by API limits, monitor your usage..");
+                icon = wxICON_WARNING;
+                break;
+            case FetchError::ERR_CANCELLED:
+                err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Remaining' or chosen tracks can by changed again in 'Files' section.");
+                icon = wxICON_INFORMATION;
+                break;
+            default: 
+                err_msg = wxT("How did we get here?");
+                break;
+        }
+        wxMessageBox(err_msg, title, wxOK | icon, this);
+    }
+
+    if (m_model.HasMissingWeatherData() && (error == FetchError::ERR_PARTIAL_FETCH || error == FetchError::ERR_CANCELLED)) {
         m_btn_fetch->SetLabel(wxT("Fetch Remaining"));
         m_btn_fetch->Enable(true);
-    } else {
+    }
+    else {
         m_btn_fetch->SetLabel(wxT("Fetch Data"));
         m_btn_fetch->Enable(false);
     }

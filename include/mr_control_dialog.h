@@ -14,6 +14,8 @@
 class meteo_rewind_pi;
 class MrModel;
 
+enum class FetchError;
+
 class MrControlDialog : public wxDialog {
 public:
     MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model);
@@ -25,7 +27,7 @@ public:
 
     void OnFileListChanged();
     void OnFetchStarted();
-    void OnFetchCompleted();
+    void OnFetchCompleted(FetchError error);
 
 private:
     // Pointer to the main plugin (read/write)

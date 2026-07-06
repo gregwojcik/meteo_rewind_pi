@@ -13,6 +13,15 @@ enum class FetchMode {
     Meteogram
 };
 
+// `FetchError` - errors returned by API fetcher
+enum class FetchError {
+    OK = 0,
+    ERR_PARTIAL_FETCH,
+    ERR_ALL_FAILED,
+    ERR_CONNECTION,
+    ERR_CANCELLED
+};
+
 // `FetchPoint` - a single point scheduled for API fetch, built by the controller
 struct FetchPoint {
     size_t      segment_idx;
@@ -39,12 +48,16 @@ struct FetchRequest {
 struct DataFetchStats {
 
     // point counts
-    int points_total   = 0;
-    int points_fetched = 0;
+    int pt_total = 0;
 
     // fetch results
     int fetch_success = 0;
     int fetch_failed  = 0;
+
+    // failure reasons
+    int f_curl  = 0;
+    int f_http  = 0;
+    int f_parse = 0;
 };
 
 // `FetchPayload` - payload transferred from worker to main thread for every fetched point
@@ -59,6 +72,12 @@ struct FetchPayload {
 
     // meteogram data for charts (empty if not present)
     std::vector<WeatherData> meteogram;
+};
+
+// `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
+struct FetchResult {
+    FetchError     error = FetchError::OK;
+    DataFetchStats stats;
 };
 
 #endif  // _MR_TYPES_FETCH_H_

@@ -597,27 +597,32 @@ void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
 {
     // reads the payload from `FetchPayload` after receiving event `EVT_FETCH_READY`
     auto* payload = static_cast<FetchPayload*>(event.GetClientData());
-    if (!payload) return;
-
-    m_model.UpdateTrackPointWeather(payload->segment_idx, 
-                                    payload->point_idx, 
-                                    std::move(payload->weather), 
-                                    std::move(payload->meteogram));
+    if (payload) {
+        m_model.UpdateTrackPointWeather(payload->segment_idx, 
+                                        payload->point_idx, 
+                                        std::move(payload->weather), 
+                                        std::move(payload->meteogram));
+        delete payload;
+    }
 
     RequestRefresh(m_parent_window);
-
-    delete payload;
 }
 
 void meteo_rewind_pi::FetchCompleted(wxCommandEvent& event)
 {
-    // TODO 1: Handle fetch errors, add new struct `FetchError`, pass this info to UI
-    // TODO 2: Re-add `DataFetchStats` and set model
+    FetchError error;
+
+    auto* result = static_cast<FetchResult*>(event.GetClientData());
+    if (result) {
+        m_model.SetFetchStats(result->stats);
+        error = result->error;
+        delete result;
+    }
 
     RequestRefresh(m_parent_window);
 
     // notify control dialog (UI)
-    if (m_control_dialog) m_control_dialog->OnFetchCompleted();
+    if (m_control_dialog) m_control_dialog->OnFetchCompleted(error);
 }
 
 void meteo_rewind_pi::ApplyVis(const VisParams& params)

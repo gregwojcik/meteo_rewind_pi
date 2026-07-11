@@ -51,9 +51,8 @@ public:
     // Returns a list of all relevant track points that do not have weather data yet
     std::vector<FetchPoint> GetFetchPoints() const;
 
-    // Updates `TrackPoint` with fetched weather data and meteogram, identified by segment and point indices
-    void UpdateTrackPointWeather(size_t segment_idx, size_t point_idx, std::optional<WeatherData> data, std::vector<WeatherData> meteogram);
-
+    // Updates `TrackPoint` with fetched weather, completeness state and meteogram, identified by segment and point indices
+    void UpdateTrackPointWeather(size_t segment_idx, size_t point_idx, std::optional<WeatherData> data, std::optional<bool> is_weather_complete, std::vector<WeatherData> meteogram);
     /* **************************************** */
     /*              Visualization               */
     /* **************************************** */

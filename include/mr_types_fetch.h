@@ -13,19 +13,31 @@ enum class FetchMode {
     Meteogram
 };
 
+// `ApiSource` - API source selected for a fetch request and visualization
+enum class ApiSource {
+    Any,
+    Basic,
+    Marine
+};
+
 // `FetchError` - errors returned by API fetcher
 enum class FetchError {
     OK = 0,
     ERR_PARTIAL_FETCH,
     ERR_ALL_FAILED,
     ERR_CONNECTION,
-    ERR_CANCELLED
+    ERR_CANCELLED,
+    ERR_INTERNAL
 };
 
-// `FetchPoint` - a single point scheduled for API fetch, built by the controller
+// `FetchPoint` - a single point scheduled for API fetch; built by the controller
 struct FetchPoint {
-    size_t      segment_idx;
-    size_t      point_idx;
+
+    // point indices used to update the model
+    size_t segment_idx;
+    size_t point_idx;
+
+    // point data for URL
     double      lat;
     double      lon;
     std::time_t timestamp;
@@ -36,9 +48,8 @@ struct FetchRequest {
 
     FetchMode mode;
 
-    // which API to query (basic is always required; marine is optional)
-    bool fetch_basic  = true;
-    bool fetch_marine = false;
+    // APIs to query, in requested fetch order
+    std::vector<ApiSource> sources;
 
     // points to process; for Meteogram mode contains exactly one point
     std::vector<FetchPoint> points;
@@ -52,12 +63,16 @@ struct DataFetchStats {
 
     // fetch results
     int fetch_success = 0;
+    int fetch_partial = 0;
     int fetch_failed  = 0;
 
     // failure reasons
-    int f_curl  = 0;
-    int f_http  = 0;
-    int f_parse = 0;
+    int  f_curl  = 0;
+    int  f_http  = 0;
+    int  f_parse = 0;
+
+    // fatal curl_multi failure for the current fetch operation
+    bool f_multi = false;
 };
 
 // `FetchPayload` - payload transferred from worker to main thread for every fetched point
@@ -69,6 +84,9 @@ struct FetchPayload {
 
     // interpolated weather for the point (empty if not present)
     std::optional<WeatherData> weather;
+
+    // weather completeness update (empty for modes that do not manage this state)
+    std::optional<bool> is_weather_complete;
 
     // meteogram data for charts (empty if not present)
     std::vector<WeatherData> meteogram;

@@ -49,6 +49,9 @@ struct TrackPoint {
     bool is_relevant = false;
     int  utc_offset_seconds = 0;
 
+    // true when all selected API requests completed successfully for the point
+    bool is_weather_complete = false;
+
     // Populated by interpolated API weather data (empty = no data)
     std::optional<WeatherData> weather;
 

@@ -600,7 +600,8 @@ void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
     if (payload) {
         m_model.UpdateTrackPointWeather(payload->segment_idx, 
                                         payload->point_idx, 
-                                        std::move(payload->weather), 
+                                        std::move(payload->weather),
+                                        payload->is_weather_complete,
                                         std::move(payload->meteogram));
         delete payload;
     }

@@ -468,6 +468,7 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
 void MrControlDialog::OnApiSelectionChanged(wxCommandEvent& event)
 {
     UpdateFetchInfo();
+    ToggleFetchButton();
 }
 
 void MrControlDialog::OnFetchTrack(wxCommandEvent& event)
@@ -481,8 +482,16 @@ void MrControlDialog::OnFetchTrack(wxCommandEvent& event)
     }
 
     FetchRequest req;
-    req.mode         = FetchMode::Track;
-    req.fetch_marine = m_chk_api_marine->GetValue();
+    req.mode = FetchMode::Track;
+    req.sources.clear();
+
+    // preserve the order in which APIs are selected for the request
+    if (m_chk_api_basic->GetValue()) {
+        req.sources.push_back(ApiSource::Basic);
+    }
+    if (m_chk_api_marine->GetValue()) {
+        req.sources.push_back(ApiSource::Marine);
+    }
 
     m_plugin->FetchTrack(req);
 }
@@ -581,6 +590,9 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
                 err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Remaining' or chosen tracks can by changed again in 'Files' section.");
                 icon = wxICON_INFORMATION;
                 break;
+            case FetchError::ERR_INTERNAL:
+                err_msg = wxT("An internal fetcher error occurred.\nYou can retry by clicking 'Fetch Remaining'.");
+                break;
             default: 
                 err_msg = wxT("How did we get here?");
                 break;
@@ -588,7 +600,10 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
         wxMessageBox(err_msg, title, wxOK | icon, this);
     }
 
-    if (m_model.HasMissingWeatherData() && (error == FetchError::ERR_PARTIAL_FETCH || error == FetchError::ERR_CANCELLED)) {
+    if (m_model.HasMissingWeatherData()
+        && ((error == FetchError::ERR_PARTIAL_FETCH)
+            || (error == FetchError::ERR_CANCELLED)
+            || (error == FetchError::ERR_INTERNAL))) {
         m_btn_fetch->SetLabel(wxT("Fetch Remaining"));
         m_btn_fetch->Enable(true);
     }
@@ -726,8 +741,9 @@ void MrControlDialog::ToggleProcessButton()
 void MrControlDialog::ToggleFetchButton()
 {
     // fetch enabled when plugin has sampled data
-    bool has_data = m_plugin && !m_model.GetTrack().segments.empty();
-    m_btn_fetch->Enable(has_data);
+    const bool has_data = m_plugin && !m_model.GetTrack().segments.empty();
+    const bool has_api  = m_chk_api_basic->GetValue() || m_chk_api_marine->GetValue();
+    m_btn_fetch->Enable(has_data && has_api);
 }
 
 void MrControlDialog::ToggleApiSection(bool is_enabled)

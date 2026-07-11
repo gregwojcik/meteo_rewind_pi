@@ -3,12 +3,7 @@
 
 #include <wx/string.h>
 
-// `ApiSource` - categorizes parameters by their API source for UI filtering
-enum class ApiSource {
-    Any,
-    Basic, // Open-Meteo Historical Weather API (/v1/archive)
-    Marine // Open-Meteo Marine API (/v1/marine)
-};
+#include "mr_types_fetch.h"
 
 // `ScalarParam` - visualization parameter for scalar data, should be used with `ScalarParams` registry
 enum class ScalarParam {

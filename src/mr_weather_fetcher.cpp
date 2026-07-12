@@ -55,12 +55,12 @@ MrWeatherFetcher::~MrWeatherFetcher()
 {
 }
 
-void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
+bool MrWeatherFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
 {
     // check if fetch already in progress - if so, return - else, raise flag
     if (m_is_fetching.exchange(true)) {
         wxLogMessage("MeteoRewind: [NET] INFO: Fetch already in progress");
-        return;
+        return false;
     }
 
     m_cancel_req = false;
@@ -68,7 +68,10 @@ void MrWeatherFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
     wxLogMessage("MeteoRewind: [NET] Starting API call...");
 
     std::thread(&MrWeatherFetcher::WorkerThread, this, owner, std::move(request)).detach();
+
+    return true;
 }
+
 void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
 {
     DataFetchStats out_stats;
@@ -132,7 +135,7 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
     m_is_fetching = false;
 
     // notify main thread that fetch is complete and send result payload
-    auto* res = new FetchResult{ error, out_stats };
+    auto* res = new FetchResult{ request.mode, error, out_stats };
     auto* evt = new wxCommandEvent(EVT_FETCH_COMPLETE);
     evt->SetClientData(res);
     wxQueueEvent(owner, evt);
@@ -357,12 +360,19 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
 
 void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
 {
-    if (request.points.empty()) {
-        wxLogMessage("MeteoRewind: [NET] ERROR: Meteogram request has no points");
+    out_stats.pt_total = 1;
+
+    if (request.points.size() != 1) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: Meteogram request requires exactly one point");
+        out_stats.fetch_failed++;
         return;
     }
 
-    out_stats.pt_total = 1;
+    if (request.sources.empty()) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: No API selected for meteogram fetch");
+        out_stats.fetch_failed++;
+        return;
+    }
 
     CURL* curl = curl_easy_init();
     if (!curl) {
@@ -379,13 +389,6 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
 
-    if (request.sources.empty()) {
-        out_stats.fetch_failed++;
-        wxLogMessage("MeteoRewind: [NET] ERROR: No API selected for meteogram fetch");
-        curl_easy_cleanup(curl);
-        return;
-    }
-
     const FetchPoint& fp = request.points[0];
 
     // 25h window centered on the point's floor hour
@@ -393,13 +396,10 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
     std::time_t meteogram_min   = point_full_hour - 12 * HOUR_SEC;
     std::time_t meteogram_max   = point_full_hour + 12 * HOUR_SEC;
 
-    const double fraction = static_cast<double>(fp.timestamp % HOUR_SEC) / HOUR_SEC;
-
     std::string fetch_min  = TimestampToIso(meteogram_min, "%Y-%m-%dT%H:00");
     std::string fetch_max  = TimestampToIso(meteogram_max, "%Y-%m-%dT%H:00");
     std::string point_date = TimestampToIso(fp.timestamp,  "%Y-%m-%dT%H:%M");
 
-    WeatherData merged_weather;
     std::vector<WeatherData> merged_series;
 
     int ok_count = 0;
@@ -445,11 +445,6 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
             continue;
         }
 
-        const size_t idx_prev = 12;
-        const size_t idx_next = 13;
-        const std::vector<WeatherData> data_pair = { parsed_series[idx_prev], parsed_series[idx_next] };
-        MergeWeatherData(source, InterpolateWeatherData(data_pair, fraction), merged_weather);
-
         if (merged_series.empty()) {
             merged_series.resize(parsed_series.size());
         }
@@ -461,34 +456,27 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
         ok_count++;
     }
 
+    // cleanup curl easy
     curl_easy_cleanup(curl);
 
-    if (ok_count == 0) {
+    // determine result of fetch for all API sources
+    if (ok_count == static_cast<int>(request.sources.size())) {
+        out_stats.fetch_success++;
+    }
+    else if (ok_count > 0) {
+        out_stats.fetch_partial++;
+    }
+    else {
         out_stats.fetch_failed++;
         return;
     }
 
-    if (ok_count < static_cast<int>(request.sources.size())) {
-        out_stats.fetch_partial++;
-    }
-    else {
-        out_stats.fetch_success++;
-    }
-
+    // set fetch payload for completed meteogram
     auto* payload = new FetchPayload();
     payload->segment_idx = fp.segment_idx;
     payload->point_idx   = fp.point_idx;
-    payload->weather     = merged_weather;
     payload->meteogram   = std::move(merged_series);
-
-    wxLogMessage("MeteoRewind: [API] (%ld) Meteogram lat=%f lon=%f date=%s frac=%.2f "
-                 "temp=%.1f wind=%.1f@%.0f code=%d series=%zu",
-                 last_http_code, fp.lat, fp.lon, point_date.c_str(), fraction,
-                 payload->weather->temperature_2m,
-                 payload->weather->wind_speed_10m,
-                 payload->weather->wind_direction_10m,
-                 payload->weather->weather_code,
-                 payload->meteogram.size());
+    payload->is_meteogram_complete = ok_count == static_cast<int>(request.sources.size());
 
     auto* evt = new wxCommandEvent(EVT_FETCH_READY);
     evt->SetClientData(payload);

@@ -40,6 +40,16 @@ bool MrModel::HasCheckedFiles() const
     return false;
 }
 
+const TrackPoint* MrModel::GetTrackPoint(size_t segment_idx, size_t point_idx) const
+{
+    if (segment_idx >= m_track.segments.size()) return nullptr;
+
+    const TrackSegment& segment = m_track.segments[segment_idx];
+    if (point_idx >= segment.points.size()) return nullptr;
+
+    return &segment.points[point_idx];
+}
+
 void MrModel::UpdateRelevantPoints()
 {
     int relevant_count = 0;
@@ -142,7 +152,7 @@ std::vector<FetchPoint> MrModel::GetFetchPoints() const
     return pts;
 }
 
-void MrModel::UpdateTrackPointWeather(size_t segment_idx, size_t point_idx, std::optional<WeatherData> data, std::optional<bool> is_weather_complete, std::vector<WeatherData> meteogram)
+void MrModel::UpdateTrackPointWeather(size_t segment_idx, size_t point_idx, std::optional<WeatherData> data, std::optional<bool> is_weather_complete)
 {
     // validate & set segment
     if (segment_idx >= m_track.segments.size()) return;
@@ -152,11 +162,23 @@ void MrModel::UpdateTrackPointWeather(size_t segment_idx, size_t point_idx, std:
     if (point_idx >= seg.points.size()) return;
     TrackPoint& pt = seg.points[point_idx];
     
-    // ensure `is_relevant` flag set to true
-    pt.is_relevant = true;
-
-    // update weather data and meteogram if provided
+    // update weather data and completeness state if provided
     if (data.has_value()) pt.weather = std::move(data.value());
     if (is_weather_complete.has_value()) pt.is_weather_complete = is_weather_complete.value();
+}
+
+void MrModel::UpdateTrackPointMeteogram(size_t segment_idx, size_t point_idx, std::vector<WeatherData> meteogram, std::optional<bool> is_meteogram_complete)
+{
+    // validate & set segment
+    if (segment_idx >= m_track.segments.size()) return;
+    auto& seg = m_track.segments[segment_idx];
+
+    // validate & set an already fetched relevant point
+    if (point_idx >= seg.points.size()) return;
+    TrackPoint& pt = seg.points[point_idx];
+    if ((!pt.is_relevant) || (!pt.is_weather_complete)) return;
+
+    // update meteogram data and completeness state if provided
     if (!meteogram.empty()) pt.meteogram = std::move(meteogram);
+    if (is_meteogram_complete.has_value()) pt.is_meteogram_complete = is_meteogram_complete.value();
 }

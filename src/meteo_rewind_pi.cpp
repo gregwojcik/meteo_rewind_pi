@@ -576,33 +576,71 @@ void meteo_rewind_pi::CancelFetch()
     m_fetcher.CancelFetch();
 }
 
-void meteo_rewind_pi::FetchTrack(FetchRequest request)
+bool meteo_rewind_pi::FetchTrack(std::vector<ApiSource> sources)
 {
-    // TODO: add error handling when TryFetch couldn't start fetching
-
     // prepare points to fetch (`is_relevant` with no weather data)
     std::vector<FetchPoint> pts = m_model.GetFetchPoints();
-    if (pts.empty()) return;
+    if ((pts.empty()) || (sources.empty())) return false;
 
-    request.points = std::move(pts);
+    // build fetch request and start fetch
+    FetchRequest request;
+    request.mode    = FetchMode::Track;
+    request.sources = std::move(sources);
+    request.points  = std::move(pts);
 
-    // try to fetch data, uses `m_fetch_handler` to manage events posted by worker thread
-    m_fetcher.TryFetch(m_fetch_handler, std::move(request));
+    if (!StartFetch(std::move(request))) return false;
 
     // notify control dialog (UI)
-    if (m_control_dialog) m_control_dialog->OnFetchStarted();
+    if (m_control_dialog) m_control_dialog->OnTrackFetchStarted();
+
+    return true;
+}
+
+bool meteo_rewind_pi::FetchMeteogram(size_t segment_idx, size_t point_idx, std::vector<ApiSource> sources)
+{
+    if (sources.empty()) return false;
+
+    // prepare point to fetch (`is_relevant` with weather data)
+    const TrackPoint* pt = m_model.GetTrackPoint(segment_idx, point_idx);
+    if (!pt) return false;
+    if ((!pt->is_relevant) || (!pt->is_weather_complete)) return false;
+
+    // build fetch request and start fetch
+    FetchRequest request;
+    request.mode = FetchMode::Meteogram;
+    request.sources = std::move(sources);
+    request.points.push_back({ segment_idx, point_idx, pt->lat, pt->lon, pt->timestamp });
+
+    return StartFetch(std::move(request));
+}
+
+bool meteo_rewind_pi::StartFetch(FetchRequest request)
+{
+    if (!m_fetch_handler) return false;
+
+    return m_fetcher.TryFetch(m_fetch_handler, std::move(request));
 }
 
 void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
 {
     // reads the payload from `FetchPayload` after receiving event `EVT_FETCH_READY`
     auto* payload = static_cast<FetchPayload*>(event.GetClientData());
+
     if (payload) {
-        m_model.UpdateTrackPointWeather(payload->segment_idx, 
-                                        payload->point_idx, 
-                                        std::move(payload->weather),
-                                        payload->is_weather_complete,
-                                        std::move(payload->meteogram));
+        if ((payload->weather.has_value())) {
+            m_model.UpdateTrackPointWeather(payload->segment_idx,
+                                            payload->point_idx,
+                                            std::move(payload->weather),
+                                            payload->is_weather_complete);
+        }
+
+        if ((!payload->meteogram.empty())) {
+            m_model.UpdateTrackPointMeteogram(payload->segment_idx,
+                                              payload->point_idx,
+                                              std::move(payload->meteogram),
+                                              payload->is_meteogram_complete);
+        }
+
         delete payload;
     }
 
@@ -611,19 +649,31 @@ void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
 
 void meteo_rewind_pi::FetchCompleted(wxCommandEvent& event)
 {
-    FetchError error;
-
     auto* result = static_cast<FetchResult*>(event.GetClientData());
-    if (result) {
-        m_model.SetFetchStats(result->stats);
-        error = result->error;
-        delete result;
+    if (!result) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: Fetch completed without result payload");
+        return;
     }
+
+    // read fetch completed result
+    const FetchMode mode = result->mode;
+    const FetchError error = result->error;
+    if (mode == FetchMode::Track) m_model.SetFetchStats(result->stats);
+
+    delete result;
 
     RequestRefresh(m_parent_window);
 
-    // notify control dialog (UI)
-    if (m_control_dialog) m_control_dialog->OnFetchCompleted(error);
+    if (!m_control_dialog) return;
+
+    switch (mode) {
+        case FetchMode::Track:
+            m_control_dialog->OnTrackFetchCompleted(error);
+            break;
+        case FetchMode::Meteogram:
+            m_control_dialog->OnMeteogramFetchCompleted(error);
+            break;
+    }
 }
 
 void meteo_rewind_pi::ApplyVis(const VisParams& params)

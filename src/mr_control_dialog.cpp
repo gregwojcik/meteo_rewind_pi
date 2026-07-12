@@ -481,19 +481,17 @@ void MrControlDialog::OnFetchTrack(wxCommandEvent& event)
         return;
     }
 
-    FetchRequest req;
-    req.mode = FetchMode::Track;
-    req.sources.clear();
+    std::vector<ApiSource> sources;
 
     // preserve the order in which APIs are selected for the request
     if (m_chk_api_basic->GetValue()) {
-        req.sources.push_back(ApiSource::Basic);
+        sources.push_back(ApiSource::Basic);
     }
     if (m_chk_api_marine->GetValue()) {
-        req.sources.push_back(ApiSource::Marine);
+        sources.push_back(ApiSource::Marine);
     }
 
-    m_plugin->FetchTrack(req);
+    m_plugin->FetchTrack(std::move(sources));
 }
 
 void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
@@ -551,7 +549,7 @@ void MrControlDialog::OnFileListChanged()
     GetSizer()->Layout();
 }
 
-void MrControlDialog::OnFetchStarted()
+void MrControlDialog::OnTrackFetchStarted()
 {
     m_btn_fetch->SetLabel(wxT("Cancel"));
     m_btn_fetch->Enable(true);
@@ -560,7 +558,7 @@ void MrControlDialog::OnFetchStarted()
     ToggleVisSection(false);
 }
 
-void MrControlDialog::OnFetchCompleted(FetchError error)
+void MrControlDialog::OnTrackFetchCompleted(FetchError error)
 {
     ToggleProcessButton();
     ToggleApiCheckboxes(false);
@@ -611,6 +609,40 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
         m_btn_fetch->SetLabel(wxT("Fetch Data"));
         m_btn_fetch->Enable(false);
     }
+}
+
+void MrControlDialog::OnMeteogramFetchCompleted(FetchError error)
+{
+    if (error == FetchError::OK) return;
+
+    wxString err_msg;
+    wxString title = wxT("Meteogram Error");
+    int icon = wxICON_ERROR;
+
+    switch (error) {
+        case FetchError::ERR_CONNECTION:
+            err_msg = wxT("Could not connect to API. Try again later.");
+            break;
+        case FetchError::ERR_ALL_FAILED:
+            err_msg = wxT("Could not fetch meteogram data. Try again later.");
+            break;
+        case FetchError::ERR_PARTIAL_FETCH:
+            err_msg = wxT("Meteogram data is incomplete. You can retry fetching this point.");
+            icon = wxICON_WARNING;
+            break;
+        case FetchError::ERR_CANCELLED:
+            err_msg = wxT("Meteogram fetch was cancelled.");
+            icon = wxICON_INFORMATION;
+            break;
+        case FetchError::ERR_INTERNAL:
+            err_msg = wxT("An internal error occurred while fetching meteogram data.");
+            break;
+        default:
+            err_msg = wxT("How did we get here?");
+            break;
+    }
+
+    wxMessageBox(err_msg, title, wxOK | icon, this);
 }
 
 

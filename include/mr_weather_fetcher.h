@@ -29,8 +29,8 @@ public:
     MrWeatherFetcher();
     ~MrWeatherFetcher();
 
-    // Tries to start data fetching in a worker thread; non-blocking
-    void TryFetch(wxEvtHandler* owner, FetchRequest request);
+    // Tries to start data fetching in a worker thread; returns false when another fetch is in progress
+    bool TryFetch(wxEvtHandler* owner, FetchRequest request);
 
     // Signals the worker thread to stop after the current batch
     void CancelFetch() { m_cancel_req = true; }

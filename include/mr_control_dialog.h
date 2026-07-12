@@ -26,8 +26,9 @@ public:
     /* **************************************** */
 
     void OnFileListChanged();
-    void OnFetchStarted();
-    void OnFetchCompleted(FetchError error);
+    void OnTrackFetchStarted();
+    void OnTrackFetchCompleted(FetchError error);
+    void OnMeteogramFetchCompleted(FetchError error);
 
 private:
     // Pointer to the main plugin (read/write)

@@ -207,9 +207,11 @@ public:
     // Exports merged track to a GPX file at the given filepath, returns true on success
     FileError ExportTracks(const wxString& filepath);
 
-    // Runs `MrWeatherFetcher` with given mode
-    // (TODO 1: handle fetch errors better, maybe like in `AddFile` - `FetchError`)
-    void FetchTrack(FetchRequest request);
+    // Fetches weather for all relevant track points with missing data
+    bool FetchTrack(std::vector<ApiSource> sources);
+
+    // Fetches a meteogram for one already fetched relevant track point
+    bool FetchMeteogram(size_t segment_idx, size_t point_idx, std::vector<ApiSource> sources);
 
     // Returns true if data fetching is currently in progress
     bool IsFetching() const;
@@ -236,6 +238,9 @@ private:
     void OnTimer(wxTimerEvent& ev);
     void SaveConfig(void);
     void LoadConfig(void);
+
+    // Starts a prepared fetch request; common entry point for controller fetch operations
+    bool StartFetch(FetchRequest request);
 
     // Handles writing fetched data to `m_track` after each point is fetched
     void PointFetched(wxCommandEvent& event);

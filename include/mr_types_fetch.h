@@ -82,11 +82,12 @@ struct FetchPayload {
     size_t segment_idx;
     size_t point_idx;
 
+    // weather/meteogram completeness state for the point (empty = not fetched)
+    std::optional<bool> is_weather_complete;
+    std::optional<bool> is_meteogram_complete;
+
     // interpolated weather for the point (empty if not present)
     std::optional<WeatherData> weather;
-
-    // weather completeness update (empty for modes that do not manage this state)
-    std::optional<bool> is_weather_complete;
 
     // meteogram data for charts (empty if not present)
     std::vector<WeatherData> meteogram;
@@ -94,6 +95,7 @@ struct FetchPayload {
 
 // `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
 struct FetchResult {
+    FetchMode      mode  = FetchMode::Track;
     FetchError     error = FetchError::OK;
     DataFetchStats stats;
 };

@@ -243,10 +243,10 @@ private:
     bool StartFetch(FetchRequest request);
 
     // Handles writing fetched data to `m_track` after each point is fetched
-    void PointFetched(wxCommandEvent& event);
+    void PointFetched(wxThreadEvent& event);
 
     // Handles actions after fetch is completed
-    void FetchCompleted(wxCommandEvent& event);
+    void FetchCompleted(wxThreadEvent& event);
 
     // Plugin's main data model; contains track, files, and stats; exposes set/get methods for controller and view
     MrModel          m_model;

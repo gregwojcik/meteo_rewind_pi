@@ -12,15 +12,15 @@
 #include "mr_types_data.h"
 #include "mr_types_fetch.h"
 
-// Fired once when the entire fetch loop finishes
-wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxCommandEvent);
+// Fired once per successfully fetched point; carries FetchPayload as event payload
+wxDECLARE_EVENT(EVT_FETCH_READY, wxThreadEvent);
 
-// Fired once per successfully fetched point; carries FetchPayload* via GetClientData()
-wxDECLARE_EVENT(EVT_FETCH_READY, wxCommandEvent);
+// Fired once when the entire fetch loop finishes
+wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
 
 /**
  * Class for asynchronous fetching of weather data from external API.
- * Performs API calls inside a detached std::thread using curl_multi for Track mode and curl_easy for Meteogram mode.
+ * Performs API calls inside an owned std::thread using curl_multi for Track mode and curl_easy for Meteogram mode.
  * For each successfully fetched point fires EVT_FETCH_READY with a prepared FetchPayload.
  * When done, fires EVT_FETCH_COMPLETE to the main thread.
  */
@@ -32,19 +32,29 @@ public:
     // Tries to start data fetching in a worker thread; returns false when another fetch is in progress
     bool TryFetch(wxEvtHandler* owner, FetchRequest request);
 
-    // Signals the worker thread to stop after the current batch
-    void CancelFetch() { m_cancel_req = true; }
-
     // Returns true if data fetching is in progress
     bool IsFetching() const { return m_is_fetching; }
+
+    // Cancels the current fetch operation; sets `m_cancel_req`
+    void CancelFetch() { m_cancel_req = true; }
+
+    // Cleans up internal state after finished fetch
+    void FinishFetch();
+
+    // Cancels and joins the worker when called; cleans up internal state
+    void Shutdown();
 
 private:
     // Internal state of one point processed by curl_multi in Track mode
     struct FetchJob;
 
+    // Worker thread for asynchronous fetching
+    std::thread m_worker;
+
     /* Flags */
-    std::atomic<bool> m_is_fetching = false;
-    std::atomic<bool> m_cancel_req  = false;
+    std::atomic<bool> m_is_fetching  = false;
+    std::atomic<bool> m_cancel_req   = false;
+    std::atomic<bool> m_shutdown_req = false;
 
     /* Main Methods */
 

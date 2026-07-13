@@ -7,10 +7,8 @@
 #include "mr_utils.h"
 #include "mr_globals.h"
 
-using json = nlohmann::json;
-
-wxDEFINE_EVENT(EVT_FETCH_COMPLETE, wxCommandEvent);
-wxDEFINE_EVENT(EVT_FETCH_READY, wxCommandEvent);
+wxDEFINE_EVENT(EVT_FETCH_READY, wxThreadEvent);
+wxDEFINE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
 
 // write callback function needed for libcurl, returns number of bytes written
 static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata)
@@ -24,6 +22,18 @@ static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata
     catch (const std::bad_alloc&) {
         return 0; 
     }
+}
+
+// aborts an active curl transfer after cancellation or shutdown is requested
+static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+{
+    const auto* cancel_req = static_cast<const std::atomic<bool>*>(clientp);
+
+    if (cancel_req && cancel_req->load()) {
+        return 1;
+    }
+
+    return 0;
 }
 
 // internal state for one point processed by curl_multi in `Track` mode
@@ -53,23 +63,59 @@ MrWeatherFetcher::MrWeatherFetcher()
 
 MrWeatherFetcher::~MrWeatherFetcher()
 {
+    Shutdown();
 }
 
 bool MrWeatherFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
 {
-    // check if fetch already in progress - if so, return - else, raise flag
+    if ((!owner) || (m_shutdown_req)) return false;
+
+    // checks if a fetch is already in progress; if not, claims the fetch slot
     if (m_is_fetching.exchange(true)) {
         wxLogMessage("MeteoRewind: [NET] INFO: Fetch already in progress");
         return false;
+    }
+
+    // joins previous worker thread before starting new
+    if (m_worker.joinable()) {
+        m_worker.join();
     }
 
     m_cancel_req = false;
 
     wxLogMessage("MeteoRewind: [NET] Starting API call...");
 
-    std::thread(&MrWeatherFetcher::WorkerThread, this, owner, std::move(request)).detach();
+    try {
+        m_worker = std::thread(&MrWeatherFetcher::WorkerThread, this, owner, std::move(request));
+    }
+    catch (const std::exception& e) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start worker thread: %s", e.what());
+        m_is_fetching = false;
+        return false;
+    }
 
     return true;
+}
+
+void MrWeatherFetcher::FinishFetch()
+{
+    m_cancel_req = false;
+    m_is_fetching = false;
+}
+
+void MrWeatherFetcher::Shutdown()
+{
+    if (m_shutdown_req.exchange(true)) return;
+
+    m_cancel_req = true;
+
+    if (m_worker.joinable()) {
+        m_worker.join();
+    }
+
+    m_is_fetching = false;
+    m_cancel_req = false;
+    m_shutdown_req = false;
 }
 
 void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
@@ -77,17 +123,29 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
     DataFetchStats out_stats;
     FetchError error = FetchError::OK;
 
-    // Run fetcher in chosen mode
-    switch (request.mode) {
-        case FetchMode::Track:
-            FetchTrackMode(owner, request, out_stats);
-            break;
-        case FetchMode::Meteogram:
-            FetchMeteogramMode(owner, request, out_stats);
-            break;
-        default:
-            wxLogMessage("MeteoRewind: [NET] ERROR: Unknown fetch mode");
-            break;
+    bool err_internal = false;
+
+    // run fetcher in chosen mode
+    try {
+        switch (request.mode) {
+
+            case FetchMode::Track:
+                FetchTrackMode(owner, request, out_stats);
+                break;
+
+            case FetchMode::Meteogram:
+                FetchMeteogramMode(owner, request, out_stats);
+                break;
+
+            default:
+                wxLogMessage("MeteoRewind: [NET] ERROR: Unknown fetch mode");
+                err_internal = true;
+                break;
+        }
+    }
+    catch (const std::exception& e) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: Unhandled worker exception: %s", e.what());
+        err_internal = true;
     }
 
     wxLogMessage("MeteoRewind: [NET] Fetch Complete. "
@@ -115,30 +173,36 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
                                     || (out_stats.fetch_partial > 0);
 
     // determine overall error status based on results and cancel flag
-    if (m_cancel_req) {
-        error = FetchError::ERR_CANCELLED;
-    }
-    else if (out_stats.f_multi) {
+    if (err_internal || out_stats.f_multi) {
         error = FetchError::ERR_INTERNAL;
+    }
+    else if (m_cancel_req) {
+        error = FetchError::ERR_CANCELLED;
     }
     else if (all_points_failed) {
         error = all_connection_errors
-              ? FetchError::ERR_CONNECTION
-              : FetchError::ERR_ALL_FAILED;
+            ? FetchError::ERR_CONNECTION
+            : FetchError::ERR_ALL_FAILED;
     }
     else if (some_points_failed) {
         error = FetchError::ERR_PARTIAL_FETCH;
     }
+    else {
+        error = FetchError::OK;
+    }
 
-    /* Cleanup flags and notify main thread */
-    m_cancel_req = false;
-    m_is_fetching = false;
+    if (m_shutdown_req) return;
 
-    // notify main thread that fetch is complete and send result payload
-    auto* res = new FetchResult{ request.mode, error, out_stats };
-    auto* evt = new wxCommandEvent(EVT_FETCH_COMPLETE);
-    evt->SetClientData(res);
-    wxQueueEvent(owner, evt);
+    try {
+        auto evt = std::make_unique<wxThreadEvent>(EVT_FETCH_COMPLETE);
+        evt->SetPayload(FetchResult{ request.mode, error, out_stats });
+        wxQueueEvent(owner, evt.release());
+    }
+    catch (const std::exception& e) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: Failed to queue completion event: %s", e.what());
+        m_cancel_req = false;
+        m_is_fetching = false;
+    }
 }
 
 void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
@@ -190,6 +254,9 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
         curl_easy_setopt(curl_pool[i], CURLOPT_FOLLOWLOCATION, 1L);
         curl_easy_setopt(curl_pool[i], CURLOPT_SSL_VERIFYPEER, 0L);
         curl_easy_setopt(curl_pool[i], CURLOPT_SSL_VERIFYHOST, 0L);
+        curl_easy_setopt(curl_pool[i], CURLOPT_NOPROGRESS, 0L);
+        curl_easy_setopt(curl_pool[i], CURLOPT_XFERINFOFUNCTION, ProgressCallback);
+        curl_easy_setopt(curl_pool[i], CURLOPT_XFERINFODATA, &m_cancel_req);
         curl_easy_setopt(curl_pool[i], CURLOPT_PRIVATE, &job_pool[i]);
     }
 
@@ -204,6 +271,8 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
 
         // batch creation
         for (size_t i = 0; i < batch_size; i++) {
+
+            if (m_cancel_req) break; // break before starting the next job
 
             const FetchPoint& fp = request.points[curr_pt + i];
             FetchJob& job = job_pool[i];
@@ -230,9 +299,7 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
 
         }
 
-        if (out_stats.f_multi) {
-            break;
-        }
+        if ((m_cancel_req) || (out_stats.f_multi)) break; // break before running the batch
 
         // run batch
         CURLMcode multi_res = curl_multi_perform(multi, &jobs_running);
@@ -241,10 +308,12 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
         }
 
         // wait for jobs to finish
-        while ((jobs_active > 0) && (!out_stats.f_multi)) {
+        while (jobs_active > 0) {
+
+            if ((!m_cancel_req) || (!out_stats.f_multi)) break; // break before waiting for the next job
 
             if (jobs_running > 0) {
-                multi_res = curl_multi_wait(multi, nullptr, 0, 1000, nullptr);
+                multi_res = curl_multi_wait(multi, nullptr, 0, 100, nullptr);
                 if (!CheckMultiResult(multi_res, "curl_multi_wait", out_stats)) {
                     break;
                 }
@@ -254,6 +323,8 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
                     break;
                 }
             }
+
+            if (m_cancel_req) break; // break before processing completed jobs
 
             int msgs_left = 0;
             CURLMsg* msg = nullptr;
@@ -287,6 +358,8 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
                     job.fetch_ok++;
                 }
 
+                if (m_cancel_req) break; // break before next source
+
                 job.source_idx++;
 
                 const bool has_next_source = job.source_idx < job.sources.size();
@@ -305,10 +378,6 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
 
                         continue;
                     }
-
-                    if (out_stats.f_multi) {
-                        break;
-                    }
                 }
 
                 jobs_active--;
@@ -325,17 +394,18 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
                     continue;
                 }
 
-                // set fetch payload for completed point
-                auto* payload = new FetchPayload();
-                payload->segment_idx = job.fetch_pt.segment_idx;
-                payload->point_idx   = job.fetch_pt.point_idx;
-                payload->weather     = job.weather;
-                payload->is_weather_complete = job.fetch_ok == static_cast<int>(job.sources.size());
+                if ((m_cancel_req) || (m_shutdown_req)) break; // break before sending the event
+
+                FetchPayload payload;
+                payload.segment_idx = job.fetch_pt.segment_idx;
+                payload.point_idx   = job.fetch_pt.point_idx;
+                payload.weather     = job.weather;
+                payload.is_weather_complete = job.fetch_ok == static_cast<int>(job.sources.size());
 
                 // send event with payload to main thread
-                auto* evt = new wxCommandEvent(EVT_FETCH_READY);
-                evt->SetClientData(payload);
-                wxQueueEvent(owner, evt);
+                auto evt = std::make_unique<wxThreadEvent>(EVT_FETCH_READY);
+                evt->SetPayload(payload);
+                wxQueueEvent(owner, evt.release());
             }
         }
 
@@ -388,6 +458,9 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, ProgressCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &m_cancel_req);
 
     const FetchPoint& fp = request.points[0];
 
@@ -408,6 +481,8 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
     // fetch and merge data returned by each selected API
     for (const auto& source : request.sources) {
 
+        if (m_cancel_req) break; // break before starting the next API
+
         std::string http_body;
         long        http_code = 0;
         const std::string url = BuildApiUrl(source, fp.lat, fp.lon, fetch_min.c_str(), fetch_max.c_str());
@@ -416,6 +491,8 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &http_body);
 
         const CURLcode res = curl_easy_perform(curl);
+
+        if ((res == CURLE_ABORTED_BY_CALLBACK) && (m_cancel_req)) break;
 
         if (res != CURLE_OK) {
             wxLogMessage("MeteoRewind: [API] ERROR: %s", curl_easy_strerror(res));
@@ -459,6 +536,8 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
     // cleanup curl easy
     curl_easy_cleanup(curl);
 
+    if (m_cancel_req) return; // break before sending the event
+
     // determine result of fetch for all API sources
     if (ok_count == static_cast<int>(request.sources.size())) {
         out_stats.fetch_success++;
@@ -471,16 +550,18 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
         return;
     }
 
-    // set fetch payload for completed meteogram
-    auto* payload = new FetchPayload();
-    payload->segment_idx = fp.segment_idx;
-    payload->point_idx   = fp.point_idx;
-    payload->meteogram   = std::move(merged_series);
-    payload->is_meteogram_complete = ok_count == static_cast<int>(request.sources.size());
+    if (m_shutdown_req) return;
 
-    auto* evt = new wxCommandEvent(EVT_FETCH_READY);
-    evt->SetClientData(payload);
-    wxQueueEvent(owner, evt);
+    FetchPayload payload;
+    payload.segment_idx = fp.segment_idx;
+    payload.point_idx   = fp.point_idx;
+    payload.meteogram   = std::move(merged_series);
+    payload.is_meteogram_complete = ok_count == static_cast<int>(request.sources.size());
+
+    // send event with payload to main thread
+    auto evt = std::make_unique<wxThreadEvent>(EVT_FETCH_READY);
+    evt->SetPayload(payload);
+    wxQueueEvent(owner, evt.release());
 }
 
 std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double lon, const char* hour_min, const char* hour_max)
@@ -522,8 +603,8 @@ std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double l
 bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res_json, std::vector<WeatherData>& out_series)
 {
     try {
-        json parsed = json::parse(res_json);
-        const json& hourly = parsed.at("hourly");
+        nlohmann::json parsed = nlohmann::json::parse(res_json);
+        const nlohmann::json& hourly = parsed.at("hourly");
 
         switch (source) {
             case ApiSource::Basic:
@@ -619,7 +700,7 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                 return false;
         }
     }
-    catch (const json::exception& e) {
+    catch (const nlohmann::json::exception& e) {
         wxLogMessage("MeteoRewind: [API] ERROR: JSON parse error: %s", e.what());
         return false;
     }
@@ -758,6 +839,11 @@ bool MrWeatherFetcher::StartTrackTransfer(CURLM* multi, CURL* curl, FetchJob& jo
 }
 bool MrWeatherFetcher::ProcessTrackResponse(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats)
 {
+    // check for cancellation
+    if ((res == CURLE_ABORTED_BY_CALLBACK) && (m_cancel_req)) {
+        return false;
+    }
+
     // log curl errors
     if (res != CURLE_OK) {
         wxLogMessage("MeteoRewind: [API] ERROR: %s", curl_easy_strerror(res));

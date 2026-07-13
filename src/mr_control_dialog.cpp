@@ -411,11 +411,18 @@ void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
         std::time_t t_max = dt_to.IsValid() ? (std::time_t)dt_to.GetTicks() : 0;
 
         FileError status = m_plugin->ProcessFiles(t_min, t_max);
-        
+
         if (status != FileError::OK) {
             wxString err_msg;
+            wxString title = wxT("Process Error");
+            int icon = wxICON_ERROR;
 
             switch (status) {
+                case FileError::ERR_FETCH_IN_PROGRESS:
+                    err_msg = wxT("Track processing is unavailable while weather data is being fetched.");
+                    title = wxT("Process Unavailable");
+                    icon = wxICON_INFORMATION;
+                    break;
                 case FileError::ERR_FILE_NOT_FOUND:
                     err_msg = wxT("Some files were not found while processing.");
                     break;
@@ -430,8 +437,10 @@ void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
                     break;
             }
 
-            wxMessageBox(err_msg, wxT("Process Error"), wxOK | wxICON_ERROR, this);
+            wxMessageBox(err_msg, title, wxOK | icon, this);
+
             m_btn_fetch->Enable(false);
+            
             return;
         }
 

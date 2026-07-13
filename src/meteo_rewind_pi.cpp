@@ -193,6 +193,8 @@ void meteo_rewind_pi::LateInit(void)
 
 bool meteo_rewind_pi::DeInit(void)
 {
+    m_fetcher.Shutdown();
+
     if (m_fetch_handler) {
         delete m_fetch_handler;
         m_fetch_handler = nullptr;
@@ -527,6 +529,10 @@ void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
 
 FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_max)
 {
+    if (m_fetcher.IsFetching()) {
+        return FileError::ERR_FETCH_IN_PROGRESS;
+    }
+
     Track out_track;
     FileProcessStats out_stats;
 
@@ -573,6 +579,10 @@ bool meteo_rewind_pi::IsFetching() const
 
 void meteo_rewind_pi::CancelFetch()
 {
+    if (!m_fetcher.IsFetching()) return;
+
+    wxLogMessage("MeteoRewind: [NET] Cancelling fetch request...");
+
     m_fetcher.CancelFetch();
 }
 
@@ -621,46 +631,38 @@ bool meteo_rewind_pi::StartFetch(FetchRequest request)
     return m_fetcher.TryFetch(m_fetch_handler, std::move(request));
 }
 
-void meteo_rewind_pi::PointFetched(wxCommandEvent& event)
+void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
 {
-    // reads the payload from `FetchPayload` after receiving event `EVT_FETCH_READY`
-    auto* payload = static_cast<FetchPayload*>(event.GetClientData());
+    FetchPayload payload = event.GetPayload<FetchPayload>();
 
-    if (payload) {
-        if ((payload->weather.has_value())) {
-            m_model.UpdateTrackPointWeather(payload->segment_idx,
-                                            payload->point_idx,
-                                            std::move(payload->weather),
-                                            payload->is_weather_complete);
-        }
+    if (payload.weather.has_value()) {
+        m_model.UpdateTrackPointWeather(payload.segment_idx,
+                                        payload.point_idx,
+                                        std::move(payload.weather),
+                                        payload.is_weather_complete);
+    }
 
-        if ((!payload->meteogram.empty())) {
-            m_model.UpdateTrackPointMeteogram(payload->segment_idx,
-                                              payload->point_idx,
-                                              std::move(payload->meteogram),
-                                              payload->is_meteogram_complete);
-        }
-
-        delete payload;
+    if (!payload.meteogram.empty()) {
+        m_model.UpdateTrackPointMeteogram(payload.segment_idx,
+                                          payload.point_idx,
+                                          std::move(payload.meteogram),
+                                          payload.is_meteogram_complete);
     }
 
     RequestRefresh(m_parent_window);
 }
 
-void meteo_rewind_pi::FetchCompleted(wxCommandEvent& event)
+void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
 {
-    auto* result = static_cast<FetchResult*>(event.GetClientData());
-    if (!result) {
-        wxLogMessage("MeteoRewind: [NET] ERROR: Fetch completed without result payload");
-        return;
-    }
+    const FetchResult result = event.GetPayload<FetchResult>();
 
     // read fetch completed result
-    const FetchMode mode = result->mode;
-    const FetchError error = result->error;
-    if (mode == FetchMode::Track) m_model.SetFetchStats(result->stats);
+    const FetchMode mode = result.mode;
+    const FetchError error = result.error;
+    if (mode == FetchMode::Track) m_model.SetFetchStats(result.stats);
 
-    delete result;
+    // release the logical fetch slot only after all preceding point payloads were handled
+    m_fetcher.FinishFetch();
 
     RequestRefresh(m_parent_window);
 

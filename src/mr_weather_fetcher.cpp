@@ -263,7 +263,9 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
     /* Main Loop */
 
     size_t curr_pt = 0;
-    while ((curr_pt < request.points.size()) && (!m_cancel_req) && (!out_stats.f_multi)) {
+    while (curr_pt < request.points.size()) {
+
+        if ((m_cancel_req) || (out_stats.f_multi)) break; // break before creating the next batch
 
         const size_t batch_size = (std::min)(static_cast<size_t>(FETCH_POOL_SIZE), request.points.size() - curr_pt);
         int jobs_active = 0;
@@ -310,7 +312,7 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
         // wait for jobs to finish
         while (jobs_active > 0) {
 
-            if ((!m_cancel_req) || (!out_stats.f_multi)) break; // break before waiting for the next job
+            if ((m_cancel_req) || (out_stats.f_multi)) break; // break before waiting for the next job
 
             if (jobs_running > 0) {
                 multi_res = curl_multi_wait(multi, nullptr, 0, 100, nullptr);

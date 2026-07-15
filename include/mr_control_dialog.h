@@ -121,6 +121,7 @@ private:
     void UpdateFileList();
     void UpdateTracksSummary();
     void UpdateDateRange();
+    
     void ToggleFileControls(bool is_enabled);
     void ToggleProcessButton();
     void ToggleFetchButton();

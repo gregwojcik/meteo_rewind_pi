@@ -5,7 +5,7 @@
 
 #include "mr_types_fetch.h"
 
-// `ScalarParam` - visualization parameter for scalar data, should be used with `ScalarParams` registry
+// `ScalarParam` - visualization parameter for scalar data, should be used with `SCALAR_PARAMS` registry
 enum class ScalarParam {
     None = 0,
     Temperature,
@@ -21,32 +21,26 @@ enum class ScalarParam {
     OceanCurrentVelocity,
 };
 
-// `VectorParam` - visualization parameter for vector data, should be used with `VectorParams` registry
+// `VectorParam` - visualization parameter for vector data, should be used with `VECTOR_PARAMS` registry
 enum class VectorParam {
     None = 0,
-    WindDirection,
-    WaveDirection,
-    WindWaveDirection,
-    SwellWaveDirection,
-    OceanCurrentDirection,
+    Wind,
+    Wave,
+    WindWave,
+    Swell,
+    OceanCurrent,
 };
 
-// `ScalarParams` - definition entry for a scalar visualization parameter
-struct ScalarParams {
-    ScalarParam   id;
-    const wxChar* label;
-    ApiSource     source;
-};
-
-// `VectorParams` - definition entry for a vector visualization parameter
-struct VectorParams {
-    VectorParam   id;
+// `VisParamDef` - definition entry for a visualization parameter
+template <typename T>
+struct VisParamDef {
+    T             id;
     const wxChar* label;
     ApiSource     source;
 };
 
 // `SCALAR_PARAMS` - registry for scalar visualization parameters
-inline const ScalarParams SCALAR_PARAMS[] = {
+inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
     { ScalarParam::None,                 wxT("(None)"),                 ApiSource::Any    },
     { ScalarParam::Temperature,          wxT("Temperature"),            ApiSource::Basic  },
     { ScalarParam::WindSpeed,            wxT("Wind Speed"),             ApiSource::Basic  },
@@ -60,18 +54,16 @@ inline const ScalarParams SCALAR_PARAMS[] = {
     { ScalarParam::SwellWaveHeight,      wxT("Swell Wave Height"),      ApiSource::Marine },
     { ScalarParam::OceanCurrentVelocity, wxT("Ocean Current Velocity"), ApiSource::Marine },
 };
-inline const int SCALAR_PARAMS_COUNT = sizeof(SCALAR_PARAMS) / sizeof(SCALAR_PARAMS[0]);
 
 // `VECTOR_PARAMS` - registry for vector visualization parameters
-inline const VectorParams VECTOR_PARAMS[] = {
-    { VectorParam::None,                  wxT("(None)"),                  ApiSource::Any    },
-    { VectorParam::WindDirection,         wxT("Wind Direction"),          ApiSource::Basic  },
-    { VectorParam::WaveDirection,         wxT("Wave Direction"),          ApiSource::Marine },
-    { VectorParam::WindWaveDirection,     wxT("Wind Wave Direction"),     ApiSource::Marine },
-    { VectorParam::SwellWaveDirection,    wxT("Swell Wave Direction"),    ApiSource::Marine },
-    { VectorParam::OceanCurrentDirection, wxT("Ocean Current Direction"), ApiSource::Marine },
+inline const VisParamDef<VectorParam> VECTOR_PARAMS[] = {
+    { VectorParam::None,         wxT("(None)"),        ApiSource::Any    },
+    { VectorParam::Wind,         wxT("Wind"),          ApiSource::Basic  },
+    { VectorParam::Wave,         wxT("Waves"),         ApiSource::Marine },
+    { VectorParam::WindWave,     wxT("Wind Waves"),    ApiSource::Marine },
+    { VectorParam::Swell,        wxT("Swell"),         ApiSource::Marine },
+    { VectorParam::OceanCurrent, wxT("Ocean Current"), ApiSource::Marine },
 };
-inline const int VECTOR_PARAMS_COUNT = sizeof(VECTOR_PARAMS) / sizeof(VECTOR_PARAMS[0]);
 
 // `VisParams` - current visualization parameter selections
 struct VisParams {

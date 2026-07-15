@@ -814,8 +814,7 @@ void MrControlDialog::RebuildScalarChoices()
     m_choice_scalar1->Clear();
     sel1_idx = wxNOT_FOUND;
 
-    for (int i = 0; i < SCALAR_PARAMS_COUNT; i++) {
-        const ScalarParams& def = SCALAR_PARAMS[i];
+    for (const auto& def : SCALAR_PARAMS) {
 
         // skip if API not selected or scalar is selected as secondary
         if (def.source == ApiSource::Basic && !show_basic) continue;
@@ -836,8 +835,7 @@ void MrControlDialog::RebuildScalarChoices()
     m_choice_scalar2->Clear();
     sel2_idx = wxNOT_FOUND;
 
-    for (int i = 0; i < SCALAR_PARAMS_COUNT; i++) {
-        const ScalarParams& def = SCALAR_PARAMS[i];
+    for (const auto& def : SCALAR_PARAMS) {
 
         // skip if API not selected or scalar is selected as primary
         if (def.source == ApiSource::Basic && !show_basic) continue;
@@ -870,8 +868,7 @@ void MrControlDialog::RebuildVectorChoices()
     m_choice_vector->Clear();
     sel_idx = wxNOT_FOUND;
 
-    for (int i = 0; i < VECTOR_PARAMS_COUNT; i++) {
-        const VectorParams& def = VECTOR_PARAMS[i];
+    for (const auto& def : VECTOR_PARAMS) {
 
         // skip if API not selected
         if (def.source == ApiSource::Basic && !show_basic) continue;

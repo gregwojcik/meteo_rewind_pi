@@ -552,40 +552,44 @@ void MrControlDialog::OnTrackFetchCompleted(FetchError error)
     RebuildSymbolChoices();
 
     // handle fetch errors
-    if (error != FetchError::OK) {
-        wxString err_msg;
-        wxString title = wxT("Fetch Error");
-        int icon = wxICON_ERROR;
+    wxString err_msg;
+    wxString title = wxT("Fetch Error");
+    int icon = wxICON_ERROR;
 
-        switch (error) {
-            case FetchError::ERR_CONNECTION:
-                err_msg = wxT("Could not connect to API. Try again later.");
-                break;
-            case FetchError::ERR_ALL_FAILED:
-                err_msg = wxT("Could not fetch any points.\nYou can retry by clicking again 'Fetch Data'. Error could be caused by API limits, monitor your usage.");
-                break;
-            case FetchError::ERR_PARTIAL_FETCH:
-                err_msg = wxT("Some points could not be fetched.\nYou can retry by clicking 'Fetch Remaining'. Error could be caused by API limits, monitor your usage..");
-                icon = wxICON_WARNING;
-                break;
-            case FetchError::ERR_CANCELLED:
-                err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Remaining' or chosen tracks can by changed again in 'Files' section.");
-                icon = wxICON_INFORMATION;
-                break;
-            case FetchError::ERR_INTERNAL:
-                err_msg = wxT("An internal fetcher error occurred.\nYou can retry by clicking 'Fetch Remaining'.");
-                break;
-            default: 
-                err_msg = wxT("How did we get here?");
-                break;
-        }
-        wxMessageBox(err_msg, title, wxOK | icon, this);
+    switch (error) {
+        case FetchError::OK:
+            title = wxT("Fetch Completed");
+            err_msg = wxT("All points fetched successfully.");
+            icon = wxICON_INFORMATION;
+            break;
+        case FetchError::ERR_CONNECTION:
+            err_msg = wxT("Could not connect to API. Try again later.");
+            break;
+        case FetchError::ERR_ALL_FAILED:
+            err_msg = wxT("Could not fetch any points.\nYou can retry by clicking again 'Fetch Data'. Error could be caused by API limits, monitor your usage.");
+            break;
+        case FetchError::ERR_PARTIAL_FETCH:
+            err_msg = wxT("Some points could not be fetched.\nYou can retry by clicking 'Fetch Remaining'. Error could be caused by API limits, monitor your usage..");
+            icon = wxICON_WARNING;
+            break;
+        case FetchError::ERR_CANCELLED:
+            err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Remaining' or chosen tracks can by changed again in 'Files' section.");
+            icon = wxICON_INFORMATION;
+            break;
+        case FetchError::ERR_INTERNAL:
+            err_msg = wxT("An internal fetcher error occurred.\nYou can retry by clicking 'Fetch Remaining'.");
+            break;
+        default: 
+            err_msg = wxT("How did we get here?");
+            break;
     }
+    wxMessageBox(err_msg, title, wxOK | icon, this);
 
     if (m_model.HasMissingWeatherData()
         && ((error == FetchError::ERR_PARTIAL_FETCH)
-            || (error == FetchError::ERR_CANCELLED)
-            || (error == FetchError::ERR_INTERNAL))) {
+        || (error == FetchError::ERR_CANCELLED)
+        || (error == FetchError::ERR_INTERNAL)))
+    {
         m_btn_fetch->SetLabel(wxT("Fetch Remaining"));
         m_btn_fetch->Enable(true);
     }

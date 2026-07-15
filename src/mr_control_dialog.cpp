@@ -28,7 +28,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_date_from(nullptr),
       m_date_to(nullptr),
       m_btn_process(nullptr),
-      m_txt_fetch_info(nullptr),
       m_chk_api_basic(nullptr),
       m_chk_api_marine(nullptr),
       m_btn_fetch(nullptr),
@@ -119,13 +118,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     /* SECTION 2 - API           */
     /* ************************* */
     wxStaticBoxSizer* api_sizer = new wxStaticBoxSizer(wxVERTICAL, this, wxT("Step 2: Configure API and Fetch Data"));
-
-    // `Fetch Info`, read-only text box, shows relevant points and API call estimates
-    {
-        m_txt_fetch_info = new wxTextCtrl(this, wxID_ANY, wxT("No files processed..."), wxDefaultPosition, wxSize(-1, 82), wxTE_MULTILINE | wxTE_READONLY | wxTE_NO_VSCROLL);
-        
-        api_sizer->Add(m_txt_fetch_info, 0, wxEXPAND | wxALL, 6);
-    }
 
     // API selection checkboxes row
     {
@@ -414,7 +406,6 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
 
 void MrControlDialog::OnApiSelectionChanged(wxCommandEvent& event)
 {
-    UpdateFetchInfo();
     ToggleFetchButton();
 }
 
@@ -533,7 +524,6 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     ToggleApiSection(has_track);
 
     if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
-        UpdateFetchInfo();
         ToggleVisSection(false);
     }
 
@@ -747,29 +737,6 @@ void MrControlDialog::UpdateDateRange()
     m_date_to->SetValue(dt_to);
 }
 
-void MrControlDialog::UpdateFetchInfo()
-{
-    if (!m_plugin) return;
-
-    int relevant = m_model.GetTrack().relevant_count;
-    int segments = m_model.GetTrack().segments.size();
-
-    int api_count = 0;
-    if (m_chk_api_basic->GetValue()) api_count++;
-    if (m_chk_api_marine->GetValue()) api_count++;
-
-    int est_calls = relevant * api_count;
-
-    wxString info = wxString::Format(
-        wxT("Points to fetch: %d in %d segments\n"
-            "API calls: %d x %d API(s) = %d\n"
-            "API limits: -/600 min, -/5000 hr, -/10000 day"),
-        relevant, segments, relevant, api_count, est_calls
-    );
-
-    m_txt_fetch_info->SetValue(info);
-}
-
 void MrControlDialog::ToggleFileControls(bool is_enabled)
 {
     m_file_list->Enable(is_enabled);
@@ -804,7 +771,6 @@ void MrControlDialog::ToggleFetchButton()
 
 void MrControlDialog::ToggleApiSection(bool is_enabled)
 {
-    m_txt_fetch_info->Enable(is_enabled);
     ToggleApiCheckboxes(is_enabled);
     ToggleFetchButton();
 }

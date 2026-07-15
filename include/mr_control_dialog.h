@@ -56,7 +56,6 @@ private:
     wxButton*         m_btn_process;
 
     // Section 2 - API
-    wxTextCtrl*   m_txt_fetch_info;
     wxCheckBox*   m_chk_api_basic;
     wxCheckBox*   m_chk_api_marine;
     wxButton*     m_btn_fetch;
@@ -122,8 +121,6 @@ private:
     void UpdateFileList();
     void UpdateTracksSummary();
     void UpdateDateRange();
-    void UpdateFetchInfo();
-
     void ToggleFileControls(bool is_enabled);
     void ToggleProcessButton();
     void ToggleFetchButton();

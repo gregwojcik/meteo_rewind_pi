@@ -218,12 +218,10 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     out_entry.stats.time_min = out_entry.points.front().timestamp;
     out_entry.stats.time_max = out_entry.points.back().timestamp;
 
-    wxLogMessage("MeteoRewind: [GPX] Parse OK, File: '%s' - points=%d (raw=%d), time=%ld-%ld",
+    wxLogMessage("MeteoRewind: [GPX] Parse OK, File: '%s' - points=%d (raw=%d)",
         file_path.c_str(),
         out_entry.stats.pt_count,
-        out_entry.stats.pt_raw,
-        out_entry.stats.time_min,
-        out_entry.stats.time_max);
+        out_entry.stats.pt_raw);
 
     return FileError::OK;
 }

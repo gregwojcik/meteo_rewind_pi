@@ -34,8 +34,12 @@
 #include <wx/event.h>
 #include <wx/dir.h>
 #include <wx/filefn.h>
+#include <wx/thread.h>
 
 #include <wx/aui/aui.h>
+
+#include <memory>
+#include <new>
 
 #ifdef __OCPN__ANDROID__
 #include "qopengl.h"
@@ -126,6 +130,12 @@ meteo_rewind_pi::meteo_rewind_pi(void *ppimgr)
 
 meteo_rewind_pi::~meteo_rewind_pi()
 {
+    m_file_parser.Shutdown();
+    m_fetcher.Shutdown();
+
+    delete m_worker_handler;
+    m_worker_handler = nullptr;
+
     delete g_PrivateDataDir;
     g_PrivateDataDir = NULL;
 
@@ -141,7 +151,6 @@ int meteo_rewind_pi::Init(void)
     m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
     m_viewport_valid = false;
     m_control_dialog = nullptr;
-    m_fetch_handler  = nullptr;
 
     eventsEnabled = true;
 
@@ -152,10 +161,11 @@ int meteo_rewind_pi::Init(void)
 
     LoadConfig();
 
-    // event handler for fetch events
-    m_fetch_handler = new wxEvtHandler();
-    m_fetch_handler->Bind(EVT_FETCH_READY, &meteo_rewind_pi::PointFetched, this);
-    m_fetch_handler->Bind(EVT_FETCH_COMPLETE, &meteo_rewind_pi::FetchCompleted, this);
+    // create worker handler and bind its events
+    m_worker_handler = new wxEvtHandler();
+    m_worker_handler->Bind(EVT_FILE_OP_COMPLETE, &meteo_rewind_pi::FileOpCompleted, this);
+    m_worker_handler->Bind(EVT_FETCH_READY, &meteo_rewind_pi::PointFetched, this);
+    m_worker_handler->Bind(EVT_FETCH_COMPLETE, &meteo_rewind_pi::FetchCompleted, this);
 
 #ifdef PLUGIN_USE_SVG
     m_meteo_rewind_button_id = InsertPlugInToolSVG(
@@ -193,12 +203,11 @@ void meteo_rewind_pi::LateInit(void)
 
 bool meteo_rewind_pi::DeInit(void)
 {
+    m_file_parser.Shutdown();
     m_fetcher.Shutdown();
 
-    if (m_fetch_handler) {
-        delete m_fetch_handler;
-        m_fetch_handler = nullptr;
-    }
+    delete m_worker_handler;
+    m_worker_handler = nullptr;
 
     if (m_control_dialog) {
         m_control_dialog->Close(true);
@@ -479,40 +488,43 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
 
 FileError meteo_rewind_pi::AddFile(const wxString& filepath)
 {
+    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+        return FileError::ERR_OPERATION_IN_PROGRESS;
+    }
+
     // check file count limit
     if ((int)m_model.GetFiles().entries.size() >= MAX_FILE_COUNT) {
         return FileError::ERR_FILE_LIMIT_REACHED;
     }
 
+    const std::string fp = filepath.ToStdString();
+
     // check for duplicate file
     for (const auto& entry : m_model.GetFiles().entries) {
-        if (entry.filepath == filepath.ToStdString()) {
+        if (entry.filepath == fp) {
             return FileError::ERR_DUPLICATED_FILE;
         }
     }
 
-    FileEntry entry;
-    entry.filepath = filepath.ToStdString();
-
-    // parse file into track points
-    MrFileParser parser;
-    FileError status = parser.Parse(entry.filepath, entry);
-
-    // if parse ok, add file to model
-    if (status == FileError::OK) {
-        m_model.AddFileEntry(std::move(entry));
-
-        // notify UI to rebuild file list
-        if (m_control_dialog) {
-            m_control_dialog->OnFileListChanged();
-        }
+    // run parsing in worker thread
+    if (!m_file_parser.TryParse(m_worker_handler, fp)) {
+        return FileError::ERR_INTERNAL;
     }
 
-    return status;
+    if (m_control_dialog) {
+        m_control_dialog->OnFileOpStarted(FileOpMode::Parse);
+    }
+
+    return FileError::OK;
 }
 
 void meteo_rewind_pi::RemoveFile(int file_id)
 {
+    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+        wxLogMessage("MeteoRewind: [GPX] INFO: RemoveFile ignored, worker operation is active");
+        return;
+    }
+
     // request file removal from model
     m_model.RemoveFileEntry(file_id);
 
@@ -524,52 +536,49 @@ void meteo_rewind_pi::RemoveFile(int file_id)
 
 void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
 {
+    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+        wxLogMessage("MeteoRewind: [GPX] INFO: FileCheckToggle ignored, worker operation is active");
+        return;
+    }
+
     m_model.UpdateFileChecked(file_id, new_state);
 }
 
 FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_max)
 {
-    if (m_fetcher.IsFetching()) {
-        return FileError::ERR_FETCH_IN_PROGRESS;
+    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+        return FileError::ERR_OPERATION_IN_PROGRESS;
     }
 
-    Track out_track;
-    FileProcessStats out_stats;
-
-    // process checked files into a single track
-    MrFileParser parser;
-    FileError status = parser.Process(m_model.GetFiles(), out_track, out_stats, trim_min, trim_max);
-    
-    // if processing ok -> update `m_track`, `m_process_stats`, and sample relevant points
-    if (status == FileError::OK) {
-        m_model.SetTrack(std::move(out_track));
-        m_model.SetProcessStats(out_stats);
-        SampleTracks();
+    // run processing in worker thread
+    if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), trim_min, trim_max)) {
+        return FileError::ERR_INTERNAL;
     }
 
-    return status;
-}
-
-void meteo_rewind_pi::SampleTracks()
-{
-    if (m_model.GetTrack().segments.empty()) {
-        wxLogMessage("MeteoRewind: [GPX] Sample Failed: No tracks found.");
-        return;
+    if (m_control_dialog) {
+        m_control_dialog->OnFileOpStarted(FileOpMode::Process);
     }
 
-    m_model.UpdateRelevantPoints();
-    
-    wxLogMessage("MeteoRewind: [GPX] Sample OK - relevant points: %d/%d", m_model.GetTrack().relevant_count, m_model.GetProcessStats().pt_count);
-
-    RequestRefresh(m_parent_window);
+    return FileError::OK;
 }
 
 FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
 {
-    if (m_model.GetTrack().segments.empty()) return FileError::ERR_TRACKS_NOT_FOUND;
+    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+        return FileError::ERR_OPERATION_IN_PROGRESS;
+    }
 
-    MrFileParser parser;
-    return parser.Export(m_model.GetTrack(), filepath.ToStdString());
+    if (m_model.GetTrack().segments.empty()) {
+        return FileError::ERR_TRACKS_NOT_FOUND;
+    }
+
+    try {
+        return m_file_parser.Export(m_model.GetTrack(), filepath.ToStdString());
+    }
+    catch (const std::bad_alloc&) {
+        wxLogMessage("MeteoRewind: [GPX] ERROR: Export ran out of memory");
+        return FileError::ERR_OUT_OF_MEMORY;
+    }
 }
 
 bool meteo_rewind_pi::IsFetching() const
@@ -621,14 +630,20 @@ bool meteo_rewind_pi::FetchMeteogram(size_t segment_idx, size_t point_idx, std::
     request.sources = std::move(sources);
     request.points.push_back({ segment_idx, point_idx, pt->lat, pt->lon, pt->timestamp });
 
-    return StartFetch(std::move(request));
+    if (!StartFetch(std::move(request))) return false;
+
+    if (m_control_dialog) {
+        m_control_dialog->OnMeteogramFetchStarted();
+    }
+
+    return true;
 }
 
 bool meteo_rewind_pi::StartFetch(FetchRequest request)
 {
-    if (!m_fetch_handler) return false;
+    if (m_file_parser.IsWorking()) return false;
 
-    return m_fetcher.TryFetch(m_fetch_handler, std::move(request));
+    return m_fetcher.TryFetch(m_worker_handler, std::move(request));
 }
 
 void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
@@ -675,6 +690,39 @@ void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
         case FetchMode::Meteogram:
             m_control_dialog->OnMeteogramFetchCompleted(error);
             break;
+    }
+}
+
+void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
+{
+    const auto result = event.GetPayload<std::shared_ptr<FileResult>>();
+    FileError error = result->error;
+
+    if (error == FileError::OK) {
+        try {
+            switch (result->mode) {
+                case FileOpMode::Parse:
+                    m_model.AddFileEntry(std::move(result->entry));
+                    break;
+
+                case FileOpMode::Process:
+                    m_model.SetTrack(std::move(result->track));
+                    m_model.SetProcessStats(result->process_stats);
+                    break;
+            }
+        }
+        catch (const std::bad_alloc&) {
+            error = FileError::ERR_OUT_OF_MEMORY;
+            wxLogMessage("MeteoRewind: [GPX] ERROR: Main thread ran out of memory while committing file result");
+        }
+    }
+
+    m_file_parser.FinishFileOp();
+
+    RequestRefresh(m_parent_window);
+
+    if (m_control_dialog) {
+        m_control_dialog->OnFileOpCompleted(result->mode, error);
     }
 }
 

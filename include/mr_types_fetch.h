@@ -95,8 +95,11 @@ struct FetchPayload {
 
 // `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
 struct FetchResult {
-    FetchMode      mode  = FetchMode::Track;
-    FetchError     error = FetchError::OK;
+
+    FetchMode mode;
+
+    FetchError error;
+
     DataFetchStats stats;
 };
 

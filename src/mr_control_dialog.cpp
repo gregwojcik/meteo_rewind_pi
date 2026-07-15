@@ -322,38 +322,11 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
 
     if (dlg.ShowModal() != wxID_OK) return;
 
-    // pass filepath to controller to scan and add to file list
-    FileError status = m_plugin->AddFile(dlg.GetPath());
+    // request file adding from controller; read error
+    const FileError error = m_plugin->AddFile(dlg.GetPath());
 
-    // handle file errors, show message box to user
-    if (status != FileError::OK) {
-        wxString err_msg;
-        wxString title = wxT("File Error");
-        int icon = wxICON_ERROR;
-
-        switch (status) {
-            case FileError::ERR_FILE_NOT_FOUND: 
-                err_msg = wxT("File was not found.");
-                break;
-            case FileError::ERR_FILE_MALFORMED:  
-                err_msg = wxT("Invalid file format.");
-                break;
-            case FileError::ERR_TRACKS_NOT_FOUND:      
-                err_msg = wxT("No tracks in file.");
-                break;
-            case FileError::ERR_DUPLICATED_FILE:
-                err_msg = wxT("This file is already in the list.");
-                icon = wxICON_INFORMATION;
-                break;
-            case FileError::ERR_FILE_LIMIT_REACHED:
-                err_msg = wxT("Maximum number of files reached.");
-                icon = wxICON_INFORMATION;
-                break;
-            default: 
-                err_msg = wxT("How did we get here?");
-                break;
-        }
-        wxMessageBox(err_msg, title, wxOK | icon, this);
+    if (error != FileError::OK) {
+        ShowFileOpError(FileOpMode::Parse, error);
     }
 }
 
@@ -399,58 +372,23 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
 
 void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
 {
-    if (m_plugin) {
-        // read date range from pickers and pass to trim fields before parsing
-        wxDateTime dt_from = m_date_from->GetValue();
-        wxDateTime dt_to   = m_date_to->GetValue();
+    if (!m_plugin) return;
 
-        // trim_max covers the full selected day (end of day = 23:59:59)
-        dt_to.SetHour(23); dt_to.SetMinute(59); dt_to.SetSecond(59);
+    // read date range from pickers and pass to trim fields before parsing
+    wxDateTime dt_from = m_date_from->GetValue();
+    wxDateTime dt_to   = m_date_to->GetValue();
 
-        std::time_t t_min = dt_from.IsValid() ? (std::time_t)dt_from.GetTicks() : 0;
-        std::time_t t_max = dt_to.IsValid() ? (std::time_t)dt_to.GetTicks() : 0;
+    // trim_max covers the full selected day (end of day = 23:59:59)
+    dt_to.SetHour(23); dt_to.SetMinute(59); dt_to.SetSecond(59);
 
-        FileError status = m_plugin->ProcessFiles(t_min, t_max);
+    const std::time_t t_min = dt_from.IsValid() ? (std::time_t)dt_from.GetTicks() : 0;
+    const std::time_t t_max = dt_to.IsValid() ? (std::time_t)dt_to.GetTicks() : 0;
 
-        if (status != FileError::OK) {
-            wxString err_msg;
-            wxString title = wxT("Process Error");
-            int icon = wxICON_ERROR;
+    // request file processing from controller; read error
+    const FileError error = m_plugin->ProcessFiles(t_min, t_max);
+    if (error == FileError::OK) return;
 
-            switch (status) {
-                case FileError::ERR_FETCH_IN_PROGRESS:
-                    err_msg = wxT("Track processing is unavailable while weather data is being fetched.");
-                    title = wxT("Process Unavailable");
-                    icon = wxICON_INFORMATION;
-                    break;
-                case FileError::ERR_FILE_NOT_FOUND:
-                    err_msg = wxT("Some files were not found while processing.");
-                    break;
-                case FileError::ERR_FILE_MALFORMED:
-                    err_msg = wxT("Some files have invalid format.");
-                    break;
-                case FileError::ERR_TRACKS_NOT_FOUND:
-                    err_msg = wxT("Some files have no valid tracks.");
-                    break;
-                default:
-                    err_msg = wxT("How did we get here?");
-                    break;
-            }
-
-            wxMessageBox(err_msg, title, wxOK | icon, this);
-
-            m_btn_fetch->Enable(false);
-            
-            return;
-        }
-
-        UpdateFetchInfo();
-
-        m_btn_export->Enable(true);
-        ToggleFetchButton();
-        ToggleApiSection(true);
-        ToggleVisSection(false);
-    }
+    ShowFileOpError(FileOpMode::Process, error);
 }
 
 void MrControlDialog::OnExportTracks(wxCommandEvent& event)
@@ -467,11 +405,11 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
 
     if (dlg.ShowModal() == wxID_CANCEL) return;
 
-    FileError status = m_plugin->ExportTracks(dlg.GetPath());
+    // request track export from controller; read error
+    const FileError error = m_plugin->ExportTracks(dlg.GetPath());
+    if (error == FileError::OK) return;
 
-    if (status != FileError::OK) {
-        wxMessageBox(wxT("Failed to save GPX file."), wxT("Export Error"), wxOK | wxICON_ERROR, this);
-    }
+    ShowFileOpError(FileOpMode::Export, error);
 }
 
 void MrControlDialog::OnApiSelectionChanged(wxCommandEvent& event)
@@ -558,8 +496,55 @@ void MrControlDialog::OnFileListChanged()
     GetSizer()->Layout();
 }
 
+void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
+{
+    ToggleFileControls(false);
+    m_btn_fetch->Enable(false);
+    m_btn_export->Enable(false);
+    ToggleApiCheckboxes(false);
+
+    if (op_mode == FileOpMode::Parse) {
+        m_btn_add_file->SetLabel(wxT("Importing..."));
+        return;
+    }
+    else if (op_mode == FileOpMode::Process) {
+        m_btn_process->SetLabel(wxT("Processing..."));
+        return;
+    }
+    else if (op_mode == FileOpMode::Export) {
+        m_btn_export->SetLabel(wxT("Exporting..."));
+        return;
+    }
+}
+
+void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
+{
+    m_btn_add_file->SetLabel(wxT("(+) Add File..."));
+    m_btn_process->SetLabel(wxT("Process Files"));
+
+    if ((op_mode == FileOpMode::Parse) && (error == FileError::OK)) {
+        OnFileListChanged();
+    }
+
+    ToggleFileControls(true);
+
+    const bool has_track = !m_model.GetTrack().segments.empty();
+    m_btn_export->Enable(has_track);
+    ToggleApiSection(has_track);
+
+    if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
+        UpdateFetchInfo();
+        ToggleVisSection(false);
+    }
+
+    if (error != FileError::OK) {
+        ShowFileOpError(op_mode, error);
+    }
+}
+
 void MrControlDialog::OnTrackFetchStarted()
 {
+    ToggleFileControls(false);
     m_btn_fetch->SetLabel(wxT("Cancel"));
     m_btn_fetch->Enable(true);
     m_btn_process->Enable(false);
@@ -569,7 +554,7 @@ void MrControlDialog::OnTrackFetchStarted()
 
 void MrControlDialog::OnTrackFetchCompleted(FetchError error)
 {
-    ToggleProcessButton();
+    ToggleFileControls(true);
     ToggleApiCheckboxes(false);
     ToggleVisSection(true);
     RebuildScalarChoices();
@@ -622,6 +607,10 @@ void MrControlDialog::OnTrackFetchCompleted(FetchError error)
 
 void MrControlDialog::OnMeteogramFetchCompleted(FetchError error)
 {
+    ToggleFileControls(true);
+    m_btn_export->Enable(!m_model.GetTrack().segments.empty());
+    ToggleFetchButton();
+
     if (error == FetchError::OK) return;
 
     wxString err_msg;
@@ -652,6 +641,13 @@ void MrControlDialog::OnMeteogramFetchCompleted(FetchError error)
     }
 
     wxMessageBox(err_msg, title, wxOK | icon, this);
+}
+
+void MrControlDialog::OnMeteogramFetchStarted()
+{
+    ToggleFileControls(false);
+    m_btn_fetch->Enable(false);
+    m_btn_export->Enable(false);
 }
 
 
@@ -772,6 +768,25 @@ void MrControlDialog::UpdateFetchInfo()
     );
 
     m_txt_fetch_info->SetValue(info);
+}
+
+void MrControlDialog::ToggleFileControls(bool is_enabled)
+{
+    m_file_list->Enable(is_enabled);
+    m_date_from->Enable(is_enabled);
+    m_date_to->Enable(is_enabled);
+    m_btn_add_file->Enable(is_enabled);
+
+    if (!is_enabled) {
+        m_btn_remove_file->Enable(false);
+        m_btn_process->Enable(false);
+        return;
+    }
+
+    const long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    m_btn_remove_file->Enable(idx >= 0);
+
+    ToggleProcessButton();
 }
 
 void MrControlDialog::ToggleProcessButton()
@@ -911,4 +926,86 @@ void MrControlDialog::RebuildSymbolChoices()
     if (!show_basic) {
         m_chk_weather_code->SetValue(false);
     }
+}
+
+void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
+{
+    wxString title = wxT("File Error");
+
+    switch (op_mode) {
+        case FileOpMode::Parse:
+            title = wxT("Import Error");
+            break;
+
+        case FileOpMode::Process:
+            title = wxT("Process Error");
+            break;
+
+        case FileOpMode::Export:
+            title = wxT("Export Error");
+            break;
+    }
+
+    wxString err_msg;
+    int icon = wxICON_ERROR;
+
+    switch (error) {
+        case FileError::ERR_DUPLICATED_FILE:
+            err_msg = wxT("This file is already in the list.");
+            icon = wxICON_INFORMATION;
+            break;
+
+        case FileError::ERR_FILE_LIMIT_REACHED:
+            err_msg = wxT("Maximum number of files reached. Remove a file before adding another one.");
+            icon = wxICON_INFORMATION;
+            break;
+
+        case FileError::ERR_FILE_NOT_FOUND:
+            err_msg = wxT("Selected file could not be found. Try again or choose another file.");
+            break;
+
+        case FileError::ERR_FILE_MALFORMED:
+            err_msg = wxT("Selected file is malformed. Try again or choose another file.");
+            break;
+
+        case FileError::ERR_TRACKS_NOT_FOUND:
+            if (op_mode == FileOpMode::Parse) {
+                err_msg = wxT("No usable track points were found. Check that the GPX contains a track points with lat, lon, and time.");
+            }
+            else if (op_mode == FileOpMode::Process) {
+                err_msg = wxT("No track points remain in the selected date range. Select a wider range or different files.");
+            }
+            else if (op_mode == FileOpMode::Export) {
+                err_msg = wxT("No processed track is available to export. Process the selected files first.");
+            }
+            break;
+
+        case FileError::ERR_EXPORT_FAILED:
+            err_msg = wxT("The GPX file could not be exported. Try again or choose another file path.");
+            break;
+
+        case FileError::ERR_OUT_OF_MEMORY:
+            if (op_mode == FileOpMode::Parse) {
+                err_msg = wxT("This GPX file is too large to import. Split it into smaller files or try different file.");
+            }
+            else if (op_mode == FileOpMode::Process) {
+                err_msg = wxT("There is not enough memory to process these tracks. Select fewer files or shorter time range.");
+            }
+            else if (op_mode == FileOpMode::Export) {
+                err_msg = wxT("There is not enough memory to export the GPX file. Select fewer files or shorter time range.");
+            }
+            break;
+
+        case FileError::ERR_OPERATION_IN_PROGRESS:
+            err_msg = wxT("Another operation is still running. Wait for it to finish and try again.");
+            title = wxT("Operation In Progress");
+            icon = wxICON_INFORMATION;
+            break;
+
+        case FileError::ERR_INTERNAL:
+            err_msg = wxT("The operation could not be completed. Try again. If the problem continues, restart OpenCPN.");
+            break;
+    }
+
+    wxMessageBox(err_msg, title, wxOK | icon, this);
 }

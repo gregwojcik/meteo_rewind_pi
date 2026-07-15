@@ -15,6 +15,8 @@ class meteo_rewind_pi;
 class MrModel;
 
 enum class FetchError;
+enum class FileError;
+enum class FileOpMode;
 
 class MrControlDialog : public wxDialog {
 public:
@@ -26,8 +28,11 @@ public:
     /* **************************************** */
 
     void OnFileListChanged();
+    void OnFileOpStarted(FileOpMode op_mode);
+    void OnFileOpCompleted(FileOpMode op_mode, FileError error);
     void OnTrackFetchStarted();
     void OnTrackFetchCompleted(FetchError error);
+    void OnMeteogramFetchStarted();
     void OnMeteogramFetchCompleted(FetchError error);
 
 private:
@@ -118,14 +123,19 @@ private:
     void UpdateTracksSummary();
     void UpdateDateRange();
     void UpdateFetchInfo();
+
+    void ToggleFileControls(bool is_enabled);
     void ToggleProcessButton();
     void ToggleFetchButton();
     void ToggleApiSection(bool is_enabled);
     void ToggleApiCheckboxes(bool is_enabled);
     void ToggleVisSection(bool is_enabled);
+
     void RebuildScalarChoices();
     void RebuildVectorChoices();
     void RebuildSymbolChoices();
+
+    void ShowFileOpError(FileOpMode op_mode, FileError error);
 };
 
 #endif // MR_CONTROL_DIALOG_H

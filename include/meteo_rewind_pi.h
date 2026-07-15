@@ -188,7 +188,7 @@ public:
     void SetToolbarTool(void);
     void ToggleToolbarIcon(void);
 
-    // Scans filepath, creates `FileEntry` and appends to `m_files.entries`; returns scan error or OK
+    // Starts asynchronous parsing of filepath; returns error or OK
     FileError AddFile(const wxString& filepath);
 
     // Removes file with given id from `m_files.entries`
@@ -197,14 +197,10 @@ public:
     // Toggles whether file is selected for parsing based on passed status
     void FileCheckToggle(int file_id, bool new_state);
 
-    // Parses checked gpx files from `m_files.entries`, merges into `m_track`, samples, notifies UI
+    // Starts asynchronous processing of checked GPX files; returns error or OK
     FileError ProcessFiles(std::time_t trim_min, std::time_t trim_max);
 
-    // Samples points using distance and time thresholds, sets `is_relevant` flag
-    // (TODO 1: points in less than 0.25 mile apart could mean we are in a port, maybe deduplicate them somehow...)
-    void SampleTracks();
-
-    // Exports merged track to a GPX file at the given filepath, returns true on success
+    // Exports merged track to a GPX file at the given filepath; returns error or OK
     FileError ExportTracks(const wxString& filepath);
 
     // Fetches weather for all relevant track points with missing data
@@ -248,11 +244,16 @@ private:
     // Handles actions after fetch is completed
     void FetchCompleted(wxThreadEvent& event);
 
+    // Commits a complete parse/process result received from the file worker
+    void FileOpCompleted(wxThreadEvent& event);
+
     // Plugin's main data model; contains track, files, and stats; exposes set/get methods for controller and view
     MrModel          m_model;
 
+    MrFileParser     m_file_parser;
     MrWeatherFetcher m_fetcher;
-    wxEvtHandler*    m_fetch_handler;
+
+    wxEvtHandler*    m_worker_handler = nullptr;
 
     double  m_cursor_lat;
     double  m_cursor_lon;

@@ -37,9 +37,6 @@ public:
     // Returns a track point identified by segment and point indices, or nullptr when indices are invalid
     const TrackPoint* GetTrackPoint(size_t segment_idx, size_t point_idx) const;
 
-    // Runs sampling on `Track`, marks points as relevant when conditions are met, updates `relevant_count` in `Track`
-    void UpdateRelevantPoints();
-
     // Checks if there are any relevant points that do not have weather data yet
     bool HasMissingWeatherData() const;
 

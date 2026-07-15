@@ -1,22 +1,63 @@
-#ifndef _MR_FILE_PARSER_H_
-#define _MR_FILE_PARSER_H_
+#ifndef MR_FILE_PARSER_H
+#define MR_FILE_PARSER_H
 
 #include "mr_types_data.h"
 #include "mr_types_file.h"
+
+#include <wx/event.h>
+
+#include <atomic>
 #include <string>
+#include <thread>
+
+// Fired once when parsing or processing finishes; carries shared_ptr<FileResult>
+wxDECLARE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
 
 class MrFileParser {
 public:
-    // Parse a single GPX file into an entry's points and basic stats
-    FileError Parse(const std::string& file_path, FileEntry& out_entry);
+    MrFileParser();
+    ~MrFileParser();
 
-    // Process checked files: merge, sort, deduplicate, trim, segment into a single Track
-    FileError Process(const Files& files_data, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min = 0, std::time_t trim_max = 0);
+    // Tries to parse a single GPX file in the worker thread
+    bool TryParse(wxEvtHandler* owner, std::string file_path);
+
+    // Tries to process checked files in the worker thread
+    bool TryProcess(wxEvtHandler* owner, const Files& files, std::time_t trim_min = 0, std::time_t trim_max = 0);
+
+    // Returns true while parsing or processing is in progress
+    bool IsWorking() const { return m_is_working; }
+
+    // Releases the logical operation slot after its completion event is handled
+    void FinishFileOp();
+
+    // Joins the worker when called; cleans up internal state
+    void Shutdown();
 
     // Export track to GPX file
     FileError Export(const Track& track, const std::string& file_path);
 
 private:
+    // Worker thread for asynchronous parsing and processing
+    std::thread m_worker;
+
+    /* Flags */
+    std::atomic<bool> m_is_working   = false;
+    std::atomic<bool> m_shutdown_req = false;
+
+    /* Main Methods */
+
+    // Claims the worker slot and starts a prepared file operation
+    bool TryStart(wxEvtHandler* owner, FileRequest request);
+
+    // Performs the requested operation and queues its complete result
+    void WorkerThread(wxEvtHandler* owner, FileRequest request);
+
+    // Parse a single GPX file into an entry's points and basic stats
+    FileError Parse(const std::string& file_path, FileEntry& out_entry);
+
+    // Process checked files: merge, sort, deduplicate, trim, segment and sample into a single Track
+    FileError Process(const Files& files, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
+
     /* Helpers */
 
     // Sort list of points by timestamp ascending
@@ -30,6 +71,9 @@ private:
 
     // Split list of points into segments by specified time and distance, returns number of points removed
     int SegmentPoints(std::vector<TrackPoint>& points, Track& out_track);
+
+    // Mark relevant points using distance and time sampling thresholds
+    void SamplePoints(Track& track);
 };
 
-#endif  // _MR_FILE_PARSER_H_
+#endif  // MR_FILE_PARSER_H

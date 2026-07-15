@@ -2,6 +2,7 @@
 #ifndef WX_PRECOMP
 #include "wx/wx.h"
 #endif
+#include <wx/thread.h>
 
 #include "mr_file_parser.h"
 #include "mr_globals.h"
@@ -13,9 +14,117 @@
 #include <cmath>
 #include <cstdio>
 #include <ctime>
+#include <exception>
+#include <memory>
+#include <new>
+
+wxDEFINE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
+
+MrFileParser::MrFileParser()
+{
+}
+
+MrFileParser::~MrFileParser()
+{
+    Shutdown();
+}
+
+bool MrFileParser::TryParse(wxEvtHandler* owner, std::string file_path)
+{
+    FileRequest request;
+    request.mode = FileOpMode::Parse;
+    request.file_path = std::move(file_path);
+
+    return TryStart(owner, std::move(request));
+}
+
+bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, std::time_t trim_min, std::time_t trim_max)
+{
+    FileRequest request;
+    request.mode = FileOpMode::Process;
+    request.files = &files;
+    request.trim_min = trim_min;
+    request.trim_max = trim_max;
+
+    return TryStart(owner, std::move(request));
+}
+
+bool MrFileParser::TryStart(wxEvtHandler* owner, FileRequest request)
+{
+    // checks if a file operation is already in progress; if not, claims the slot
+    if (m_is_working.exchange(true)) {
+        wxLogMessage("MeteoRewind: [GPX] INFO: File operation already in progress");
+        return false;
+    }
+
+    // joins previous worker before starting new
+    if (m_worker.joinable()) {
+        m_worker.join();
+    }
+
+    try {
+        m_worker = std::thread(&MrFileParser::WorkerThread, this, owner, std::move(request));
+    }
+    catch (const std::exception& e) {
+        wxLogMessage("MeteoRewind: [GPX] ERROR: Failed to start worker thread: %s", e.what());
+        m_is_working = false;
+        return false;
+    }
+
+    return true;
+}
+
+void MrFileParser::FinishFileOp()
+{
+    m_is_working = false;
+}
+
+void MrFileParser::Shutdown()
+{
+    if (m_shutdown_req.exchange(true)) return;
+
+    if (m_worker.joinable()) {
+        m_worker.join();
+    }
+
+    m_is_working = false;
+    m_shutdown_req = false;
+}
+
+void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
+{
+    FileResult result;
+    result.mode = request.mode;
+
+    try {
+        switch (request.mode) {
+
+            case FileOpMode::Parse:
+                result.error = Parse(request.file_path, result.entry);
+                break;
+
+            case FileOpMode::Process:
+                result.error = Process(*request.files, result.track, result.process_stats, request.trim_min, request.trim_max);
+                break;
+        }
+    }
+    catch (const std::bad_alloc&) {
+        result.entry = FileEntry();
+        result.track = Track();
+        result.error = FileError::ERR_OUT_OF_MEMORY;
+        wxLogMessage("MeteoRewind: [GPX] ERROR: File worker ran out of memory");
+    }
+
+    if (m_shutdown_req) return;
+
+    auto complete_evt = std::make_unique<wxThreadEvent>(EVT_FILE_OP_COMPLETE);
+    complete_evt->SetPayload(std::make_shared<FileResult>(std::move(result)));
+    wxQueueEvent(owner, complete_evt.release());
+}
 
 FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry)
 {
+    out_entry.filepath = file_path;
     out_entry.stats = FileParseStats();
     out_entry.points.clear();
 
@@ -24,14 +133,14 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
 
     // check for file error from tinyxml2
     if (err != tinyxml2::XML_SUCCESS) {
-        wxLogMessage("MeteoRewind [GPX]: Parse Failed, File: '%s' - error=%d", file_path, err);
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - error=%d", file_path.c_str(), err);
         return (err == tinyxml2::XML_ERROR_FILE_NOT_FOUND) ? FileError::ERR_FILE_NOT_FOUND : FileError::ERR_FILE_MALFORMED;
     }
 
     // check for root element
     tinyxml2::XMLElement* root = doc.RootElement();
     if (!root) {
-        wxLogMessage("MeteoRewind [GPX]: Parse Failed, File: '%s' - missing root element", file_path);
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - missing root element", file_path.c_str());
         return FileError::ERR_FILE_MALFORMED;
     }
 
@@ -100,7 +209,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     /* Handle errors and stats */
 
     if (out_entry.points.empty()) {
-        wxLogMessage("MeteoRewind [GPX]: Parse Failed, File: '%s' - no valid points found", file_path);
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - no valid points found", file_path.c_str());
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
@@ -109,8 +218,8 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     out_entry.stats.time_min = out_entry.points.front().timestamp;
     out_entry.stats.time_max = out_entry.points.back().timestamp;
 
-    wxLogMessage("MeteoRewind [GPX]: Parse OK, File: '%s' - points=%d (raw=%d), time=%ld-%ld",
-        file_path,
+    wxLogMessage("MeteoRewind: [GPX] Parse OK, File: '%s' - points=%d (raw=%d), time=%ld-%ld",
+        file_path.c_str(),
         out_entry.stats.pt_count,
         out_entry.stats.pt_raw,
         out_entry.stats.time_min,
@@ -119,7 +228,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     return FileError::OK;
 }
 
-FileError MrFileParser::Process(const Files& files_data, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max)
+FileError MrFileParser::Process(const Files& files, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max)
 {
     out_track = Track();
     out_stats = FileProcessStats();
@@ -128,7 +237,7 @@ FileError MrFileParser::Process(const Files& files_data, Track& out_track, FileP
 
     // get total number of points to reserve memory
     size_t pts = 0;
-    for (const auto& entry : files_data.entries) {
+    for (const auto& entry : files.entries) {
         if (entry.is_checked) {
             pts += entry.points.size();
         }
@@ -136,7 +245,7 @@ FileError MrFileParser::Process(const Files& files_data, Track& out_track, FileP
     all_points.reserve(pts);
 
     // join all points from checked files into flat vector
-    for (const auto& entry : files_data.entries) {
+    for (const auto& entry : files.entries) {
         if (!entry.is_checked) continue;
         
         for (const auto& pt : entry.points) {
@@ -159,7 +268,7 @@ FileError MrFileParser::Process(const Files& files_data, Track& out_track, FileP
 
     // check if any points remain after processing
     if (all_points.empty()) {
-        wxLogMessage("MeteoRewind [GPX]: Process Failed: No points remain after trimming.");
+        wxLogMessage("MeteoRewind: [GPX] Process Failed: No points remain after trimming.");
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
@@ -168,7 +277,7 @@ FileError MrFileParser::Process(const Files& files_data, Track& out_track, FileP
 
     // check if any segments remain
     if (out_track.segments.empty()) {
-        wxLogMessage("MeteoRewind [GPX]: Process Failed: No valid multi-point segments remain.");
+        wxLogMessage("MeteoRewind: [GPX] Process Failed: No valid multi-point segments remain.");
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
@@ -176,10 +285,14 @@ FileError MrFileParser::Process(const Files& files_data, Track& out_track, FileP
     out_stats.seg_count = static_cast<int>(out_track.segments.size());
     out_stats.pt_count = static_cast<int>(all_points.size()) - out_stats.r_single_point;
 
-    wxLogMessage("MeteoRewind [GPX]: Process OK - segments=%d, points=%d (raw=%d, r_single_pt=%d, r_trimmed=%d, r_duplicated=%d)",
+    // sample points; mark relevant for fetch and vis
+    SamplePoints(out_track);
+
+    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, relv=%d, r_single=%d, r_trim=%d, r_dup=%d)",
                  out_stats.seg_count,
                  out_stats.pt_count,
                  out_stats.pt_raw,
+                 out_track.relevant_count,
                  out_stats.r_single_point,
                  out_stats.r_trimmed,
                  out_stats.r_duplicated);
@@ -326,4 +439,72 @@ int MrFileParser::SegmentPoints(std::vector<TrackPoint>& points, Track& out_trac
     }
 
     return discarded_pts;
+}
+
+void MrFileParser::SamplePoints(Track& track)
+{
+    int relevant_count = 0;
+
+    for (auto& seg : track.segments) {
+
+        if (seg.points.empty()) continue;
+
+        const size_t n = seg.points.size();
+        size_t anchor_idx = 0;
+
+        // set first point in seg as relevant
+        seg.points[0].is_relevant = true;
+        relevant_count++;
+
+        // loop over all points; check dist and time metrics agains curr anchor pt; if fulfilled - mark as relevant and update anchor
+        for (size_t i = 1; i < n; i++) {
+
+            auto& curr_pt = seg.points[i];
+            const auto& anchor = seg.points[anchor_idx];
+
+            const double time_diff = std::difftime(curr_pt.timestamp, anchor.timestamp);
+            const double dist_diff = HaversineDistance(anchor.lat, anchor.lon, curr_pt.lat, curr_pt.lon);
+
+            // pass if wihtin port thresholds
+            if ((time_diff < PORT_TIME_THRESHOLD_S) && (dist_diff < PORT_DIST_THRESHOLD_M)) continue;
+
+            // pass if within sampling thresholds
+            if ((time_diff < SAMPLING_TIME_THRESHOLD_S) && (dist_diff < SAMPLING_DIST_THRESHOLD_M)) continue;
+
+            // mark as relevant and update anchor
+            curr_pt.is_relevant = true;
+            relevant_count++;
+            anchor_idx = i;
+        }
+
+        // end of segment; add last point and deduplicate within threshold
+        if (n <= 1) continue;
+
+        // set last point in seg as relevant
+        if (!seg.points[n - 1].is_relevant) {
+            seg.points[n - 1].is_relevant = true;
+            relevant_count++;
+        }
+
+        const auto& last_pt = seg.points[n - 1];
+
+        // loop over points, reversed order; check for pts within half of sampling thresholds; if found - uncheck `is_relevant`
+        for (size_t i = n - 2; i > 0; i--) {
+
+            auto& curr_pt = seg.points[i];
+            if (!curr_pt.is_relevant) continue;
+
+            const double time_diff = std::difftime(last_pt.timestamp, curr_pt.timestamp);
+            const double dist_diff = HaversineDistance(curr_pt.lat, curr_pt.lon, last_pt.lat, last_pt.lon);
+
+            if ((time_diff < SAMPLING_TIME_THRESHOLD_S / 2.0) && (dist_diff < SAMPLING_DIST_THRESHOLD_M / 2.0)) {
+                curr_pt.is_relevant = false;
+                relevant_count--;
+            }
+
+            break;
+        }
+    }
+
+    track.relevant_count = relevant_count;
 }

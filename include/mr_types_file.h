@@ -2,10 +2,17 @@
 #define _MR_TYPES_FILE_H_
 
 #include <ctime>
-#include <vector>
 #include <string>
+#include <vector>
 
 #include "mr_types_data.h"
+
+// `FileOpMode` - file operation types
+enum class FileOpMode {
+    Parse,
+    Process,
+    Export
+};
 
 // `FileError` - errors returned by GPX parser
 enum class FileError {
@@ -15,8 +22,10 @@ enum class FileError {
     ERR_TRACKS_NOT_FOUND,
     ERR_DUPLICATED_FILE,
     ERR_FILE_LIMIT_REACHED,
-    ERR_FETCH_IN_PROGRESS,
+    ERR_OPERATION_IN_PROGRESS,
     ERR_EXPORT_FAILED,
+    ERR_OUT_OF_MEMORY,
+    ERR_INTERNAL,
 };
 
 // `FileParseStats` - quick parse to validate file and update UI with basic stats
@@ -49,16 +58,47 @@ struct FileProcessStats {
 
 // `FileEntry` - per-file entry managed by the plugin after scanning
 struct FileEntry {
-    int                     id;         // id assigned by plugin, used for managing file (removal, check toggle)
+    int                     id = 0;     // id assigned by plugin, used for managing file (removal, check toggle)
     std::string             filepath;   // full path to file  
     FileParseStats          stats;      // results of parsing, contains basic stats for UI
     std::vector<TrackPoint> points;     // parsed GPS points
-    bool                    is_checked; // flag whether file is selected for processing
+    bool                    is_checked = true; // flag whether file is selected for processing
 };
 
 // `Files` - container for all files managed by plugin
 struct Files {
     std::vector<FileEntry> entries;
+};
+
+// `FileRequest` - parameters passed to the file worker
+struct FileRequest {
+
+    // operation mode (Parse & Process - async, Export - sync)
+    FileOpMode mode;
+
+    // parse input
+    std::string file_path;
+
+    // process input
+    const Files* files = nullptr;
+    std::time_t trim_min = 0;
+    std::time_t trim_max = 0;
+};
+
+// `FileResult` - complete result transferred from file worker to the main thread
+struct FileResult {
+
+    // operation outcome
+    FileOpMode mode;
+    FileError error;
+
+    // parse result
+    FileEntry entry;
+    // FileParseStats parse_stats; // already in entry.stats
+
+    // process result
+    Track track;
+    FileProcessStats process_stats;
 };
 
 #endif  // _MR_TYPES_FILE_H_

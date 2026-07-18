@@ -524,6 +524,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     ToggleApiSection(has_track);
 
     if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
+        ResetVisSelections();
         ToggleVisSection(false);
     }
 
@@ -893,6 +894,14 @@ void MrControlDialog::RebuildSymbolChoices()
     if (!show_basic) {
         m_chk_weather_code->SetValue(false);
     }
+}
+
+void MrControlDialog::ResetVisSelections()
+{
+    m_choice_scalar1->SetSelection(0);
+    m_choice_scalar2->SetSelection(0);
+    m_choice_vector->SetSelection(0);
+    m_chk_weather_code->SetValue(false);
 }
 
 void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)

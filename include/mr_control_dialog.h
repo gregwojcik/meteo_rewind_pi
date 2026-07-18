@@ -132,6 +132,8 @@ private:
     void RebuildScalarChoices();
     void RebuildVectorChoices();
     void RebuildSymbolChoices();
+    
+    void ResetVisSelections();
 
     void ShowFileOpError(FileOpMode op_mode, FileError error);
 };

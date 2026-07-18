@@ -524,6 +524,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     ToggleApiSection(has_track);
 
     if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
+        m_btn_fetch->SetLabel(wxT("Fetch Data"));
         ResetVisSelections();
         ToggleVisSection(false);
     }
@@ -564,21 +565,21 @@ void MrControlDialog::OnTrackFetchCompleted(FetchError error)
             icon = wxICON_INFORMATION;
             break;
         case FetchError::ERR_CONNECTION:
-            err_msg = wxT("Could not connect to API. Try again later.");
+            err_msg = wxT("Could not connect to API.\nCheck your connection and try again.");
             break;
         case FetchError::ERR_ALL_FAILED:
-            err_msg = wxT("Could not fetch any points.\nYou can retry by clicking again 'Fetch Data'. Error could be caused by API limits, monitor your usage.");
+            err_msg = wxT("Could not fetch any points.\nError could be caused by API limits, monitor your usage.\nYou can retry by clicking 'Fetch Again' later.");
             break;
         case FetchError::ERR_PARTIAL_FETCH:
-            err_msg = wxT("Some points could not be fetched.\nYou can retry by clicking 'Fetch Remaining'. Error could be caused by API limits, monitor your usage..");
+            err_msg = wxT("Some points could not be fetched.\nError could be caused by API limits, monitor your usage.\nYou can retry by clicking 'Fetch Again'.");
             icon = wxICON_WARNING;
             break;
         case FetchError::ERR_CANCELLED:
-            err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Remaining' or chosen tracks can by changed again in 'Files' section.");
+            err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Again' or chosen tracks can be changed again in \"Step 1\" section.");
             icon = wxICON_INFORMATION;
             break;
         case FetchError::ERR_INTERNAL:
-            err_msg = wxT("An internal fetcher error occurred.\nYou can retry by clicking 'Fetch Remaining'.");
+            err_msg = wxT("An internal error occurred.\nYou can retry by clicking 'Fetch Again'.");
             break;
         default: 
             err_msg = wxT("How did we get here?");
@@ -586,12 +587,8 @@ void MrControlDialog::OnTrackFetchCompleted(FetchError error)
     }
     wxMessageBox(err_msg, title, wxOK | icon, this);
 
-    if (m_model.HasMissingWeatherData()
-        && ((error == FetchError::ERR_PARTIAL_FETCH)
-        || (error == FetchError::ERR_CANCELLED)
-        || (error == FetchError::ERR_INTERNAL)))
-    {
-        m_btn_fetch->SetLabel(wxT("Fetch Remaining"));
+    if (m_model.HasMissingWeatherData()) {
+        m_btn_fetch->SetLabel(wxT("Fetch Again"));
         m_btn_fetch->Enable(true);
     }
     else {

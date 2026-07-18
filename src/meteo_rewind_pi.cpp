@@ -715,6 +715,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
                 case FileOpMode::Process:
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
+                    m_model.SetVisParams(VisParams());
                     break;
             }
         }

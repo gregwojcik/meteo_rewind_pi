@@ -203,18 +203,25 @@ void meteo_rewind_pi::LateInit(void)
 
 bool meteo_rewind_pi::DeInit(void)
 {
+    // shutdown worker threads; stop the fetcher, wait for parser (no cancel mechanism yet)
     m_file_parser.Shutdown();
     m_fetcher.Shutdown();
 
+    // flush pending log records from workers
+    wxLog::FlushActive();
+
+    // delete worker handler 
     delete m_worker_handler;
     m_worker_handler = nullptr;
 
+    // delete control dialog
     if (m_control_dialog) {
         m_control_dialog->Close(true);
         m_control_dialog->Destroy();
         m_control_dialog = nullptr;
     }
     
+    // save plugin's current config for next session
     if (m_pTPConfig) {
         SaveConfig();
     }

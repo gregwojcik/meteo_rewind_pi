@@ -58,6 +58,7 @@
 #include "mr_file_parser.h"
 #include "mr_control_dialog.h"
 #include "mr_utils.h"
+#include "mr_vis.h"
 
 #ifndef DECL_EXP
 #ifdef __WXMSW__
@@ -386,62 +387,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glPushMatrix();
-
-    // opengl setup
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_LINE_SMOOTH);
-    glLineWidth(2.0f);
-    glPointSize(5.0f);
-
-    /* Track Visualization */
-    for (const auto& segment : m_model.GetTrack().segments) {
-        const auto& pts = segment.points;
-
-        if (pts.empty()) continue;
-
-        GLubyte r = 128, g = 128, b = 128;
-
-        // draw points
-        // glColor4ub(r, g, b, 200);
-        glBegin(GL_POINTS);
-
-        for (size_t i = 0; i < pts.size(); i++) {
-            if (pts[i].weather.has_value()) {
-                glColor4ub(255, 0, 0, 200);
-                wxPoint pp;
-                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
-                glVertex2i(pp.x, pp.y);
-            }
-            else if (pts[i].is_relevant) {
-                glColor4ub(0, 0, 0, 255);
-                wxPoint pp;
-                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
-                glVertex2i(pp.x, pp.y);
-            }
-        }
-
-        glEnd();
-
-        // draw lines
-        glColor4ub(r, g, b, 200);
-        glBegin(GL_LINES);
-
-        for (size_t i = 0; i + 1 < pts.size(); i++) {
-            wxPoint p0, p1;
-            GetCanvasPixLL(vp, &p0, pts[i].lat, pts[i].lon);
-            GetCanvasPixLL(vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
-            glVertex2i(p0.x, p0.y);
-            glVertex2i(p1.x, p1.y);
-        }
-
-        glEnd();
-    }
-
-    glPopMatrix();
-    glPopAttrib();
+    RenderTrackGL(m_model.GetTrack(), m_model.GetVisParams(), *vp);
 
     return true;
 }
@@ -452,43 +398,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
-    /* Track Visualization */
-    for (const auto& segment : m_model.GetTrack().segments) {
-        const auto& pts = segment.points;
-
-        if (pts.empty()) continue;
-
-        wxColour trackColor(0, 0, 0);
-
-        // draw points
-        for (size_t i = 0; i < pts.size(); i++) {
-
-            if (pts[i].weather.has_value()) {
-                dc.SetPen(wxPen(wxColour(255, 0, 0), 1));
-                dc.SetBrush(wxBrush(wxColour(255, 0, 0)));
-                wxPoint pp;
-                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
-                dc.DrawCircle(pp, 2);
-            }
-            else if (pts[i].is_relevant) {
-                dc.SetPen(wxPen(wxColour(0, 0, 0), 1));
-                dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
-                wxPoint pp;
-                GetCanvasPixLL(vp, &pp, pts[i].lat, pts[i].lon);
-                dc.DrawCircle(pp, 2);
-            }
-        }
-
-        // draw lines
-        dc.SetPen(wxPen(trackColor, 2));
-
-        for (size_t i = 0; i + 1 < pts.size(); i++) {
-            wxPoint p0, p1;
-            GetCanvasPixLL(vp, &p0, pts[i].lat, pts[i].lon);
-            GetCanvasPixLL(vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
-            dc.DrawLine(p0, p1);
-        }
-    }
+    RenderTrackDC(dc, m_model.GetTrack(), m_model.GetVisParams(), *vp);
 
     return true;
 }

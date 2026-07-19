@@ -47,6 +47,9 @@ void checkGlError(const char* op, const char* filename, int linenumber);
 // returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();
 
+// Converts speed between km/h, m/s and knots
+double ConvertSpeed(double value, SpeedUnit from, SpeedUnit to);
+
 // parses ISO8601 string to std::time_t
 std::time_t IsoToTimestamp(const char* timestamp);
 

@@ -209,6 +209,41 @@ const char* GetUserAgent()
     return user_agent.c_str();
 }
 
+double ConvertSpeed(double value, SpeedUnit from, SpeedUnit to)
+{
+    if (from == to) return value;
+
+    constexpr double meters_per_second_per_knot = 1852.0 / 3600.0;
+
+    double value_ms = value;
+
+    switch (from) {
+        case SpeedUnit::KMPH:
+            value_ms = value / 3.6;
+            break;
+
+        case SpeedUnit::MPS:
+            break;
+
+        case SpeedUnit::KT:
+            value_ms = value * meters_per_second_per_knot;
+            break;
+    }
+
+    switch (to) {
+        case SpeedUnit::KMPH:
+            return value_ms * 3.6;
+
+        case SpeedUnit::MPS:
+            return value_ms;
+
+        case SpeedUnit::KT:
+            return value_ms / meters_per_second_per_knot;
+    }
+
+    return value;
+}
+
 std::time_t IsoToTimestamp(const char* timestamp)
 {
     if (!timestamp) return 0;

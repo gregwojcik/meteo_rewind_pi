@@ -1,10 +1,7 @@
-#ifndef _MR_MODEL_H_
-#define _MR_MODEL_H_
+#ifndef MR_MODEL_H
+#define MR_MODEL_H
 
-#include "mr_types_data.h"
-#include "mr_types_file.h"
-#include "mr_types_fetch.h"
-#include "mr_types_vis.h"
+#include "mr_types.h"
 
 class MrModel {
 public:

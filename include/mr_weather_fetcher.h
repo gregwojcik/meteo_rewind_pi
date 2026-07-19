@@ -9,8 +9,7 @@
 #include <atomic>
 #include <memory>
 
-#include "mr_types_data.h"
-#include "mr_types_fetch.h"
+#include "mr_types.h"
 
 // Fired once per successfully fetched point; carries FetchPayload as event payload
 wxDECLARE_EVENT(EVT_FETCH_READY, wxThreadEvent);

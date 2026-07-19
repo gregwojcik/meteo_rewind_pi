@@ -1,8 +1,7 @@
 #ifndef MR_FILE_PARSER_H
 #define MR_FILE_PARSER_H
 
-#include "mr_types_data.h"
-#include "mr_types_file.h"
+#include "mr_types.h"
 
 #include <wx/event.h>
 

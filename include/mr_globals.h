@@ -1,5 +1,5 @@
-#ifndef _MR_GLOBALS_H_
-#define _MR_GLOBALS_H_
+#ifndef MR_GLOBALS_H
+#define MR_GLOBALS_H
 
 class tpicons;
 

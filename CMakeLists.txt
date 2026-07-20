@@ -67,13 +67,13 @@ set(TITLE_NAME "meteorewind")
 set(PACKAGE_CONTACT "Grzegorz Wojcik")
 set(PACKAGE "meteo_rewind_pi")
 set(SHORT_DESCRIPTION "Visualize weather history based on your saved GPX tracks.")
-set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind speed and direction, precipitation, storms, wave height, and more. Uses free OpenMeteo API to retrieve weather data and stores it on your device for offline access.")
+set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind speed and direction, precipitation, storms, wave height, and more. Weather data by Open-Meteo; marine data includes sources from Deutscher Wetterdienst (DWD). Retrieved data is stored on your device for offline access.")
 
 set(VERSION_MAJOR "0")
 set(VERSION_MINOR "26")
-set(VERSION_PATCH "2")
-set(VERSION_TWEAK "0")
-set(VERSION_DATE "20/06/2026") # DD/MM/YYYY format
+set(VERSION_PATCH "4")
+set(VERSION_TWEAK "2")
+set(VERSION_DATE "20/07/2026") # DD/MM/YYYY format
 set(OCPN_MIN_VERSION "ov58")
 
 set(OCPN_API_VERSION_MAJOR "1")
@@ -186,6 +186,7 @@ set(SRCS
 	src/mr_model.cpp
 	src/mr_control_dialog.cpp
 	src/mr_weather_fetcher.cpp
+	src/mr_vis.cpp
 )
 
 set(HDRS
@@ -193,14 +194,12 @@ set(HDRS
 	include/tpicons.h
 	include/mr_utils.h
 	include/mr_globals.h
-	include/mr_types_data.h
-	include/mr_types_file.h
-	include/mr_types_vis.h
-	include/mr_types_fetch.h
+	include/mr_types.h
 	include/mr_file_parser.h
 	include/mr_model.h
 	include/mr_control_dialog.h
 	include/mr_weather_fetcher.h
+	include/mr_vis.h
 )
 
 add_definitions(-DPLUGIN_USE_SVG)

@@ -275,6 +275,79 @@ double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first
     return first_to_point_timespan / first_to_last_timespan;
 }
 
+VisSegment PrepareVisSegment(PlugIn_ViewPort& vp, const std::vector<TrackPoint>& pts, ScalarParam scalar)
+{
+    VisSegment vis;
+    vis.points.resize(pts.size());
+
+    std::vector<bool> edge_has_data(pts.size() - 1, false);
+
+    // convert track points to screen coordinates
+    for (size_t i = 0; i < pts.size(); i++) {
+
+        wxPoint pt;
+        GetCanvasPixLL(&vp, &pt, pts[i].lat, pts[i].lon);
+
+        vis.points[i].x = pt.x;
+        vis.points[i].y = pt.y;
+    }
+
+    bool has_prev = false;
+    bool prev_val_ok = false;
+    size_t prev_idx = 0;
+    double prev_val = 0.0;
+
+    // iterate over all relevant track points; get scalar value; interpolate between points; update vis points and edges
+    for (size_t i = 0; i < pts.size(); i++) {
+
+        if (!pts[i].is_relevant) continue;
+
+        // get the current relevant sample value
+        double curr_val = 0.0;
+        const bool curr_val_ok = TryGetScalarValue(pts[i], scalar, curr_val);
+
+        // update vis point and edge when both neighboring relevant points has valid values
+        if ((has_prev) && (prev_val_ok) && (curr_val_ok)) {
+            for (size_t j = prev_idx; j <= i; j++) {
+
+                // interpolate scalar value, get vis point value
+                const double frac = GetTrackPointFraction(pts, prev_idx, i, j);
+                const double val = InterpolateLinear(prev_val, curr_val, frac);
+
+                // set vis point value and color
+                vis.points[j].value = val;
+                vis.points[j].color = GetScalarColor(scalar, val);
+            }
+
+            // mark every track edge aas with valid data
+            for (size_t j = prev_idx; j < i; j++) {
+                edge_has_data[j] = true;
+            }
+        }
+
+        has_prev = true;
+        prev_val_ok = curr_val_ok;
+        prev_idx = i;
+        prev_val = curr_val;
+    }
+
+    size_t first_idx = 0;
+    bool has_data = edge_has_data[0];
+
+    // set vis ranges based on created edges for data availability
+    for (size_t i = 1; i < edge_has_data.size(); i++) {
+        if (edge_has_data[i] == has_data) continue;
+
+        vis.ranges.push_back({ first_idx, i, has_data });
+        first_idx = i;
+        has_data = edge_has_data[i];
+    }
+
+    vis.ranges.push_back({ first_idx, pts.size() - 1, has_data });
+
+    return vis;
+}
+
 /* Rendering */
 
 void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
@@ -328,7 +401,7 @@ wxPen CreateVisPen(const wxColour& color, int width)
 
 } // namespace
 
-void RenderTrackGL(const Track& track, const VisParams& params, PlugIn_ViewPort& vp)
+void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
     /* OpenGL setup */
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -353,9 +426,6 @@ void RenderTrackGL(const Track& track, const VisParams& params, PlugIn_ViewPort&
     /* Track segments */
     for (const auto& segment : track.segments) {
         const auto& pts = segment.points;
-
-        // use gray for fetch progress and white as the base for active visualization
-        const GLubyte track_col = (scalar == ScalarParam::None) ? 128 : 255;
 
         // draw the segment with the selected primitive; convert geographic points to canvas coordinates
         const auto draw_track = [&](GLenum primitive) {
@@ -390,119 +460,84 @@ void RenderTrackGL(const Track& track, const VisParams& params, PlugIn_ViewPort&
             }
 
             glEnd();
-        }
 
-        // scalar selected = draw white underlay (line + points)
-        if (scalar != ScalarParam::None) {
-            glLineWidth(gl_und_width);
-            glPointSize(gl_und_width);
-            glColor4ub(255, 255, 255, 255);
+            glLineWidth(2.0);
+            glColor4ub(128, 128, 128, 200);
             draw_track(GL_LINE_STRIP);
-            draw_track(GL_POINTS);
+            continue;
         }
 
-        // draw base track; visible where scalar data is missing
-        glLineWidth(static_cast<GLfloat>(scalar == ScalarParam::None ? 2.0 : gl_vis_width));
-        glColor4ub(track_col, track_col, track_col, 200);
-        draw_track(GL_LINE_STRIP);
+        // prepare vis segment with points and ranges for rendering
+        const VisSegment vis = PrepareVisSegment(vp, pts, scalar);
+        const GLfloat no_data_width = (gl_vis_width > 2.0) ? gl_vis_width / 2.0 : 1.0;
 
-        if (scalar == ScalarParam::None) continue;
+        // draw a prepared range; use stored colors for the gradient
+        const auto draw_range = [&](const VisRange& range, GLenum primitive, bool use_colors) {
+            glBegin(primitive);
 
-        glPointSize(gl_vis_width);
-        glColor4ub(track_col, track_col, track_col, 200);
-        draw_track(GL_POINTS);
+            for (size_t i = range.first_idx; i <= range.last_idx; i++) {
+                const auto& pt = vis.points[i];
 
-        // draw scalar gradient between next 2 relevant samples; interpolate values for points between them
-        const auto draw_scalar_gradient = [&](GLenum primitive) {
-            bool has_prev = false;
-            bool prev_val_ok = false;
-            size_t prev_idx = 0;
-            double prev_val = 0.0;
-            bool grad_open = false;
-
-            for (size_t i = 0; i < pts.size(); i++) {
-                if (!pts[i].is_relevant) continue;
-
-                double curr_val = 0.0;
-                const bool curr_val_ok = TryGetScalarValue(pts[i], scalar, curr_val);
-
-                // start a new range when there is no previous valid sample to interpolate from
-                if ((!has_prev) || (!prev_val_ok) || (!curr_val_ok)) {
-                    if (grad_open) {
-                        glEnd();
-                        grad_open = false;
-                    }
-
-                    has_prev = true;
-                    prev_val_ok = curr_val_ok;
-                    prev_idx = i;
-                    prev_val = curr_val;
-                    continue;
+                if (use_colors) {
+                    glColor4ub(pt.color.r, pt.color.g, pt.color.b, pt.color.a);
                 }
 
-                // open primitive at previous relevant sample
-                if (!grad_open) {
-                    const VisColor col = GetScalarColor(scalar, prev_val);
-
-                    wxPoint pt;
-                    GetCanvasPixLL(&vp, &pt, pts[prev_idx].lat, pts[prev_idx].lon);
-
-                    glBegin(primitive);
-                    glColor4ub(col.r, col.g, col.b, col.a);
-                    glVertex2i(pt.x, pt.y);
-                    grad_open = true;
-                }
-
-                // calculate and draw interpolated value for each point in the range
-                for (size_t j = prev_idx + 1; j <= i; j++) {
-                    const double frac = GetTrackPointFraction(pts, prev_idx, i, j);
-                    const double val = InterpolateLinear(prev_val, curr_val, frac);
-
-                    const VisColor col = GetScalarColor(scalar, val);
-
-                    wxPoint pt;
-                    GetCanvasPixLL(&vp, &pt, pts[j].lat, pts[j].lon);
-                    glColor4ub(col.r, col.g, col.b, col.a);
-                    glVertex2i(pt.x, pt.y);
-                }
-
-                has_prev = true;
-                prev_val_ok = curr_val_ok;
-                prev_idx = i;
-                prev_val = curr_val;
+                glVertex2i(pt.x, pt.y);
             }
 
-            if (grad_open) glEnd();
+            glEnd();
         };
 
-        // draw gradient line
-        glLineWidth(gl_vis_width);
-        draw_scalar_gradient(GL_LINE_STRIP);
+        // draw missing-data line (where no data)
+        glLineWidth(no_data_width);
+        glPointSize(no_data_width);
+        glColor4ub(255, 255, 255, 255);
 
-        // draw gradient points
+        for (const auto& range : vis.ranges) {
+            if (range.has_data) continue;
+
+            draw_range(range, GL_LINE_STRIP, false);
+            draw_range(range, GL_POINTS, false);
+        }
+
+        // draw underlay (where data is available)
+        glLineWidth(gl_und_width);
+        glPointSize(gl_und_width);
+        glColor4ub(255, 255, 255, 255);
+
+        for (const auto& range : vis.ranges) {
+            if (!range.has_data) continue;
+
+            draw_range(range, GL_LINE_STRIP, false);
+            draw_range(range, GL_POINTS, false);
+        }
+
+        // draw gradient line (where data is available)
+        glLineWidth(gl_vis_width);
         glPointSize(gl_vis_width);
-        draw_scalar_gradient(GL_POINTS);
+
+        for (const auto& range : vis.ranges) {
+            if (!range.has_data) continue;
+
+            draw_range(range, GL_LINE_STRIP, true);
+            draw_range(range, GL_POINTS, true);
+        }
     }
 
     glPopMatrix();
     glPopAttrib();
 }
 
-void RenderTrackDC(wxDC& dc, const Track& track, const VisParams& params, PlugIn_ViewPort& vp)
+void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
     /* Rendering setup */
     const ScalarParam scalar = params.scalar1;
     constexpr int vis_width = DC_VIS_LINE_WIDTH;
+    constexpr int no_data_width = (vis_width + 1) / 2;
 
     /* Track segments */
     for (const auto& segment : track.segments) {
         const auto& pts = segment.points;
-
-        // set track color black when no param and white otherwise
-        wxColour track_col(0, 0, 0);
-        if (scalar != ScalarParam::None) {
-            track_col = wxColour(255, 255, 255);
-        }
 
         // no scalar selected = draw fetch progress points
         if (scalar == ScalarParam::None) {
@@ -523,13 +558,8 @@ void RenderTrackDC(wxDC& dc, const Track& track, const VisParams& params, PlugIn
                     dc.DrawCircle(pp, 2);
                 }
             }
-        }
 
-        // scalar selected = draw white underlay (line + points)
-        if (scalar != ScalarParam::None) {
-            dc.SetPen(CreateVisPen(
-                wxColour(255, 255, 255),
-                vis_width + VIS_LINE_UNDERLAY_WIDTH));
+            dc.SetPen(CreateVisPen(wxColour(0, 0, 0), 2));
 
             for (size_t i = 0; i + 1 < pts.size(); i++) {
                 wxPoint p0, p1;
@@ -537,59 +567,56 @@ void RenderTrackDC(wxDC& dc, const Track& track, const VisParams& params, PlugIn
                 GetCanvasPixLL(&vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
                 dc.DrawLine(p0, p1);
             }
+
+            continue;
         }
 
-        // draw base track; visible where scalar data is missing
-        dc.SetPen(CreateVisPen(
-            track_col,
-            scalar == ScalarParam::None ? 2 : vis_width));
+        const VisSegment vis = PrepareVisSegment(vp, pts, scalar);
 
-        for (size_t i = 0; i + 1 < pts.size(); i++) {
-            wxPoint p0, p1;
-            GetCanvasPixLL(&vp, &p0, pts[i].lat, pts[i].lon);
-            GetCanvasPixLL(&vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
-            dc.DrawLine(p0, p1);
-        }
+        // draw a prepared range using the current pen
+        const auto draw_range = [&](const VisRange& range) {
+            for (size_t i = range.first_idx; i < range.last_idx; i++) {
+                const auto& p0 = vis.points[i];
+                const auto& p1 = vis.points[i + 1];
 
-        if (scalar == ScalarParam::None) continue;
-
-        // draw scalar gradient between next 2 relevant samples; interpolate values for points between them
-        bool has_prev = false;
-        bool prev_val_ok = false;
-        size_t prev_idx = 0;
-        double prev_val = 0.0;
-
-        for (size_t i = 0; i < pts.size(); i++) {
-            if (!pts[i].is_relevant) continue;
-
-            double curr_val = 0.0;
-            const bool curr_val_ok = TryGetScalarValue(pts[i], scalar, curr_val);
-
-            // draw a range only when both relevant samples contain a valid scalar value
-            if ((has_prev) &&
-                (prev_val_ok) &&
-                (curr_val_ok)) {
-                // calculate and draw the interpolated value for each route edge in the range
-                for (size_t j = prev_idx; j < i; j++) {
-                    const double frac0 = GetTrackPointFraction(pts, prev_idx, i, j);
-                    const double frac1 = GetTrackPointFraction(pts, prev_idx, i, j + 1);
-                    const double val = InterpolateLinear(prev_val, curr_val, (frac0 + frac1) / 2.0);
-
-                    const VisColor col = GetScalarColor(scalar, val);
-
-                    dc.SetPen(CreateVisPen(wxColour(col.r, col.g, col.b, col.a), vis_width));
-
-                    wxPoint p0, p1;
-                    GetCanvasPixLL(&vp, &p0, pts[j].lat, pts[j].lon);
-                    GetCanvasPixLL(&vp, &p1, pts[j + 1].lat, pts[j + 1].lon);
-                    dc.DrawLine(p0, p1);
-                }
+                dc.DrawLine(p0.x, p0.y, p1.x, p1.y);
             }
+        };
 
-            has_prev = true;
-            prev_val_ok = curr_val_ok;
-            prev_idx = i;
-            prev_val = curr_val;
+        // draw missing-data line (where no data)
+        dc.SetPen(CreateVisPen(wxColour(255, 255, 255), no_data_width));
+
+        for (const auto& range : vis.ranges) {
+            if (range.has_data) continue;
+
+            draw_range(range);
+        }
+
+        // draw underlay (where data is available)
+        dc.SetPen(CreateVisPen(
+            wxColour(255, 255, 255),
+            vis_width + VIS_LINE_UNDERLAY_WIDTH));
+
+        for (const auto& range : vis.ranges) {
+            if (!range.has_data) continue;
+
+            draw_range(range);
+        }
+
+        // draw gradient line (where data is available)
+        for (const auto& range : vis.ranges) {
+            if (!range.has_data) continue;
+
+            for (size_t i = range.first_idx; i < range.last_idx; i++) {
+                const auto& p0 = vis.points[i];
+                const auto& p1 = vis.points[i + 1];
+
+                const double val = (p0.value + p1.value) / 2.0;
+                const VisColor col = GetScalarColor(scalar, val);
+
+                dc.SetPen(CreateVisPen(wxColour(col.r, col.g, col.b, col.a), vis_width));
+                dc.DrawLine(p0.x, p0.y, p1.x, p1.y);
+            }
         }
     }
 }

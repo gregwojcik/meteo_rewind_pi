@@ -387,7 +387,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
-    RenderTrackGL(m_model.GetTrack(), m_model.GetVisParams(), *vp);
+    RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams());
 
     return true;
 }
@@ -398,7 +398,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
-    RenderTrackDC(dc, m_model.GetTrack(), m_model.GetVisParams(), *vp);
+    RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams());
 
     return true;
 }

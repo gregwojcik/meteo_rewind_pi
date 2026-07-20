@@ -336,8 +336,29 @@ struct VisColor {
 
 // `VisGradient` - scalar value and its corresponding gradient color
 struct VisGradient {
-    double   value;
-    VisColor color;
+    double   value = std::numeric_limits<double>::quiet_NaN();
+    VisColor color = { 255, 255, 255, 255 };
+};
+
+// `VisPoint` - visualization data for a single track point (for now only primary scalar, add next fields here for second, vector and wc)
+struct VisPoint {
+    int      x = 0;
+    int      y = 0;
+    double   value = std::numeric_limits<double>::quiet_NaN();
+    VisColor color = { 255, 255, 255, 255 };
+};
+
+// `VisRange` - continuous range of points with given data availability
+struct VisRange {
+    size_t first_idx = 0;
+    size_t last_idx  = 0;
+    bool   has_data  = false;
+};
+
+// `VisSegment` - points and their ranges for visualization
+struct VisSegment {
+    std::vector<VisPoint> points;
+    std::vector<VisRange> ranges;
 };
 
 // `VisParamDef` - definition entry for a visualization parameter

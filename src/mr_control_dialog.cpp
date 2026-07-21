@@ -516,9 +516,9 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 
     const bool has_track = !m_model.GetTrack().segments.empty();
     m_btn_export->Enable(has_track);
-    ToggleApiSection(has_track);
 
     if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
+        ToggleApiSection(has_track);
         m_btn_fetch->SetLabel(wxT("Fetch Data"));
         ResetVisSelections();
         ToggleVisSection(false);

@@ -125,10 +125,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         api_row->Add(new wxStaticText(this, wxID_ANY, wxT("APIs:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
 
         m_chk_api_basic = new wxCheckBox(this, wxID_ANY, wxT("Basic"));
-        m_chk_api_basic->SetValue(true);
+        m_chk_api_basic->SetValue(false);
 
         m_chk_api_marine = new wxCheckBox(this, wxID_ANY, wxT("Marine"));
-        m_chk_api_marine->SetValue(true);
+        m_chk_api_marine->SetValue(false);
 
         api_row->Add(m_chk_api_basic, 0, wxRIGHT, 8);
         api_row->Add(m_chk_api_marine, 0);

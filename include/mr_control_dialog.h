@@ -65,7 +65,6 @@ private:
     wxChoice*   m_choice_scalar2;
     wxChoice*   m_choice_vector;
     wxCheckBox* m_chk_weather_code;
-    wxButton*   m_btn_apply;
 
     // Section 4 - Actions
     wxButton* m_btn_save;
@@ -107,7 +106,7 @@ private:
 
     // Handles visualization options change, updates UI and notifies controller
     void OnScalarChanged(wxCommandEvent& event);
-    void OnApplyVis(wxCommandEvent& event);
+    void OnVisSelectionChanged(wxCommandEvent& event);
 
     // Handles `More Info` button, shows additional info about plugin
     // (TODO 1: fill content)

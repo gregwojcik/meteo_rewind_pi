@@ -35,7 +35,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_choice_scalar2(nullptr),
       m_choice_vector(nullptr),
       m_chk_weather_code(nullptr),
-      m_btn_apply(nullptr),
       m_btn_save(nullptr),
       m_btn_load(nullptr),
       m_btn_info(nullptr),
@@ -190,15 +189,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
         param_grid->Add(m_chk_weather_code, 0, wxALIGN_CENTER_VERTICAL);
     }
-    
-    // `Apply` button, applies the selected visualization parameters to the map, enabled after fetch
-    {
-        m_btn_apply = new wxButton(this, wxID_ANY, wxT("Apply"));
-    }
 
     /* Add controls to visualization sizer */
     vis_sizer->Add(param_grid, 0, wxEXPAND | wxALL, 6);
-    vis_sizer->Add(m_btn_apply, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);    
 
 
     /* ************************* */
@@ -278,7 +271,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     m_choice_scalar1->Bind(wxEVT_CHOICE, &MrControlDialog::OnScalarChanged, this);
     m_choice_scalar2->Bind(wxEVT_CHOICE, &MrControlDialog::OnScalarChanged, this);
-    m_btn_apply->Bind(wxEVT_BUTTON, &MrControlDialog::OnApplyVis, this);
+    m_choice_vector->Bind(wxEVT_CHOICE, &MrControlDialog::OnVisSelectionChanged, this);
+    m_chk_weather_code->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnVisSelectionChanged, this);
 
     m_btn_info->Bind(wxEVT_BUTTON, &MrControlDialog::OnInfo, this);
 }
@@ -435,9 +429,10 @@ void MrControlDialog::OnFetchTrack(wxCommandEvent& event)
 void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
 {
     RebuildScalarChoices();
+    OnVisSelectionChanged(event);
 }
 
-void MrControlDialog::OnApplyVis(wxCommandEvent& event)
+void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
 {
     if (!m_plugin) return;
 
@@ -460,7 +455,7 @@ void MrControlDialog::OnApplyVis(wxCommandEvent& event)
 
     params.weather_code = m_chk_weather_code->GetValue();
 
-    m_plugin->ApplyVis(params);
+    m_plugin->UpdateVis(params);
 }
 
 void MrControlDialog::OnInfo(wxCommandEvent& event)
@@ -789,7 +784,6 @@ void MrControlDialog::ToggleVisSection(bool is_enabled)
     m_choice_scalar2->Enable(is_enabled);
     m_choice_vector->Enable(is_enabled);
     m_chk_weather_code->Enable(is_enabled);
-    m_btn_apply->Enable(is_enabled);
 }
 
 void MrControlDialog::RebuildScalarChoices()
@@ -899,6 +893,8 @@ void MrControlDialog::ResetVisSelections()
     m_choice_scalar2->SetSelection(0);
     m_choice_vector->SetSelection(0);
     m_chk_weather_code->SetValue(false);
+
+    if (m_plugin) m_plugin->UpdateVis(VisParams());
 }
 
 void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)

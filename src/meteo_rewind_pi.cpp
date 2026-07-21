@@ -644,7 +644,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     }
 }
 
-void meteo_rewind_pi::ApplyVis(const VisParams& params)
+void meteo_rewind_pi::UpdateVis(const VisParams& params)
 {
     m_model.SetVisParams(params);
     

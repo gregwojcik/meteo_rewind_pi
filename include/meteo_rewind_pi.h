@@ -215,8 +215,8 @@ public:
     // Signals the worker thread to cancel after the current batch
     void CancelFetch();
 
-    // Applies visual parameters and refreshes chart
-    void ApplyVis(const VisParams& params);
+    // Updates visual parameters and refreshes chart
+    void UpdateVis(const VisParams& params);
 
     tpicons *m_ptpicons;
     bool     eventsEnabled;

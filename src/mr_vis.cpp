@@ -350,6 +350,19 @@ VisSegment PrepareVisSegment(PlugIn_ViewPort& vp, const std::vector<TrackPoint>&
 
 /* Rendering */
 
+VisColor GetFetchProgressColor(const TrackPoint& pt)
+{
+    bool has_data = pt.weather.has_value();
+    bool is_complete = pt.is_weather_complete;
+
+    // green = full data, all APIs
+    if (has_data && is_complete) return { 0, 255, 0, 255 };
+    // orange = partial data
+    if (has_data && !is_complete) return { 255, 224, 0, 255 };
+    // red = no data, no fetch or all APIs failed
+    return { 255, 0, 0, 255 };
+}
+
 void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
 {
     GLfloat line_range[2] = { 1.0, 1.0 };
@@ -445,14 +458,11 @@ void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& par
             glBegin(GL_POINTS);
 
             for (size_t i = 0; i < pts.size(); i++) {
-                if (pts[i].weather.has_value()) {
-                    glColor4ub(255, 0, 0, 200);
-                    wxPoint pp;
-                    GetCanvasPixLL(&vp, &pp, pts[i].lat, pts[i].lon);
-                    glVertex2i(pp.x, pp.y);
-                }
-                else if (pts[i].is_relevant) {
-                    glColor4ub(0, 0, 0, 255);
+                if (!pts[i].is_relevant) continue;
+
+                const VisColor col = GetFetchProgressColor(pts[i]);
+                glColor4ub(col.r, col.g, col.b, col.a);
+
                     wxPoint pp;
                     GetCanvasPixLL(&vp, &pp, pts[i].lat, pts[i].lon);
                     glVertex2i(pp.x, pp.y);
@@ -542,17 +552,14 @@ void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisP
         // no scalar selected = draw fetch progress points
         if (scalar == ScalarParam::None) {
             for (size_t i = 0; i < pts.size(); i++) {
+                if (!pts[i].is_relevant) continue;
 
-                if (pts[i].weather.has_value()) {
-                    dc.SetPen(wxPen(wxColour(255, 0, 0), 1));
-                    dc.SetBrush(wxBrush(wxColour(255, 0, 0)));
-                    wxPoint pp;
-                    GetCanvasPixLL(&vp, &pp, pts[i].lat, pts[i].lon);
-                    dc.DrawCircle(pp, 2);
-                }
-                else if (pts[i].is_relevant) {
-                    dc.SetPen(wxPen(wxColour(0, 0, 0), 1));
-                    dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
+                const VisColor col = GetFetchProgressColor(pts[i]);
+                const wxColour wx_col(col.r, col.g, col.b, col.a);
+
+                dc.SetPen(wxPen(wx_col, 1));
+                dc.SetBrush(wxBrush(wx_col));
+
                     wxPoint pp;
                     GetCanvasPixLL(&vp, &pp, pts[i].lat, pts[i].lon);
                     dc.DrawCircle(pp, 2);

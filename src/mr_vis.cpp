@@ -27,6 +27,8 @@ namespace {
 constexpr int GL_VIS_LINE_WIDTH = 10;
 constexpr int DC_VIS_LINE_WIDTH = 7;
 constexpr int VIS_LINE_UNDERLAY_WIDTH = 4;
+constexpr int VIS_MARKER_CENTER_WIDTH = 6;
+constexpr int VIS_MARKER_BORDER_WIDTH = 3;
 
 constexpr VisGradient TEMPERATURE_GRADIENT[] = {
     { -70.0,  { 115,  70, 105, 255 } },
@@ -412,6 +414,83 @@ wxPen CreateVisPen(const wxColour& color, int width)
     return pen;
 }
 
+void DrawTrackMarkersGL(PlugIn_ViewPort& vp, const Track& track, GLfloat track_width)
+{
+    if (track.segments.empty()) return;
+
+    const auto& first_pt = track.segments.front().points.front();
+    const auto& last_pt = track.segments.back().points.back();
+
+    wxPoint2DDouble first_px;
+    wxPoint2DDouble last_px;
+    GetDoubleCanvasPixLL(&vp, &first_px, first_pt.lat, first_pt.lon);
+    GetDoubleCanvasPixLL(&vp, &last_px, last_pt.lat, last_pt.lon);
+
+    const GLfloat center_size = track_width + static_cast<GLfloat>(VIS_MARKER_CENTER_WIDTH);
+    const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_MARKER_BORDER_WIDTH * 2);
+
+    const auto draw_marker_point = [](const wxPoint2DDouble& px, GLfloat size, GLubyte color) {
+        glPointSize(size);
+        glColor4ub(color, color, color, 255);
+
+        glBegin(GL_POINTS);
+        glVertex2f(static_cast<GLfloat>(px.m_x), static_cast<GLfloat>(px.m_y));
+        glEnd();
+    };
+
+    // draw start marker (circle)
+#ifndef __OCPN__ANDROID__
+    glEnable(GL_POINT_SMOOTH);
+#endif
+    draw_marker_point(first_px, border_size, 0);
+    draw_marker_point(first_px, center_size, 255);
+
+    // draw end marker (square)
+#ifndef __OCPN__ANDROID__
+    glDisable(GL_POINT_SMOOTH);
+#endif
+    draw_marker_point(last_px, border_size, 0);
+    draw_marker_point(last_px, center_size, 255);
+
+#ifndef __OCPN__ANDROID__
+    glEnable(GL_POINT_SMOOTH);
+#endif
+}
+
+void DrawTrackMarkersDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, int track_width)
+{
+    if (track.segments.empty()) return;
+
+    const auto& first_pt = track.segments.front().points.front();
+    const auto& last_pt = track.segments.back().points.back();
+
+    wxPoint first_px;
+    wxPoint last_px;
+    GetCanvasPixLL(&vp, &first_px, first_pt.lat, first_pt.lon);
+    GetCanvasPixLL(&vp, &last_px, last_pt.lat, last_pt.lon);
+
+    const int center_size = track_width + VIS_MARKER_CENTER_WIDTH;
+    const int border_size = center_size + (VIS_MARKER_BORDER_WIDTH * 2);
+
+    // draw start marker (circle)
+    dc.SetPen(wxPen(wxColour(0, 0, 0), 1));
+    dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
+    dc.DrawCircle(first_px, border_size / 2);
+
+    dc.SetPen(wxPen(wxColour(255, 255, 255), 1));
+    dc.SetBrush(wxBrush(wxColour(255, 255, 255)));
+    dc.DrawCircle(first_px, center_size / 2);
+
+    // draw end marker (square)
+    dc.SetPen(wxPen(wxColour(0, 0, 0), 1));
+    dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
+    dc.DrawRectangle(last_px.x - (border_size / 2), last_px.y - (border_size / 2), border_size, border_size);
+
+    dc.SetPen(wxPen(wxColour(255, 255, 255), 1));
+    dc.SetBrush(wxBrush(wxColour(255, 255, 255)));
+    dc.DrawRectangle(last_px.x - (center_size / 2), last_px.y - (center_size / 2), center_size, center_size);
+}
+
 } // namespace
 
 void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
@@ -435,6 +514,12 @@ void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& par
     GLfloat gl_vis_width = 1.0;
     GLfloat gl_und_width = 1.0;
     GetGLVisWidths(gl_vis_width, gl_und_width);
+
+    // draw track endpoints below all layers
+    GLfloat marker_track_width = gl_vis_width;
+
+    DrawTrackMarkersGL(vp, track, marker_track_width);
+    glPointSize(5.0);
 
     /* Track segments */
     for (const auto& segment : track.segments) {
@@ -544,6 +629,11 @@ void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisP
     const ScalarParam scalar = params.scalar1;
     constexpr int vis_width = DC_VIS_LINE_WIDTH;
     constexpr int no_data_width = (vis_width + 1) / 2;
+
+    // draw track endpoints below all layers
+    int marker_track_width = vis_width;
+
+    DrawTrackMarkersDC(dc, vp, track, marker_track_width);
 
     /* Track segments */
     for (const auto& segment : track.segments) {

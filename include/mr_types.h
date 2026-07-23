@@ -1,6 +1,7 @@
 #ifndef MR_TYPES_H
 #define MR_TYPES_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
@@ -340,12 +341,17 @@ struct VisGradient {
     VisColor color = { 255, 255, 255, 255 };
 };
 
-// `VisPoint` - visualization data for a single track point (for now only primary scalar, add next fields here for second, vector and wc)
+// `VisPoint` - visualization data for a single track point
 struct VisPoint {
-    int      x = 0;
-    int      y = 0;
-    double   value = std::numeric_limits<double>::quiet_NaN();
-    VisColor color = { 255, 255, 255, 255 };
+    double x = 0.0;
+    double y = 0.0;
+    double normal_x = 0.0;
+    double normal_y = 0.0;
+
+    std::array<VisColor, 2> colors = {
+        VisColor{ 255, 255, 255, 255 },
+        VisColor{ 255, 255, 255, 255 }
+    };
 };
 
 // `VisRange` - continuous range of points with given data availability
@@ -358,7 +364,7 @@ struct VisRange {
 // `VisSegment` - points and their ranges for visualization
 struct VisSegment {
     std::vector<VisPoint> points;
-    std::vector<VisRange> ranges;
+    std::array<std::vector<VisRange>, 2> ranges;
 };
 
 // `VisParamDef` - definition entry for a visualization parameter

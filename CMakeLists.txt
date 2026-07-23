@@ -71,8 +71,8 @@ set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind s
 
 set(VERSION_MAJOR "0")
 set(VERSION_MINOR "26")
-set(VERSION_PATCH "4")
-set(VERSION_TWEAK "2")
+set(VERSION_PATCH "5")
+set(VERSION_TWEAK "1")
 set(VERSION_DATE "20/07/2026") # DD/MM/YYYY format
 set(OCPN_MIN_VERSION "ov58")
 

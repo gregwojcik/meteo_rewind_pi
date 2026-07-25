@@ -529,7 +529,7 @@ void DrawTrackMarkersDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, int t
 
 } // namespace
 
-void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
     /* OpenGL setup */
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -696,7 +696,7 @@ void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& par
     glPopAttrib();
 }
 
-void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
     /* Rendering setup */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };

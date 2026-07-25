@@ -138,6 +138,7 @@ std::cout << x  << std::endl ; } while (0)
 #include <vector>
 
 #include "mr_model.h"
+#include "mr_vis.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
 #include "mr_file_parser.h"
@@ -252,8 +253,9 @@ private:
 
     MrFileParser     m_file_parser;
     MrWeatherFetcher m_fetcher;
-
     wxEvtHandler*    m_worker_handler = nullptr;
+
+    MrVis            m_vis;
 
     double  m_cursor_lat;
     double  m_cursor_lon;

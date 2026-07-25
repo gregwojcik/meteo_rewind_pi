@@ -58,7 +58,6 @@
 #include "mr_file_parser.h"
 #include "mr_control_dialog.h"
 #include "mr_utils.h"
-#include "mr_vis.h"
 
 #ifndef DECL_EXP
 #ifdef __WXMSW__
@@ -387,7 +386,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
-    RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams());
+    m_vis.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams());
 
     return true;
 }
@@ -398,7 +397,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
-    RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams());
+    m_vis.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams());
 
     return true;
 }

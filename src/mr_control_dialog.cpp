@@ -35,8 +35,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_choice_scalar2(nullptr),
       m_choice_vector(nullptr),
       m_chk_weather_code(nullptr),
-      m_btn_save(nullptr),
-      m_btn_load(nullptr),
       m_btn_info(nullptr),
       m_btn_export(nullptr)
 {
@@ -198,16 +196,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     /* SECTION 4 - Actions       */
     /* ************************* */
     wxStaticBoxSizer* actions_sizer = new wxStaticBoxSizer(wxVERTICAL, this, wxT("Additional Actions"));
-    wxGridSizer* actions_grid = new wxGridSizer(2, 2, 6, 6);
+    wxGridSizer* actions_grid = new wxGridSizer(1, 2, 6, 6);
 
-    // `Save`, `Load`, `Export` and `Info` buttons
+    // `Export` and `Info` buttons
     {
-        m_btn_save = new wxButton(this, wxID_ANY, wxT("Save to File"));
-        m_btn_save->Enable(false); // temporary
-
-        m_btn_load = new wxButton(this, wxID_ANY, wxT("Load from File"));
-        m_btn_load->Enable(false); // temporary
-
         m_btn_export = new wxButton(this, wxID_ANY, wxT("Export to GPX"));
         m_btn_export->Enable(false);
 
@@ -215,8 +207,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     }
 
     /* Add buttons to actions grid */
-    actions_grid->Add(m_btn_save, 1, wxEXPAND);
-    actions_grid->Add(m_btn_load, 1, wxEXPAND);
     actions_grid->Add(m_btn_export, 1, wxEXPAND);
     actions_grid->Add(m_btn_info, 1, wxEXPAND);
 

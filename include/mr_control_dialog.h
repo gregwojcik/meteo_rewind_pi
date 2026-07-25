@@ -67,8 +67,6 @@ private:
     wxCheckBox* m_chk_weather_code;
 
     // Section 4 - Actions
-    wxButton* m_btn_save;
-    wxButton* m_btn_load;
     wxButton* m_btn_export;
     wxButton* m_btn_info;
 

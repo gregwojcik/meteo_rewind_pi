@@ -348,10 +348,7 @@ struct VisPoint {
     double normal_x = 0.0;
     double normal_y = 0.0;
 
-    std::array<VisColor, 2> colors = {
-        VisColor{ 255, 255, 255, 255 },
-        VisColor{ 255, 255, 255, 255 }
-    };
+    std::array<VisColor, 2> colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
 };
 
 // `VisRange` - continuous range of points with given data availability
@@ -361,10 +358,18 @@ struct VisRange {
     bool   has_data  = false;
 };
 
-// `VisSegment` - points and their ranges for visualization
+// `VisSegment` - main vis data structure; corresponds to single track segment
 struct VisSegment {
+
+    // ordered list of points for render
     std::vector<VisPoint> points;
-    std::array<std::vector<VisRange>, 2> ranges;
+
+    // list of continuous ranges for each scalar param
+    std::array<std::vector<VisRange>, 2> scalar_ranges;
+
+    // min and max vals for each scalar param, used for legend
+    std::array<double, 2> scalar_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
+    std::array<double, 2> scalar_max_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
 };
 
 // `VisParamDef` - definition entry for a visualization parameter
@@ -379,8 +384,8 @@ struct VisParamDef {
 inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
     { ScalarParam::None,                 wxT("(None)"),                 ApiSource::Any    },
     { ScalarParam::Temperature,          wxT("Temperature"),            ApiSource::Basic  },
-    { ScalarParam::WindSpeed,             wxT("Wind Speed"),             ApiSource::Basic  },
-    { ScalarParam::WindGusts,             wxT("Wind Gusts"),             ApiSource::Basic  },
+    { ScalarParam::WindSpeed,            wxT("Wind Speed"),             ApiSource::Basic  },
+    { ScalarParam::WindGusts,            wxT("Wind Gusts"),             ApiSource::Basic  },
     { ScalarParam::SeaLevelPressure,     wxT("Sea Level Pressure"),     ApiSource::Basic  },
     { ScalarParam::CloudCover,           wxT("Cloud Cover"),            ApiSource::Basic  },
     { ScalarParam::Precipitation,        wxT("Precipitation"),          ApiSource::Basic  },

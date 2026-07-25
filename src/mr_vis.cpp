@@ -87,7 +87,6 @@ constexpr VisGradient PRECIPITATION_GRADIENT[] = {
     {  200.0, { 210,  49,   4, 255 } },
     {  320.0, { 122,   4,   3, 255 } },
     {  600.0, {  48,   0,   0, 255 } },
-    { 8000.0, {  24,   0,   0, 255 } },
 };
 
 constexpr VisGradient WIND_GRADIENT[] = {
@@ -182,6 +181,51 @@ VisColor InterpolateGradient(const VisGradient* gradient, std::size_t steps, dou
     return color;
 }
 
+const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
+{
+    switch (param) {
+        case ScalarParam::Temperature:
+            out_steps = std::size(TEMPERATURE_GRADIENT);
+            return TEMPERATURE_GRADIENT;
+
+        case ScalarParam::WindSpeed:
+        case ScalarParam::WindGusts:
+            out_steps = std::size(WIND_GRADIENT);
+            return WIND_GRADIENT;
+
+        case ScalarParam::SeaLevelPressure:
+            out_steps = std::size(PRESSURE_GRADIENT);
+            return PRESSURE_GRADIENT;
+
+        case ScalarParam::CloudCover:
+            out_steps = std::size(CLOUD_COVER_GRADIENT);
+            return CLOUD_COVER_GRADIENT;
+
+        case ScalarParam::Precipitation:
+            out_steps = std::size(PRECIPITATION_GRADIENT);
+            return PRECIPITATION_GRADIENT;
+
+        case ScalarParam::WaveHeight:
+        case ScalarParam::WindWaveHeight:
+        case ScalarParam::SwellWaveHeight:
+            out_steps = std::size(WAVE_HEIGHT_GRADIENT);
+            return WAVE_HEIGHT_GRADIENT;
+
+        case ScalarParam::WavePeriod:
+            // temporary reused wave-height gradient, TODO: create dedicated one
+            out_steps = std::size(WAVE_HEIGHT_GRADIENT);
+            return WAVE_HEIGHT_GRADIENT;
+
+        case ScalarParam::OceanCurrentVelocity:
+            out_steps = std::size(OCEAN_CURRENT_GRADIENT);
+            return OCEAN_CURRENT_GRADIENT;
+
+        default:
+            out_steps = 0;
+            return nullptr;
+    }
+}
+
 double GetScalarValue(const WeatherData& weather, ScalarParam param)
 {
     switch (param) {
@@ -225,38 +269,12 @@ double GetScalarValue(const WeatherData& weather, ScalarParam param)
 
 VisColor GetScalarColor(ScalarParam param, double value)
 {
-    switch (param) {
-        case ScalarParam::Temperature:
-            return InterpolateGradient(TEMPERATURE_GRADIENT, std::size(TEMPERATURE_GRADIENT), value);
+    std::size_t steps = 0;
+    const VisGradient* gradient = GetScalarGradient(param, steps);
 
-        case ScalarParam::WindSpeed:
-        case ScalarParam::WindGusts:
-            return InterpolateGradient(WIND_GRADIENT, std::size(WIND_GRADIENT), value);
+    if (!gradient) return { 255, 255, 255, 255 };
 
-        case ScalarParam::SeaLevelPressure:
-            return InterpolateGradient(PRESSURE_GRADIENT, std::size(PRESSURE_GRADIENT), value);
-
-        case ScalarParam::CloudCover:
-            return InterpolateGradient(CLOUD_COVER_GRADIENT, std::size(CLOUD_COVER_GRADIENT), value);
-
-        case ScalarParam::Precipitation:
-            return InterpolateGradient(PRECIPITATION_GRADIENT, std::size(PRECIPITATION_GRADIENT), value);
-
-        case ScalarParam::WaveHeight:
-        case ScalarParam::WindWaveHeight:
-        case ScalarParam::SwellWaveHeight:
-            return InterpolateGradient(WAVE_HEIGHT_GRADIENT, std::size(WAVE_HEIGHT_GRADIENT), value);
-
-        case ScalarParam::WavePeriod:
-            // temporary reused wave-height gradient, TODO: create dedicated one
-            return InterpolateGradient(WAVE_HEIGHT_GRADIENT, std::size(WAVE_HEIGHT_GRADIENT), value);
-
-        case ScalarParam::OceanCurrentVelocity:
-            return InterpolateGradient(OCEAN_CURRENT_GRADIENT, std::size(OCEAN_CURRENT_GRADIENT), value);
-
-        default:
-            return { 255, 255, 255, 255 };
-    }
+    return InterpolateGradient(gradient, steps, value);
 }
 
 bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
@@ -344,6 +362,15 @@ VisSegment PrepareVisSegment(PlugIn_ViewPort& vp, const std::vector<TrackPoint>&
             double curr_val = 0.0;
             const bool curr_val_ok = TryGetScalarValue(pts[i], scalar, curr_val);
 
+            // update scalar value range for legend
+            if (curr_val_ok) {
+                double& min_val = vis.scalar_min_vals[scalar_idx];
+                double& max_val = vis.scalar_max_vals[scalar_idx];
+
+                if ((!std::isfinite(min_val)) || (curr_val < min_val)) min_val = curr_val;
+                if ((!std::isfinite(max_val)) || (curr_val > max_val)) max_val = curr_val;
+            }
+
             // update vis point and edge when both neighboring relevant points has valid values
             if ((has_prev) && (prev_val_ok) && (curr_val_ok)) {
                 for (size_t j = prev_idx; j <= i; j++) {
@@ -375,12 +402,12 @@ VisSegment PrepareVisSegment(PlugIn_ViewPort& vp, const std::vector<TrackPoint>&
         for (size_t i = 1; i < edge_has_data.size(); i++) {
             if (edge_has_data[i] == has_data) continue;
 
-            vis.ranges[scalar_idx].push_back({ first_idx, i, has_data });
+            vis.scalar_ranges[scalar_idx].push_back({ first_idx, i, has_data });
             first_idx = i;
             has_data = edge_has_data[i];
         }
 
-        vis.ranges[scalar_idx].push_back({ first_idx, pts.size() - 1, has_data });
+        vis.scalar_ranges[scalar_idx].push_back({ first_idx, pts.size() - 1, has_data });
     }
 
     return vis;
@@ -653,7 +680,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::None) continue;
 
-                for (const auto& range : vis.ranges[scalar_idx]) {
+                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
 
                     draw_range(range, GL_LINE_STRIP, scalar_idx, false);
@@ -669,7 +696,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::None) continue;
 
-                for (const auto& range : vis.ranges[scalar_idx]) {
+                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
 
                     draw_range(range, GL_LINE_STRIP, scalar_idx, true);
@@ -785,7 +812,7 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::None) continue;
 
-                for (const auto& range : vis.ranges[scalar_idx]) {
+                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
 
                     for (size_t i = range.first_idx; i < range.last_idx; i++) {
@@ -802,7 +829,7 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::None) continue;
 
-                for (const auto& range : vis.ranges[scalar_idx]) {
+                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
 
                     for (size_t i = range.first_idx; i < range.last_idx; i++) {

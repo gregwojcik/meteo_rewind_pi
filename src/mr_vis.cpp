@@ -9,9 +9,14 @@
 #include <limits>
 
 #include <wx/brush.h>
+#include <wx/colour.h>
 #include <wx/dc.h>
 #include <wx/geometry.h>
 #include <wx/pen.h>
+#include <wx/font.h>
+#include <wx/numformatter.h>
+#include <wx/settings.h>
+#include <wx/string.h>
 
 #ifdef __OCPN__ANDROID__
 #include "qopengl.h"
@@ -25,12 +30,21 @@
 
 namespace {
 
+// Constants for track rendering
 constexpr int GL_VIS_LINE_WIDTH = 10;
 constexpr int DC_VIS_LINE_WIDTH = 7;
 constexpr int VIS_LINE_UNDERLAY_WIDTH = 4;
 constexpr int VIS_LINE_CENTER_WIDTH = 2;
 constexpr int VIS_MARKER_CENTER_WIDTH = 6;
 constexpr int VIS_MARKER_BORDER_WIDTH = 3;
+
+// Constants for legend rendering
+constexpr int VIS_LEGEND_BAR_WIDTH = 236;
+constexpr int VIS_LEGEND_BAR_HEIGHT = 16;
+constexpr int VIS_LEGEND_MARGIN = 16;
+constexpr int VIS_LEGEND_BOTTOM_MARGIN = 48;
+constexpr int VIS_LEGEND_FONT_SIZE = 12;
+constexpr int VIS_LEGEND_TITLE_GAP = 3;
 
 constexpr VisGradient TEMPERATURE_GRADIENT[] = {
     { -70.0,  { 115,  70, 105, 255 } },
@@ -226,6 +240,16 @@ const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
     }
 }
 
+VisColor GetScalarColor(ScalarParam param, double value)
+{
+    std::size_t steps = 0;
+    const VisGradient* gradient = GetScalarGradient(param, steps);
+
+    if (!gradient) return { 255, 255, 255, 255 };
+
+    return InterpolateGradient(gradient, steps, value);
+}
+
 double GetScalarValue(const WeatherData& weather, ScalarParam param)
 {
     switch (param) {
@@ -267,16 +291,6 @@ double GetScalarValue(const WeatherData& weather, ScalarParam param)
     }
 }
 
-VisColor GetScalarColor(ScalarParam param, double value)
-{
-    std::size_t steps = 0;
-    const VisGradient* gradient = GetScalarGradient(param, steps);
-
-    if (!gradient) return { 255, 255, 255, 255 };
-
-    return InterpolateGradient(gradient, steps, value);
-}
-
 bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
 {
     if (!pt.weather.has_value()) return false;
@@ -284,6 +298,95 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
     out_val = GetScalarValue(pt.weather.value(), param);
 
     return std::isfinite(out_val);
+}
+
+size_t GetScalarCount(const std::array<ScalarParam, 2>& scalars)
+{
+    return (scalars[0] != ScalarParam::None) + (scalars[1] != ScalarParam::None);
+}
+
+/* Legend */
+
+// Takes scalar param; returns its label for UI
+wxString GetScalarLabel(ScalarParam param)
+{
+    for (const auto& def : SCALAR_PARAMS) {
+        if (def.id == param) return def.label;
+    }
+
+    return wxEmptyString;
+}
+
+// Takes scalar param; returns its unit for UI
+wxString GetScalarUnit(ScalarParam param)
+{
+    switch (param) {
+        case ScalarParam::Temperature:
+            return wxString::Format(wxT("%cC"), 0x00B0);
+
+        case ScalarParam::WindSpeed:
+        case ScalarParam::WindGusts:
+        case ScalarParam::OceanCurrentVelocity:
+            return wxT("kt");
+
+        case ScalarParam::SeaLevelPressure:
+            return wxT("hPa");
+
+        case ScalarParam::CloudCover:
+            return wxT("%");
+
+        case ScalarParam::Precipitation:
+            return wxT("mm");
+
+        case ScalarParam::WaveHeight:
+        case ScalarParam::WindWaveHeight:
+        case ScalarParam::SwellWaveHeight:
+            return wxT("m");
+
+        case ScalarParam::WavePeriod:
+            return wxT("s");
+
+        default:
+            return wxEmptyString;
+    }
+}
+
+// Takes scalar param, its index and total count; returns legend title for this scalar
+wxString GetLegendTitle(ScalarParam param, size_t scalar_idx, size_t scalar_count)
+{
+    const wxString label = GetScalarLabel(param);
+    const wxString unit = GetScalarUnit(param);
+    const wxString side = (scalar_idx == 0) ? wxT("Left") : wxT("Right");
+
+    if (scalar_count == 2) return wxString::Format(wxT("%s - %s [%s]"), side, label, unit);
+
+    return wxString::Format(wxT("%s [%s]"), label, unit);
+}
+
+// Takes scalar value, returns its label for legeng (formats, removes trailing zeroes)
+wxString GetLegendLabel(double value)
+{
+    return wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
+}
+
+// Takes current VisSegment and its min/max vals; updates global min/max vals for each scalar
+void UpdateLegendValues(const VisSegment& vis, std::array<double, 2>& track_min_vals, std::array<double, 2>& track_max_vals)
+{
+    for (size_t scalar_idx = 0; scalar_idx < track_min_vals.size(); scalar_idx++) {
+        const double segment_min = vis.scalar_min_vals[scalar_idx];
+        const double segment_max = vis.scalar_max_vals[scalar_idx];
+
+        // NaN means that no valid value has been collected yet
+        if (!std::isfinite(segment_min)) continue;
+
+        if ((!std::isfinite(track_min_vals[scalar_idx])) || (segment_min < track_min_vals[scalar_idx])) {
+            track_min_vals[scalar_idx] = segment_min;
+        }
+
+        if ((!std::isfinite(track_max_vals[scalar_idx])) || (segment_max > track_max_vals[scalar_idx])) {
+            track_max_vals[scalar_idx] = segment_max;
+        }
+    }
 }
 
 /* Track Samples */
@@ -570,7 +673,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
 
     // get selected scalar parameters
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-    const size_t scalar_count = ((scalars[0] != ScalarParam::None) ? 1 : 0) + ((scalars[1] != ScalarParam::None) ? 1 : 0);
+    const size_t scalar_count = GetScalarCount(scalars);
 
     // get supported line and point widths
     GLfloat gl_vis_width = 1.0;
@@ -593,6 +696,10 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
 
     DrawTrackMarkersGL(vp, track, marker_track_width);
     glPointSize(5.0);
+
+    /* Legend data */
+    std::array<double, 2> track_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
+    std::array<double, 2> track_max_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
 
     /* Track segments */
     for (const auto& segment : track.segments) {
@@ -632,6 +739,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
 
         // prepare vis segment with points and ranges for rendering
         const VisSegment vis = PrepareVisSegment(vp, pts, scalars);
+        UpdateLegendValues(vis, track_min_vals, track_max_vals);
 
         // draw prepared range; use stored colors for the gradient
         const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool use_colors) {
@@ -720,6 +828,9 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
         }
     }
 
+    // draw legend at the end of renderer; uses min/max collected from all segments
+    RenderLegendGL(vp, scalars, track_min_vals, track_max_vals);
+
     glPopAttrib();
 }
 
@@ -727,7 +838,7 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
 {
     /* Rendering setup */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-    const size_t scalar_count = ((scalars[0] != ScalarParam::None) ? 1 : 0) + ((scalars[1] != ScalarParam::None) ? 1 : 0);
+    const size_t scalar_count = GetScalarCount(scalars);
 
     constexpr int vis_width = DC_VIS_LINE_WIDTH;
 
@@ -746,6 +857,10 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
     }
 
     DrawTrackMarkersDC(dc, vp, track, marker_track_width);
+
+    /* Legend data */
+    std::array<double, 2> track_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
+    std::array<double, 2> track_max_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
 
     /* Track segments */
     for (const auto& segment : track.segments) {
@@ -781,6 +896,7 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
 
         // prepare vis segment with points and ranges for rendering
         const VisSegment vis = PrepareVisSegment(vp, pts, scalars);
+        UpdateLegendValues(vis, track_min_vals, track_max_vals);
 
         // get the point shifted to the selected scalar side
         const auto get_offset_pt = [&](const VisPoint& pt, size_t scalar_idx) {
@@ -860,5 +976,201 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
             draw_gradient();
             draw_center_line();
         }
+    }
+
+    // draw legend at the end of renderer; uses min/max collected from all segments
+    RenderLegendDC(dc, vp, scalars, track_min_vals, track_max_vals);
+}
+
+// Renderer for the legend in GL; called in RenderTrackGL; draws legend for each selected scalar param
+// For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale; uses TexFontPI to draw text
+void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals)
+{
+    // get scalar count; if none, skip legend rendering
+    const size_t scalar_count = GetScalarCount(scalars);
+    if (scalar_count == 0) return;
+
+    /* Legend Setup */
+
+    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
+
+    wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
+    font.SetPointSize(static_cast<int>(std::lround(VIS_LEGEND_FONT_SIZE * scale)));
+
+    m_gl_font.Build(font);
+
+    wxColour text_col(0, 0, 0);
+    m_gl_font.SetColor(text_col);
+
+    int font_height = 0;
+    m_gl_font.GetTextExtent(wxT("Ag"), nullptr, &font_height);
+
+    const int bar_width = static_cast<int>(std::lround(VIS_LEGEND_BAR_WIDTH * scale));
+    const int bar_height = static_cast<int>(std::lround(VIS_LEGEND_BAR_HEIGHT * scale));
+    const int margin = static_cast<int>(std::lround(VIS_LEGEND_MARGIN * scale));
+    const int bottom_margin = static_cast<int>(std::lround(VIS_LEGEND_BOTTOM_MARGIN * scale));
+    const int title_gap = static_cast<int>(std::lround(VIS_LEGEND_TITLE_GAP * scale));
+    const int entry_height = (font_height * 2) + bar_height + margin + title_gap;
+
+    // current legend entry position (x, y)
+    int entry_x = vp.pix_width - margin - bar_width;
+    int entry_y = vp.pix_height - bottom_margin - (entry_height * static_cast<int>(scalar_count));
+
+    // draw text with TexFontPI (alternative to wxDC for OpenGL)
+    const auto draw_text = [&](const wxString& text, int x, int y) {
+        glEnable(GL_TEXTURE_2D);
+        glColor4ub(0, 0, 0, 255);
+        m_gl_font.RenderString(text, x, y);
+        glDisable(GL_TEXTURE_2D);
+    };
+
+    /* Legend Render */
+
+    for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
+
+        // take scalar; skip if None
+        const ScalarParam scalar = scalars[scalar_idx];
+        if (scalar == ScalarParam::None) continue;
+
+        const int bar_y = entry_y + font_height + title_gap;
+        const int label_y = bar_y + bar_height;
+
+        // draw legend title
+        draw_text(GetLegendTitle(scalar, scalar_idx, scalar_count), entry_x, entry_y);
+
+        // fallback when no data is available for selected scalar; draws white rect with "NO DATA" label
+        if (!std::isfinite(track_min_vals[scalar_idx])) {
+            glColor4ub(255, 255, 255, 255);
+            glBegin(GL_QUAD_STRIP);
+            glVertex2i(entry_x, bar_y);
+            glVertex2i(entry_x, bar_y + bar_height);
+            glVertex2i(entry_x + bar_width, bar_y);
+            glVertex2i(entry_x + bar_width, bar_y + bar_height);
+            glEnd();
+
+            const wxString no_data_label = wxT("NO DATA");
+            int no_data_width = 0;
+            int no_data_height = 0;
+            m_gl_font.GetTextExtent(no_data_label, &no_data_width, &no_data_height);
+
+            const int no_data_y = bar_y + ((bar_height - no_data_height) / 2) + static_cast<int>(std::lround(2.0 * scale));
+            draw_text(no_data_label, entry_x + ((bar_width - no_data_width) / 2), no_data_y);
+
+            entry_y += entry_height;
+            continue;
+        }
+
+        const double range_min = track_min_vals[scalar_idx];
+        const double range_max = track_max_vals[scalar_idx];
+
+        // draw continuous gradient; calculate color for each bar pixel
+        glBegin(GL_QUAD_STRIP);
+        for (int x = 0; x <= bar_width; x++) {
+            const double frac = static_cast<double>(x) / static_cast<double>(bar_width);
+            const VisColor col = GetScalarColor(scalar, InterpolateLinear(range_min, range_max, frac));
+
+            glColor4ub(col.r, col.g, col.b, col.a);
+            glVertex2i(entry_x + x, bar_y);
+            glVertex2i(entry_x + x, bar_y + bar_height);
+        }
+        glEnd();
+
+        // draw min/max labels
+        const wxString min_label = GetLegendLabel(range_min);
+        const wxString max_label = GetLegendLabel(range_max);
+        int max_label_width = 0;
+        m_gl_font.GetTextExtent(max_label, &max_label_width, nullptr);
+
+        draw_text(min_label, entry_x, label_y);
+        draw_text(max_label, entry_x + bar_width - max_label_width, label_y);
+
+        entry_y += entry_height;
+    }
+}
+
+// Renderer for the legend in DC; called in RenderTrackDC; draws legend for each selected scalar param
+// For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale
+void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals)
+{
+    // get scalar count; if none, skip legend rendering
+    const size_t scalar_count = GetScalarCount(scalars);
+    if (scalar_count == 0) return;
+
+    /* Legend Setup */
+
+    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
+
+    wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
+    font.SetPointSize(static_cast<int>(std::lround(VIS_LEGEND_FONT_SIZE * scale)));
+
+    dc.SetFont(font);
+    dc.SetTextForeground(wxColour(0, 0, 0));
+
+    wxCoord font_height = 0;
+    dc.GetTextExtent(wxT("Ag"), nullptr, &font_height);
+
+    const int bar_width = static_cast<int>(std::lround(VIS_LEGEND_BAR_WIDTH * scale));
+    const int bar_height = static_cast<int>(std::lround(VIS_LEGEND_BAR_HEIGHT * scale));
+    const int margin = static_cast<int>(std::lround(VIS_LEGEND_MARGIN * scale));
+    const int bottom_margin = static_cast<int>(std::lround(VIS_LEGEND_BOTTOM_MARGIN * scale));
+    const int title_gap = static_cast<int>(std::lround(VIS_LEGEND_TITLE_GAP * scale));
+    const int entry_height = (font_height * 2) + bar_height + margin + title_gap;
+
+    // current legend entry position (x, y)
+    int entry_x = vp.pix_width - margin - bar_width;
+    int entry_y = vp.pix_height - bottom_margin - (entry_height * static_cast<int>(scalar_count));
+
+    /* Legend Render */
+
+    for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
+
+        // take scalar; skip if None
+        const ScalarParam scalar = scalars[scalar_idx];
+        if (scalar == ScalarParam::None) continue;
+
+        const int bar_y = entry_y + font_height + title_gap;
+        const int label_y = bar_y + bar_height;
+
+        // draw legend title
+        dc.DrawText(GetLegendTitle(scalar, scalar_idx, scalar_count), entry_x, entry_y);
+
+        // fallback when no data is available for selected scalar; draws white rect with "NO DATA" label
+        if (!std::isfinite(track_min_vals[scalar_idx])) {
+            dc.SetPen(wxPen(wxColour(255, 255, 255), 1));
+            dc.SetBrush(wxBrush(wxColour(255, 255, 255)));
+            dc.DrawRectangle(entry_x, bar_y, bar_width, bar_height);
+
+            const wxString no_data_label = wxT("NO DATA");
+            wxCoord no_data_width = 0;
+            wxCoord no_data_height = 0;
+            dc.GetTextExtent(no_data_label, &no_data_width, &no_data_height);
+            dc.DrawText(no_data_label, entry_x + ((bar_width - no_data_width) / 2), bar_y + ((bar_height - no_data_height) / 2));
+
+            entry_y += entry_height;
+            continue;
+        }
+
+        const double range_min = track_min_vals[scalar_idx];
+        const double range_max = track_max_vals[scalar_idx];
+
+        // draw continuous gradient; calculate color for each bar pixel
+        for (int x = 0; x < bar_width; x++) {
+            const double frac = static_cast<double>(x) / static_cast<double>(bar_width - 1);
+            const VisColor col = GetScalarColor(scalar, InterpolateLinear(range_min, range_max, frac));
+
+            dc.SetPen(wxPen(wxColour(col.r, col.g, col.b, col.a), 1));
+            dc.DrawLine(entry_x + x, bar_y, entry_x + x, bar_y + bar_height - 1);
+        }
+
+        // draw min/max labels
+        const wxString min_label = GetLegendLabel(range_min);
+        const wxString max_label = GetLegendLabel(range_max);
+        wxCoord max_label_width = 0;
+        dc.GetTextExtent(max_label, &max_label_width, nullptr);
+
+        dc.DrawText(min_label, entry_x, label_y);
+        dc.DrawText(max_label, entry_x + bar_width - max_label_width, label_y);
+
+        entry_y += entry_height;
     }
 }

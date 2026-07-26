@@ -72,7 +72,7 @@ set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind s
 set(VERSION_MAJOR "0")
 set(VERSION_MINOR "26")
 set(VERSION_PATCH "5")
-set(VERSION_TWEAK "1")
+set(VERSION_TWEAK "2")
 set(VERSION_DATE "20/07/2026") # DD/MM/YYYY format
 set(OCPN_MIN_VERSION "ov58")
 
@@ -257,6 +257,10 @@ include_directories(BEFORE ${PROJECT_SOURCE_DIR}/include)
 # ==============================================================
 
 target_sources(${PACKAGE_NAME} PUBLIC ${SRC})
+
+# TexFontPI
+target_sources(${PACKAGE_NAME} PRIVATE opencpn-libs/plugin_dc/dc_utils/src/TexFont.cpp)
+target_include_directories(${PACKAGE_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/opencpn-libs/plugin_dc/dc_utils/include)
 
 # ==============================================================
 

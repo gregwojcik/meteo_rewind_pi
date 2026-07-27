@@ -37,6 +37,7 @@ constexpr int VIS_LINE_UNDERLAY_WIDTH = 4;
 constexpr int VIS_LINE_CENTER_WIDTH = 2;
 constexpr int VIS_MARKER_CENTER_WIDTH = 6;
 constexpr int VIS_MARKER_BORDER_WIDTH = 3;
+constexpr int VIS_VECTOR_SPACING = 32;
 
 // Constants for legend rendering
 constexpr int VIS_LEGEND_BAR_WIDTH = 236;
@@ -300,9 +301,61 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
     return std::isfinite(out_val);
 }
 
+/* Track Samples */
+
+double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx)
+{
+    // calculate time-based interpolation fraction between two relevant weather samples
+    const double first_to_last_timespan = std::difftime(points[last_idx].timestamp, points[first_idx].timestamp);
+    const double first_to_point_timespan = std::difftime(points[point_idx].timestamp, points[first_idx].timestamp);
+
+    return first_to_point_timespan / first_to_last_timespan;
+}
+
 size_t GetScalarCount(const std::array<ScalarParam, 2>& scalars)
 {
     return (scalars[0] != ScalarParam::None) + (scalars[1] != ScalarParam::None);
+}
+
+/* Vector Params */
+
+bool TryGetVectorValue(const TrackPoint& pt, VectorParam param, double& out_val, double& out_dir)
+{
+    if (!pt.weather.has_value()) return false;
+
+    const auto& weather = pt.weather.value();
+
+    switch (param) {
+        case VectorParam::Wind:
+            out_val = ConvertSpeed(weather.wind_speed_10m, SpeedUnit::KMPH, SpeedUnit::KT);
+            out_dir = weather.wind_direction_10m;
+            break;
+
+        case VectorParam::Wave:
+            out_val = weather.wave_height;
+            out_dir = weather.wave_direction;
+            break;
+
+        case VectorParam::WindWave:
+            out_val = weather.wind_wave_height;
+            out_dir = weather.wind_wave_direction;
+            break;
+
+        case VectorParam::Swell:
+            out_val = weather.swell_wave_height;
+            out_dir = weather.swell_wave_direction;
+            break;
+
+        case VectorParam::OceanCurrent:
+            out_val = ConvertSpeed(weather.ocean_current_velocity, SpeedUnit::KMPH, SpeedUnit::KT);
+            out_dir = weather.ocean_current_direction;
+            break;
+
+        default:
+            return false;
+    }
+
+    return (std::isfinite(out_val)) && (std::isfinite(out_dir));
 }
 
 /* Legend */
@@ -369,153 +422,6 @@ wxString GetLegendLabel(double value)
     return wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
 }
 
-// Takes current VisSegment and its min/max vals; updates global min/max vals for each scalar
-void UpdateLegendValues(const VisSegment& vis, std::array<double, 2>& track_min_vals, std::array<double, 2>& track_max_vals)
-{
-    for (size_t scalar_idx = 0; scalar_idx < track_min_vals.size(); scalar_idx++) {
-        const double segment_min = vis.scalar_min_vals[scalar_idx];
-        const double segment_max = vis.scalar_max_vals[scalar_idx];
-
-        // NaN means that no valid value has been collected yet
-        if (!std::isfinite(segment_min)) continue;
-
-        if ((!std::isfinite(track_min_vals[scalar_idx])) || (segment_min < track_min_vals[scalar_idx])) {
-            track_min_vals[scalar_idx] = segment_min;
-        }
-
-        if ((!std::isfinite(track_max_vals[scalar_idx])) || (segment_max > track_max_vals[scalar_idx])) {
-            track_max_vals[scalar_idx] = segment_max;
-        }
-    }
-}
-
-/* Track Samples */
-
-double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx)
-{
-    // calculate time-based interpolation fraction between two relevant weather samples
-    const double first_to_last_timespan = std::difftime(points[last_idx].timestamp, points[first_idx].timestamp);
-    const double first_to_point_timespan = std::difftime(points[point_idx].timestamp, points[first_idx].timestamp);
-
-    return first_to_point_timespan / first_to_last_timespan;
-}
-
-VisSegment PrepareVisSegment(PlugIn_ViewPort& vp, const std::vector<TrackPoint>& pts, const std::array<ScalarParam, 2>& scalars)
-{
-    VisSegment vis;
-    vis.points.resize(pts.size());
-
-    // convert track points to screen coordinates
-    for (size_t i = 0; i < pts.size(); i++) {
-
-        wxPoint2DDouble pt;
-        GetDoubleCanvasPixLL(&vp, &pt, pts[i].lat, pts[i].lon);
-
-        vis.points[i].x = pt.m_x;
-        vis.points[i].y = pt.m_y;
-    }
-
-    // calculate normals for 2 scalar vis
-    if ((scalars[0] != ScalarParam::None) && (scalars[1] != ScalarParam::None)) {
-        for (size_t i = 0; i < vis.points.size(); i++) {
-
-            double dir_x = 0.0;
-            double dir_y = 0.0;
-
-            const auto add_direction = [&](const VisPoint& p0, const VisPoint& p1) {
-                const double diff_x = p1.x - p0.x;
-                const double diff_y = p1.y - p0.y;
-                const double len = std::hypot(diff_x, diff_y);
-
-                if (len == 0.0) return;
-
-                dir_x += diff_x / len;
-                dir_y += diff_y / len;
-            };
-
-            if (i > 0) add_direction(vis.points[i - 1], vis.points[i]);
-            if (i + 1 < vis.points.size()) add_direction(vis.points[i], vis.points[i + 1]);
-
-            const double len = std::hypot(dir_x, dir_y);
-            if (len == 0.0) continue;
-
-            // screen Y grows downwards; positive normal points to the left side of the track
-            vis.points[i].normal_x = dir_y / len;
-            vis.points[i].normal_y = -dir_x / len;
-        }
-    }
-
-    for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-        const ScalarParam scalar = scalars[scalar_idx];
-        if (scalar == ScalarParam::None) continue;
-
-        std::vector<bool> edge_has_data(pts.size() - 1, false);
-
-        bool has_prev = false;
-        bool prev_val_ok = false;
-        size_t prev_idx = 0;
-        double prev_val = 0.0;
-
-        // iterate over all relevant track points; get scalar value; interpolate between points; update vis points and edges
-        for (size_t i = 0; i < pts.size(); i++) {
-
-            if (!pts[i].is_relevant) continue;
-
-            // get the current relevant sample value
-            double curr_val = 0.0;
-            const bool curr_val_ok = TryGetScalarValue(pts[i], scalar, curr_val);
-
-            // update scalar value range for legend
-            if (curr_val_ok) {
-                double& min_val = vis.scalar_min_vals[scalar_idx];
-                double& max_val = vis.scalar_max_vals[scalar_idx];
-
-                if ((!std::isfinite(min_val)) || (curr_val < min_val)) min_val = curr_val;
-                if ((!std::isfinite(max_val)) || (curr_val > max_val)) max_val = curr_val;
-            }
-
-            // update vis point and edge when both neighboring relevant points has valid values
-            if ((has_prev) && (prev_val_ok) && (curr_val_ok)) {
-                for (size_t j = prev_idx; j <= i; j++) {
-
-                    // interpolate scalar value, get vis point value
-                    const double frac = GetTrackPointFraction(pts, prev_idx, i, j);
-                    const double val = InterpolateLinear(prev_val, curr_val, frac);
-
-                    // set vis point color
-                    vis.points[j].colors[scalar_idx] = GetScalarColor(scalar, val);
-                }
-
-                // mark every track edge with valid data
-                for (size_t j = prev_idx; j < i; j++) {
-                    edge_has_data[j] = true;
-                }
-            }
-
-            has_prev = true;
-            prev_val_ok = curr_val_ok;
-            prev_idx = i;
-            prev_val = curr_val;
-        }
-
-        size_t first_idx = 0;
-        bool has_data = edge_has_data[0];
-
-        // set vis ranges based on created edges for data availability
-        for (size_t i = 1; i < edge_has_data.size(); i++) {
-            if (edge_has_data[i] == has_data) continue;
-
-            vis.scalar_ranges[scalar_idx].push_back({ first_idx, i, has_data });
-            first_idx = i;
-            has_data = edge_has_data[i];
-        }
-
-        vis.scalar_ranges[scalar_idx].push_back({ first_idx, pts.size() - 1, has_data });
-    }
-
-    return vis;
-}
-
 /* Rendering */
 
 VisColor GetFetchProgressColor(const TrackPoint& pt)
@@ -580,27 +486,20 @@ wxPen CreateVisPen(const wxColour& color, int width)
     return pen;
 }
 
-void DrawTrackMarkersGL(PlugIn_ViewPort& vp, const Track& track, GLfloat track_width)
+void DrawTrackMarkersGL(const VisData& vis_data, GLfloat track_width)
 {
-    if (track.segments.empty()) return;
-
-    const auto& first_pt = track.segments.front().points.front();
-    const auto& last_pt = track.segments.back().points.back();
-
-    wxPoint2DDouble first_px;
-    wxPoint2DDouble last_px;
-    GetDoubleCanvasPixLL(&vp, &first_px, first_pt.lat, first_pt.lon);
-    GetDoubleCanvasPixLL(&vp, &last_px, last_pt.lat, last_pt.lon);
+    const auto& first_pt = vis_data.segments.front().points.front();
+    const auto& last_pt = vis_data.segments.back().points.back();
 
     const GLfloat center_size = track_width + static_cast<GLfloat>(VIS_MARKER_CENTER_WIDTH);
     const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_MARKER_BORDER_WIDTH * 2);
 
-    const auto draw_marker_point = [](const wxPoint2DDouble& px, GLfloat size, GLubyte color) {
+    const auto draw_marker_point = [](const VisPoint& pt, GLfloat size, GLubyte color) {
         glPointSize(size);
         glColor4ub(color, color, color, 255);
 
         glBegin(GL_POINTS);
-        glVertex2f(static_cast<GLfloat>(px.m_x), static_cast<GLfloat>(px.m_y));
+        glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
         glEnd();
     };
 
@@ -608,32 +507,27 @@ void DrawTrackMarkersGL(PlugIn_ViewPort& vp, const Track& track, GLfloat track_w
 #ifndef __OCPN__ANDROID__
     glEnable(GL_POINT_SMOOTH);
 #endif
-    draw_marker_point(first_px, border_size, 0);
-    draw_marker_point(first_px, center_size, 255);
+    draw_marker_point(first_pt, border_size, 0);
+    draw_marker_point(first_pt, center_size, 255);
 
     // draw end marker (square)
 #ifndef __OCPN__ANDROID__
     glDisable(GL_POINT_SMOOTH);
 #endif
-    draw_marker_point(last_px, border_size, 0);
-    draw_marker_point(last_px, center_size, 255);
+    draw_marker_point(last_pt, border_size, 0);
+    draw_marker_point(last_pt, center_size, 255);
 
 #ifndef __OCPN__ANDROID__
     glEnable(GL_POINT_SMOOTH);
 #endif
 }
 
-void DrawTrackMarkersDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, int track_width)
+void DrawTrackMarkersDC(wxDC& dc, const VisData& vis_data, int track_width)
 {
-    if (track.segments.empty()) return;
-
-    const auto& first_pt = track.segments.front().points.front();
-    const auto& last_pt = track.segments.back().points.back();
-
-    wxPoint first_px;
-    wxPoint last_px;
-    GetCanvasPixLL(&vp, &first_px, first_pt.lat, first_pt.lon);
-    GetCanvasPixLL(&vp, &last_px, last_pt.lat, last_pt.lon);
+    const auto& first_pt = vis_data.segments.front().points.front();
+    const auto& last_pt = vis_data.segments.back().points.back();
+    const wxPoint first_px(static_cast<int>(std::lround(first_pt.x)), static_cast<int>(std::lround(first_pt.y)));
+    const wxPoint last_px(static_cast<int>(std::lround(last_pt.x)), static_cast<int>(std::lround(last_pt.y)));
 
     const int center_size = track_width + VIS_MARKER_CENTER_WIDTH;
     const int border_size = center_size + (VIS_MARKER_BORDER_WIDTH * 2);
@@ -659,8 +553,295 @@ void DrawTrackMarkersDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, int t
 
 } // namespace
 
+/* Resets and initializes visualization data after track replacement
+
+ Takes:
+   - `const Track& track`
+
+ Updates:
+   - `m_vis_data` for the new track
+   - `m_is_scalar_valid`, `m_is_vector_valid`, `m_is_viewport_valid` to false
+*/
+void MrVis::ResetData(const Track& track)
+{
+    m_vis_data = VisData();
+    m_vis_data.segments.resize(track.segments.size());
+
+    // initialize point storage after track replacement
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        m_vis_data.segments[segment_idx].points.resize(track.segments[segment_idx].points.size());
+    }
+
+    m_is_scalar_valid = false;
+    m_is_vector_valid = false;
+    m_is_viewport_valid = false;
+}
+
+void MrVis::InvalidateScalar()
+{
+    m_is_scalar_valid = false;
+}
+
+void MrVis::InvalidateVector()
+{
+    m_is_vector_valid = false;
+    m_is_viewport_valid = false; // needed because `show_vector` flag relies on data availability
+}
+
+void MrVis::InvalidateViewport()
+{
+    m_is_viewport_valid = false;
+}
+
+/* Updates visualization data for rendering.
+
+ Takes:
+   - `PlugIn_ViewPort& vp`
+   - `const Track& track`
+   - `const VisParams& params`
+
+ Requests preparation of scalar, vector and viewport data if invalidated.
+*/
+void MrVis::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+{
+    if (!m_is_scalar_valid) PrepareScalarData(track, params);
+    if (!m_is_vector_valid) PrepareVectorData(track, params);
+    if (!m_is_viewport_valid) PrepareViewportData(vp, track, params);
+}
+
+/* Prepares scalar data for rendering.
+
+ Takes:
+   - `const Track& track`
+   - `const VisParams& params`
+
+ Updates:
+   - `scalar_min_vals`, `scalar_max_vals` for each scalar; required for legend
+   - `colors` for each track scalar and track point
+   - `scalar_ranges` for each scalar
+*/
+void MrVis::PrepareScalarData(const Track& track, const VisParams& params)
+{
+    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+
+    m_vis_data.scalar_min_vals = { nan, nan };
+    m_vis_data.scalar_max_vals = { nan, nan };
+
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& pts = track.segments[segment_idx].points;
+        auto& vis = m_vis_data.segments[segment_idx];
+
+        for (auto& pt : vis.points) {
+            pt.colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+        }
+
+        for (auto& ranges : vis.scalar_ranges) {
+            ranges.clear();
+        }
+
+        for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
+            const ScalarParam scalar = scalars[scalar_idx];
+            if (scalar == ScalarParam::None) continue;
+
+            std::vector<bool> edge_has_data(pts.size() - 1, false);
+
+            bool has_prev = false;
+            bool prev_val_ok = false;
+            size_t prev_idx = 0;
+            double prev_val = 0.0;
+
+            // iterate over all relevant track points; get scalar value; interpolate between points; update vis points and edges
+            for (size_t i = 0; i < pts.size(); i++) {
+                if (!pts[i].is_relevant) continue;
+
+                // get the current relevant sample value
+                double curr_val = 0.0;
+                const bool curr_val_ok = TryGetScalarValue(pts[i], scalar, curr_val);
+
+                // update scalar value range for legend
+                if (curr_val_ok) {
+                    double& min_val = m_vis_data.scalar_min_vals[scalar_idx];
+                    double& max_val = m_vis_data.scalar_max_vals[scalar_idx];
+
+                    if ((!std::isfinite(min_val)) || (curr_val < min_val)) min_val = curr_val;
+                    if ((!std::isfinite(max_val)) || (curr_val > max_val)) max_val = curr_val;
+                }
+
+                // update vis point and edge when both neighboring relevant points have valid values
+                if ((has_prev) && (prev_val_ok) && (curr_val_ok)) {
+                    for (size_t j = prev_idx; j <= i; j++) {
+                        // interpolate scalar value, get vis point value
+                        const double frac = GetTrackPointFraction(pts, prev_idx, i, j);
+                        const double val = InterpolateLinear(prev_val, curr_val, frac);
+
+                        // set vis point color
+                        vis.points[j].colors[scalar_idx] = GetScalarColor(scalar, val);
+                    }
+
+                    // mark every track edge with valid data
+                    for (size_t j = prev_idx; j < i; j++) {
+                        edge_has_data[j] = true;
+                    }
+                }
+
+                has_prev = true;
+                prev_val_ok = curr_val_ok;
+                prev_idx = i;
+                prev_val = curr_val;
+            }
+
+            size_t first_idx = 0;
+            bool has_data = edge_has_data[0];
+
+            // set vis ranges based on created edges for data availability
+            for (size_t i = 1; i < edge_has_data.size(); i++) {
+                if (edge_has_data[i] == has_data) continue;
+
+                vis.scalar_ranges[scalar_idx].push_back({ first_idx, i, has_data });
+                first_idx = i;
+                has_data = edge_has_data[i];
+            }
+
+            vis.scalar_ranges[scalar_idx].push_back({ first_idx, pts.size() - 1, has_data });
+        }
+    }
+
+    // mark scalar data as valid
+    m_is_scalar_valid = true;
+}
+
+/* Prepares vector data for rendering.
+
+ Takes:
+   - `const Track& track`
+   - `const VisParams& params`
+
+ Updates:
+   - `vector_val`, `vector_dir` for each track point
+*/
+void MrVis::PrepareVectorData(const Track& track, const VisParams& params)
+{
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& pts = track.segments[segment_idx].points;
+        auto& vis_pts = m_vis_data.segments[segment_idx].points;
+
+        for (size_t i = 0; i < pts.size(); i++) {
+            auto& vis_pt = vis_pts[i];
+            vis_pt.vector_val = nan;
+            vis_pt.vector_dir = nan;
+
+            if ((params.vector == VectorParam::None) || (!pts[i].is_relevant)) continue;
+
+            if (!TryGetVectorValue(pts[i], params.vector, vis_pt.vector_val, vis_pt.vector_dir)) {
+                vis_pt.vector_val = nan;
+                vis_pt.vector_dir = nan;
+            }
+        }
+    }
+
+    // mark vector data as valid
+    m_is_vector_valid = true;
+}
+
+/* Prepares viewport data for rendering.
+
+ Takes:
+   - `PlugIn_ViewPort& vp`
+   - `const Track& track`
+   - `const VisParams& params`
+
+ Updates:
+   - `x`, `y` screen coordinates for each track point
+   - `normal_x`, `normal_y` for each track point (only when 2 scalars selected)
+   - `show_vector` deduplication flag for each track point
+*/
+void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+{
+    /* Scalars */
+
+    const bool dual_scalar = (params.scalar1 != ScalarParam::None) && (params.scalar2 != ScalarParam::None);
+
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& pts = track.segments[segment_idx].points;
+        auto& vis_pts = m_vis_data.segments[segment_idx].points;
+
+        for (size_t i = 0; i < pts.size(); i++) {
+            wxPoint2DDouble pt;
+
+            // convert track points to screen coordinates
+            GetDoubleCanvasPixLL(&vp, &pt, pts[i].lat, pts[i].lon);
+
+            // init vis point with screen coords and default vals
+            vis_pts[i].x = pt.m_x;
+            vis_pts[i].y = pt.m_y;
+            vis_pts[i].normal_x = 0.0;
+            vis_pts[i].normal_y = 0.0;
+            vis_pts[i].show_vector = false;
+        }
+
+        if (!dual_scalar) continue;
+
+        // calculate normals only for 2 scalar vis
+        for (size_t i = 0; i < vis_pts.size(); i++) {
+            double dir_x = 0.0;
+            double dir_y = 0.0;
+
+            const auto add_direction = [&](const VisPoint& p0, const VisPoint& p1) {
+                const double diff_x = p1.x - p0.x;
+                const double diff_y = p1.y - p0.y;
+                const double len = std::hypot(diff_x, diff_y);
+
+                if (len == 0.0) return;
+
+                dir_x += diff_x / len;
+                dir_y += diff_y / len;
+            };
+
+            if (i > 0) add_direction(vis_pts[i - 1], vis_pts[i]);
+            if (i + 1 < vis_pts.size()) add_direction(vis_pts[i], vis_pts[i + 1]);
+
+            const double len = std::hypot(dir_x, dir_y);
+            if (len == 0.0) continue;
+
+            // screen Y grows downwards; positive normal points to the left side of the track
+            vis_pts[i].normal_x = dir_y / len;
+            vis_pts[i].normal_y = -dir_x / len;
+        }
+    }
+
+    /* Vector */
+
+    const double spacing = VIS_VECTOR_SPACING * GetOCPNGUIToolScaleFactor_PlugIn();
+    bool has_prev_vector = false;
+    double prev_x = 0.0;
+    double prev_y = 0.0;
+
+    // deduplicate valid vector samples in screen space
+    for (auto& segment : m_vis_data.segments) {
+        for (auto& pt : segment.points) {
+            if ((!std::isfinite(pt.vector_val)) || (!std::isfinite(pt.vector_dir))) continue;
+
+            const double distance = std::hypot(pt.x - prev_x, pt.y - prev_y);
+            if ((has_prev_vector) && (distance < spacing)) continue;
+
+            pt.show_vector = true;
+            has_prev_vector = true;
+            prev_x = pt.x;
+            prev_y = pt.y;
+        }
+    }
+
+    // mark viewport data as valid
+    m_is_viewport_valid = true;
+}
+
 void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
+    UpdateVisData(vp, track, params);
+
     /* OpenGL setup */
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
@@ -694,16 +875,13 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
         marker_track_width = gl_vis_width + (scalar_offsets[0] * 2.0);
     }
 
-    DrawTrackMarkersGL(vp, track, marker_track_width);
+    DrawTrackMarkersGL(m_vis_data, marker_track_width);
     glPointSize(5.0);
 
-    /* Legend data */
-    std::array<double, 2> track_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
-    std::array<double, 2> track_max_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
-
     /* Track segments */
-    for (const auto& segment : track.segments) {
-        const auto& pts = segment.points;
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& pts = track.segments[segment_idx].points;
+        const auto& vis = m_vis_data.segments[segment_idx];
 
         // no scalars: fetch progress points -> base track
         if (scalar_count == 0) {
@@ -715,9 +893,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
                 const VisColor col = GetFetchProgressColor(pts[i]);
                 glColor4ub(col.r, col.g, col.b, col.a);
 
-                wxPoint pp;
-                GetCanvasPixLL(&vp, &pp, pts[i].lat, pts[i].lon);
-                glVertex2i(pp.x, pp.y);
+                glVertex2f(static_cast<GLfloat>(vis.points[i].x), static_cast<GLfloat>(vis.points[i].y));
             }
 
             glEnd();
@@ -727,19 +903,13 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
 
             glBegin(GL_LINE_STRIP);
 
-            for (size_t i = 0; i < pts.size(); i++) {
-                wxPoint pt;
-                GetCanvasPixLL(&vp, &pt, pts[i].lat, pts[i].lon);
-                glVertex2i(pt.x, pt.y);
+            for (const auto& pt : vis.points) {
+                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
             }
 
             glEnd();
             continue;
         }
-
-        // prepare vis segment with points and ranges for rendering
-        const VisSegment vis = PrepareVisSegment(vp, pts, scalars);
-        UpdateLegendValues(vis, track_min_vals, track_max_vals);
 
         // draw prepared range; use stored colors for the gradient
         const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool use_colors) {
@@ -828,14 +998,16 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
         }
     }
 
-    // draw legend at the end of renderer; uses min/max collected from all segments
-    RenderLegendGL(vp, scalars, track_min_vals, track_max_vals);
+    // draw legend at the end of renderer
+    RenderLegendGL(vp, scalars, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
 
     glPopAttrib();
 }
 
 void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
+    UpdateVisData(vp, track, params);
+
     /* Rendering setup */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
     const size_t scalar_count = GetScalarCount(scalars);
@@ -856,15 +1028,12 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
         marker_track_width = (vis_width * 2) + VIS_LINE_CENTER_WIDTH;
     }
 
-    DrawTrackMarkersDC(dc, vp, track, marker_track_width);
-
-    /* Legend data */
-    std::array<double, 2> track_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
-    std::array<double, 2> track_max_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
+    DrawTrackMarkersDC(dc, m_vis_data, marker_track_width);
 
     /* Track segments */
-    for (const auto& segment : track.segments) {
-        const auto& pts = segment.points;
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& pts = track.segments[segment_idx].points;
+        const auto& vis = m_vis_data.segments[segment_idx];
 
         // no scalar selected = draw fetch progress points
         if (scalar_count == 0) {
@@ -877,26 +1046,22 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
                 dc.SetPen(wxPen(wx_col, 1));
                 dc.SetBrush(wxBrush(wx_col));
 
-                wxPoint pp;
-                GetCanvasPixLL(&vp, &pp, pts[i].lat, pts[i].lon);
-                dc.DrawCircle(pp, 2);
+                const auto& vis_pt = vis.points[i];
+                dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), 2);
             }
 
             dc.SetPen(CreateVisPen(wxColour(64, 64, 64, 255), 2));
 
-            for (size_t i = 0; i + 1 < pts.size(); i++) {
-                wxPoint p0, p1;
-                GetCanvasPixLL(&vp, &p0, pts[i].lat, pts[i].lon);
-                GetCanvasPixLL(&vp, &p1, pts[i + 1].lat, pts[i + 1].lon);
+            for (size_t i = 0; i + 1 < vis.points.size(); i++) {
+                const auto& vis_p0 = vis.points[i];
+                const auto& vis_p1 = vis.points[i + 1];
+                const wxPoint p0(static_cast<int>(std::lround(vis_p0.x)), static_cast<int>(std::lround(vis_p0.y)));
+                const wxPoint p1(static_cast<int>(std::lround(vis_p1.x)), static_cast<int>(std::lround(vis_p1.y)));
                 dc.DrawLine(p0, p1);
             }
 
             continue;
         }
-
-        // prepare vis segment with points and ranges for rendering
-        const VisSegment vis = PrepareVisSegment(vp, pts, scalars);
-        UpdateLegendValues(vis, track_min_vals, track_max_vals);
 
         // get the point shifted to the selected scalar side
         const auto get_offset_pt = [&](const VisPoint& pt, size_t scalar_idx) {
@@ -978,8 +1143,8 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
         }
     }
 
-    // draw legend at the end of renderer; uses min/max collected from all segments
-    RenderLegendDC(dc, vp, scalars, track_min_vals, track_max_vals);
+    // draw legend at the end of renderer
+    RenderLegendDC(dc, vp, scalars, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
 }
 
 // Renderer for the legend in GL; called in RenderTrackGL; draws legend for each selected scalar param

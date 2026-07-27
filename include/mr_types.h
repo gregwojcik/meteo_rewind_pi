@@ -343,31 +343,48 @@ struct VisGradient {
 
 // `VisPoint` - visualization data for a single track point
 struct VisPoint {
+
+    // scalar data; updated after scalar selection or track change
+    std::array<VisColor, 2> colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+
+    // vector data; updated after vector selection or track change
+    double vector_val = std::numeric_limits<double>::quiet_NaN();
+    double vector_dir = std::numeric_limits<double>::quiet_NaN();
+
+    // viewport data; updated after viewport change
     double x = 0.0;
     double y = 0.0;
     double normal_x = 0.0;
     double normal_y = 0.0;
 
-    std::array<VisColor, 2> colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+    // vector deduplication result; updated together with viewport data
+    bool show_vector = false;
 };
 
-// `VisRange` - continuous range of points with given data availability
+// `VisRange` - continuous range of points with given scalar data availability
 struct VisRange {
     size_t first_idx = 0;
     size_t last_idx  = 0;
     bool   has_data  = false;
 };
 
-// `VisSegment` - main vis data structure; corresponds to single track segment
+// `VisSegment` - prepared visualization data for one TrackSegment
 struct VisSegment {
 
-    // ordered list of points for render
+    // ordered list of points for rendering
     std::vector<VisPoint> points;
 
-    // list of continuous ranges for each scalar param
+    // scalar availability ranges for current scalars
     std::array<std::vector<VisRange>, 2> scalar_ranges;
+};
 
-    // min and max vals for each scalar param, used for legend
+// `VisData` - prepared visualization data for entire `Track`; updated after track, param selection or viewport change
+struct VisData {
+
+    // ordered list of segments for rendering
+    std::vector<VisSegment> segments;
+
+    // min/max values for current scalar params
     std::array<double, 2> scalar_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
     std::array<double, 2> scalar_max_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
 };

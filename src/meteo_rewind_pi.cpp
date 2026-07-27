@@ -376,6 +376,17 @@ void meteo_rewind_pi::SetColorScheme(PI_ColorScheme cs)
 
 void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
 {
+    const bool vp_changed =
+        (!m_viewport_valid)
+        || (m_current_vp.clat != vp.clat)
+        || (m_current_vp.clon != vp.clon)
+        || (m_current_vp.view_scale_ppm != vp.view_scale_ppm)
+        || (m_current_vp.pix_width != vp.pix_width)
+        || (m_current_vp.pix_height != vp.pix_height)
+        || (m_current_vp.m_projection_type != vp.m_projection_type);
+
+    if (vp_changed) m_vis.InvalidateViewport();
+
     m_current_vp = vp;
     m_viewport_valid = true;
 }
@@ -386,6 +397,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
+    SetCurrentViewPort(*vp);
     m_vis.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams());
 
     return true;
@@ -397,6 +409,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
+    SetCurrentViewPort(*vp);
     m_vis.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams());
 
     return true;
@@ -625,10 +638,17 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
                     m_model.SetVisParams(VisParams());
+                    m_vis.ResetData(m_model.GetTrack());
                     break;
             }
         }
         catch (const std::bad_alloc&) {
+            if (result->mode == FileOpMode::Process) {
+                m_model.SetTrack(Track());
+                m_model.SetVisParams(VisParams());
+                m_vis.ResetData(m_model.GetTrack());
+            }
+
             error = FileError::ERR_OUT_OF_MEMORY;
             wxLogMessage("MeteoRewind: [GPX] ERROR: Main thread ran out of memory while committing file result");
         }
@@ -645,6 +665,26 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
 
 void meteo_rewind_pi::UpdateVis(const VisParams& params)
 {
+    const VisParams prev = m_model.GetVisParams();
+
+    const bool prev_dual_scalar = (prev.scalar1 != ScalarParam::None) && (prev.scalar2 != ScalarParam::None);
+    const bool curr_dual_scalar = (params.scalar1 != ScalarParam::None) && (params.scalar2 != ScalarParam::None);
+
+    // recalculate scalar data if either scalar param was changed
+    if ((prev.scalar1 != params.scalar1) || (prev.scalar2 != params.scalar2)) {
+        m_vis.InvalidateScalar();
+    }
+
+    // recalculate viewport data if single/dual scalar mode changed
+    if (prev_dual_scalar != curr_dual_scalar) {
+        m_vis.InvalidateViewport();
+    }
+
+    // recalculate vector data if vector param was changed
+    if (prev.vector != params.vector) {
+        m_vis.InvalidateVector();
+    }
+
     m_model.SetVisParams(params);
     
     RequestRefresh(m_parent_window);

@@ -521,6 +521,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 
 void MrControlDialog::OnTrackFetchStarted()
 {
+    ResetVisSelections();
     ToggleFileControls(false);
     m_btn_fetch->SetLabel(wxT("Cancel"));
     m_btn_fetch->Enable(true);

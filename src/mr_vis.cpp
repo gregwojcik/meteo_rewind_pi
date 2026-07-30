@@ -44,7 +44,7 @@ constexpr int VIS_LEGEND_BAR_WIDTH = 236;
 constexpr int VIS_LEGEND_BAR_HEIGHT = 16;
 constexpr int VIS_LEGEND_MARGIN = 16;
 constexpr int VIS_LEGEND_BOTTOM_MARGIN = 48;
-constexpr int VIS_LEGEND_FONT_SIZE = 12;
+constexpr int VIS_LEGEND_FONT_HEIGHT = 16;
 constexpr int VIS_LEGEND_TITLE_GAP = 3;
 
 constexpr VisGradient TEMPERATURE_GRADIENT[] = {
@@ -1160,7 +1160,7 @@ void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarPar
     const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
 
     wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
-    font.SetPointSize(static_cast<int>(std::lround(VIS_LEGEND_FONT_SIZE * scale)));
+    font.SetPixelSize(wxSize(0, static_cast<int>(std::lround(VIS_LEGEND_FONT_HEIGHT * scale))));
 
     m_gl_font.Build(font);
 
@@ -1266,7 +1266,7 @@ void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array
     const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
 
     wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
-    font.SetPointSize(static_cast<int>(std::lround(VIS_LEGEND_FONT_SIZE * scale)));
+    font.SetPixelSize(wxSize(0, static_cast<int>(std::lround(VIS_LEGEND_FONT_HEIGHT * scale))));
 
     dc.SetFont(font);
     dc.SetTextForeground(wxColour(0, 0, 0));

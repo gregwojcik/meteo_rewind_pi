@@ -40,7 +40,8 @@ constexpr int VIS_LINE_CENTER_WIDTH = 2;
 // Constants for symbol rendering
 constexpr int VIS_MARKER_CENTER_WIDTH = 6;
 constexpr int VIS_MARKER_BORDER_WIDTH = 3;
-constexpr int VIS_SYMBOL_SPACING = 64;
+constexpr int VIS_SYMBOL_SPACING = 72;
+constexpr int VIS_SYMBOL_OVERLAP = 8;
 
 // Constants for legend rendering
 constexpr int VIS_LEGEND_BAR_WIDTH = 236;
@@ -328,19 +329,18 @@ Takes:
     - `chart_scale` - current chart scale from viewport
 
 Returns:
-    - scale level; range <0, 7>
+    - scale level; range <0, 6>
 */
 size_t GetChartScaleLevel(float chart_scale)
 {
-    if (chart_scale > 51200000.0f) return 0;
-    if (chart_scale > 25600000.0f) return 1;
-    if (chart_scale > 12800000.0f) return 2;
-    if (chart_scale > 6400000.0f)  return 3;
-    if (chart_scale > 3200000.0f)  return 4;
-    if (chart_scale > 1600000.0f)  return 5;
-    if (chart_scale > 800000.0f)   return 6;
+    if (chart_scale > 25600000.0f) return 0;
+    if (chart_scale > 12800000.0f) return 1;
+    if (chart_scale > 6400000.0f)  return 2;
+    if (chart_scale > 3200000.0f)  return 3;
+    if (chart_scale > 1600000.0f)  return 4;
+    if (chart_scale > 800000.0f)   return 5;
 
-    return 7;
+    return 6;
 }
 
 /* Vector Params */
@@ -1052,7 +1052,7 @@ void MrVis::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisPara
     if (!m_is_scalar_valid) PrepareScalarData(track, params);
     if (!m_is_vector_valid) PrepareVectorData(track, params);
     if (!m_is_viewport_valid) PrepareViewportData(vp, track, params);
-    if (!m_is_scale_level_valid) PrepareScaleLevelData(params);
+    if (!m_is_scale_level_valid) PrepareScaleLevelData(params, vp.chart_scale);
 }
 
 /* Prepares scalar data for rendering.
@@ -1265,11 +1265,12 @@ void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const V
 
  Takes:
    - `const VisParams& params`
+   - `float chart_scale`
 
  Updates:
    - `show_symbol` for each track point
 */
-void MrVis::PrepareScaleLevelData(const VisParams& params)
+void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 {
     // if no vector selected, skip rebuilding data
     if (params.vector == VectorParam::None) {
@@ -1277,11 +1278,19 @@ void MrVis::PrepareScaleLevelData(const VisParams& params)
         return;
     }
 
-    const double spacing = VIS_SYMBOL_SPACING * GetOCPNGUIToolScaleFactor_PlugIn();
+    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
+    const double spacing = VIS_SYMBOL_SPACING * scale;
+    const double overlap = VIS_SYMBOL_OVERLAP * scale;
+
+    const size_t scale_level = GetChartScaleLevel(chart_scale);
+    const bool hide_symbols = scale_level == 0;
+    const bool filter_overlaps = scale_level == 6;
 
     bool has_prev_symbol = false;
     double prev_x = 0.0;
     double prev_y = 0.0;
+
+    std::vector<const VisPoint*> shown_pts;
 
     // reset and select symbols as one sequence; spacing naturally handles segment boundaries
     for (auto& segment : m_vis_data.segments) {
@@ -1290,13 +1299,29 @@ void MrVis::PrepareScaleLevelData(const VisParams& params)
             // reset previously chosen symbols
             pt.show_symbol = false;
 
+            if (hide_symbols) continue;
             if ((!std::isfinite(pt.vector_val)) || (!std::isfinite(pt.vector_dir))) continue;
 
+            // filter direct overlaps between all symbols at close scale
+            bool overlaps = false;
+            if (filter_overlaps) {
+                for (const auto* shown_pt : shown_pts) {
+                    const double distance = std::hypot(pt.x - shown_pt->x, pt.y - shown_pt->y);
+                    if (distance >= overlap) continue;
+
+                    overlaps = true;
+                    break;
+                }
+            }
+            if (overlaps) continue;
+
             // checks for minimum spacing between symbols to avoid densification
-            if (has_prev_symbol) {
+            if ((!filter_overlaps) && (has_prev_symbol)) {
                 const double distance = std::hypot(pt.x - prev_x, pt.y - prev_y);
                 if (distance < spacing) continue;
             }
+
+            if (filter_overlaps) shown_pts.push_back(&pt);
 
             pt.show_symbol = true;
             has_prev_symbol = true;

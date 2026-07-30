@@ -38,7 +38,7 @@ private:
     void PrepareScalarData(const Track& track, const VisParams& params);
     void PrepareVectorData(const Track& track, const VisParams& params);
     void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-    void PrepareScaleLevelData(const VisParams& params);
+    void PrepareScaleLevelData(const VisParams& params, float chart_scale);
 
     void RenderVectorsGL(VectorParam param, double track_half_width) const;
     void RenderVectorsDC(wxDC& dc, VectorParam param, double track_half_width) const;

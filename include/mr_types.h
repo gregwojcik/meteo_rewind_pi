@@ -357,8 +357,8 @@ struct VisPoint {
     double normal_x = 0.0;
     double normal_y = 0.0;
 
-    // vector deduplication result; updated together with viewport data
-    bool show_vector = false;
+    // symbol visibility for current chart scale level
+    bool show_symbol = false;
 };
 
 // `VisRange` - continuous range of points with given scalar data availability

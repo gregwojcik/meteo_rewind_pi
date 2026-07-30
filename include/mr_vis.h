@@ -9,12 +9,6 @@ class wxDC;
 
 class MrVis {
 public:
-    // Renders track visualization using the active OpenGL context
-    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-
-    // Renders track visualization using the provided device context
-    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-
     // Resets and initializes visualization data after track replacement
     void ResetData(const Track& track);
 
@@ -27,11 +21,27 @@ public:
     // Invalidates viewport dependent data after viewport change
     void InvalidateViewport();
 
+    // Invalidates data dependent on current chart scale level
+    void InvalidateScaleLevel();
+
+    // Returns whether chart scales belong to different visualization levels
+    bool ScaleLevelChanged(float prev_scale, float curr_scale) const;
+
+    // Renders track visualization using the active OpenGL context
+    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
+
+    // Renders track visualization using the provided device context
+    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
+
 private:
     void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
     void PrepareScalarData(const Track& track, const VisParams& params);
     void PrepareVectorData(const Track& track, const VisParams& params);
     void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
+    void PrepareScaleLevelData(const VisParams& params);
+
+    void RenderVectorsGL(VectorParam param, double track_half_width) const;
+    void RenderVectorsDC(wxDC& dc, VectorParam param, double track_half_width) const;
 
     void RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
     void RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
@@ -41,6 +51,7 @@ private:
     bool m_is_scalar_valid = false;
     bool m_is_vector_valid = false;
     bool m_is_viewport_valid = false;
+    bool m_is_scale_level_valid = false;
 
     TexFontPI m_gl_font;
 };

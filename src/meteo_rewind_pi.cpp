@@ -382,10 +382,18 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
         || (m_current_vp.clon != vp.clon)
         || (m_current_vp.view_scale_ppm != vp.view_scale_ppm)
         || (m_current_vp.pix_width != vp.pix_width)
-        || (m_current_vp.pix_height != vp.pix_height)
+        || (m_current_vp.pix_height != vp.pix_height);
+
+    const bool projection_changed =
+        (!m_viewport_valid)
         || (m_current_vp.m_projection_type != vp.m_projection_type);
 
-    if (vp_changed) m_vis.InvalidateViewport();
+    const bool scale_level_changed =
+        (!m_viewport_valid)
+        || m_vis.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
+
+    if ((vp_changed) || (projection_changed)) m_vis.InvalidateViewport();
+    if ((scale_level_changed) || (projection_changed)) m_vis.InvalidateScaleLevel();
 
     m_current_vp = vp;
     m_viewport_valid = true;
@@ -683,6 +691,8 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
     // recalculate vector data if vector param was changed
     if (prev.vector != params.vector) {
         m_vis.InvalidateVector();
+        m_vis.InvalidateViewport();
+        m_vis.InvalidateScaleLevel();
     }
 
     m_model.SetVisParams(params);

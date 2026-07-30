@@ -1,5 +1,6 @@
 #include "mr_vis.h"
 
+#include "mr_globals.h"
 #include "mr_utils.h"
 #include "ocpn_plugin.h"
 
@@ -31,13 +32,15 @@
 namespace {
 
 // Constants for track rendering
-constexpr int GL_VIS_LINE_WIDTH = 10;
-constexpr int DC_VIS_LINE_WIDTH = 7;
+constexpr int GL_VIS_LINE_WIDTH = 12;
+constexpr int DC_VIS_LINE_WIDTH = 8;
 constexpr int VIS_LINE_UNDERLAY_WIDTH = 4;
 constexpr int VIS_LINE_CENTER_WIDTH = 2;
+
+// Constants for symbol rendering
 constexpr int VIS_MARKER_CENTER_WIDTH = 6;
 constexpr int VIS_MARKER_BORDER_WIDTH = 3;
-constexpr int VIS_VECTOR_SPACING = 32;
+constexpr int VIS_SYMBOL_SPACING = 64;
 
 // Constants for legend rendering
 constexpr int VIS_LEGEND_BAR_WIDTH = 236;
@@ -301,6 +304,11 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
     return std::isfinite(out_val);
 }
 
+size_t GetScalarCount(const std::array<ScalarParam, 2>& scalars)
+{
+    return (scalars[0] != ScalarParam::None) + (scalars[1] != ScalarParam::None);
+}
+
 /* Track Samples */
 
 double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx)
@@ -312,9 +320,27 @@ double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first
     return first_to_point_timespan / first_to_last_timespan;
 }
 
-size_t GetScalarCount(const std::array<ScalarParam, 2>& scalars)
+/* Scale Levels */
+
+/* Returns current scale level for symbol deduplication.
+
+Takes:
+    - `chart_scale` - current chart scale from viewport
+
+Returns:
+    - scale level; range <0, 7>
+*/
+size_t GetChartScaleLevel(float chart_scale)
 {
-    return (scalars[0] != ScalarParam::None) + (scalars[1] != ScalarParam::None);
+    if (chart_scale > 51200000.0f) return 0;
+    if (chart_scale > 25600000.0f) return 1;
+    if (chart_scale > 12800000.0f) return 2;
+    if (chart_scale > 6400000.0f)  return 3;
+    if (chart_scale > 3200000.0f)  return 4;
+    if (chart_scale > 1600000.0f)  return 5;
+    if (chart_scale > 800000.0f)   return 6;
+
+    return 7;
 }
 
 /* Vector Params */
@@ -356,6 +382,76 @@ bool TryGetVectorValue(const TrackPoint& pt, VectorParam param, double& out_val,
     }
 
     return (std::isfinite(out_val)) && (std::isfinite(out_dir));
+}
+
+/* Vector Rendering */
+
+/* Returns vector direction to draw on screen.
+   API returns wind/wave as 'from' direction, and sea current as 'to' direction.
+
+Takes:
+    - `param` - vector param
+    - `direction` - vector direction from weather data
+
+Returns:
+    - vector direction; range <0, 360>
+*/
+double GetVectorDrawDirection(VectorParam param, double direction)
+{
+    switch (param) {
+        case VectorParam::Wind:
+        case VectorParam::Wave:
+        case VectorParam::WindWave:
+        case VectorParam::Swell:
+            return std::fmod(direction + 180.0, 360.0);
+
+        default:
+            return std::fmod(direction, 360.0);
+    }
+}
+
+/* Returns the points for rendering a vector arrow on screen.
+
+Takes:
+    - `pt` - visualization point with screen coordinates and normal vector
+    - `param` - vector param
+    - `track_half_width` - half of the track line width in pixels
+    - `scale` - scale factor for arrow size
+
+Returns:
+    - array of 3 points for the arrow tip and two base corners
+*/
+std::array<wxPoint2DDouble, 3> GetVectorArrowPoints(const VisPoint& pt, VectorParam param, double track_half_width, double scale)
+{
+    const double angle = GetVectorDrawDirection(param, pt.vector_dir) * DEG_TO_RAD;
+    const double dir_x = std::sin(angle);
+    const double dir_y = -std::cos(angle);
+
+    double normal_x = pt.normal_x;
+    double normal_y = pt.normal_y;
+
+    // keep a stable left-side offset when the track normal cannot be determined
+    if ((normal_x == 0.0) && (normal_y == 0.0)) {
+        normal_x = dir_y;
+        normal_y = -dir_x;
+    }
+
+    const double half_length = (14 * scale) / 2.0;
+    const double half_width = (9 * scale) / 2.0;
+    const double offset = track_half_width + half_length + (3 * scale);
+
+    const double center_x = pt.x + (normal_x * offset);
+    const double center_y = pt.y + (normal_y * offset);
+    const double base_x = center_x - (dir_x * half_length);
+    const double base_y = center_y - (dir_y * half_length);
+    const double side_x = dir_y * half_width;
+    const double side_y = -dir_x * half_width;
+
+    return {
+        wxPoint2DDouble(center_x + (dir_x * half_length), center_y + (dir_y * half_length)),
+        wxPoint2DDouble(base_x + side_x, base_y + side_y),
+        wxPoint2DDouble(base_x - side_x, base_y - side_y)
+    };
 }
 
 /* Legend */
@@ -553,6 +649,8 @@ void DrawTrackMarkersDC(wxDC& dc, const VisData& vis_data, int track_width)
 
 } // namespace
 
+/* Data Lifecycle */
+
 /* Resets and initializes visualization data after track replacement
 
  Takes:
@@ -560,7 +658,7 @@ void DrawTrackMarkersDC(wxDC& dc, const VisData& vis_data, int track_width)
 
  Updates:
    - `m_vis_data` for the new track
-   - `m_is_scalar_valid`, `m_is_vector_valid`, `m_is_viewport_valid` to false
+   - all visualization data flags to false
 */
 void MrVis::ResetData(const Track& track)
 {
@@ -575,6 +673,7 @@ void MrVis::ResetData(const Track& track)
     m_is_scalar_valid = false;
     m_is_vector_valid = false;
     m_is_viewport_valid = false;
+    m_is_scale_level_valid = false;
 }
 
 void MrVis::InvalidateScalar()
@@ -585,13 +684,359 @@ void MrVis::InvalidateScalar()
 void MrVis::InvalidateVector()
 {
     m_is_vector_valid = false;
-    m_is_viewport_valid = false; // needed because `show_vector` flag relies on data availability
 }
 
 void MrVis::InvalidateViewport()
 {
     m_is_viewport_valid = false;
 }
+
+void MrVis::InvalidateScaleLevel()
+{
+    m_is_scale_level_valid = false;
+}
+
+bool MrVis::ScaleLevelChanged(float prev_scale, float curr_scale) const
+{
+    return GetChartScaleLevel(prev_scale) != GetChartScaleLevel(curr_scale);
+}
+
+/* Track Rendering */
+
+void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+{
+    UpdateVisData(vp, track, params);
+
+    /* OpenGL setup */
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_LINE_SMOOTH);
+#ifndef __OCPN__ANDROID__
+    glEnable(GL_POINT_SMOOTH);
+#endif
+
+    // get selected scalar parameters
+    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    const size_t scalar_count = GetScalarCount(scalars);
+
+    // get supported line and point widths
+    GLfloat gl_vis_width = 1.0;
+    GLfloat gl_und_width = 1.0;
+    GetGLVisWidths(gl_vis_width, gl_und_width);
+
+    std::array<GLfloat, 2> scalar_offsets = { 0.0, 0.0 };
+    if (scalar_count == 2) {
+        const GLfloat scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0;
+
+        scalar_offsets[0] = scalar_offset;
+        scalar_offsets[1] = -scalar_offset;
+    }
+
+    // get vector symbol offset based on width of main track and underlay
+    double vector_track_half_width = 2.5;
+    if (scalar_count == 1) {
+        vector_track_half_width = gl_und_width / 2.0;
+    }
+    if (scalar_count == 2) {
+        vector_track_half_width = scalar_offsets[0] + (gl_und_width / 2.0);
+    }
+
+    // draw track endpoints below all layers
+    GLfloat marker_track_width = gl_vis_width;
+    if (scalar_count == 2) {
+        marker_track_width = gl_vis_width + (scalar_offsets[0] * 2.0);
+    }
+
+    DrawTrackMarkersGL(m_vis_data, marker_track_width);
+    glPointSize(5.0);
+
+    /* Track segments */
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& pts = track.segments[segment_idx].points;
+        const auto& vis = m_vis_data.segments[segment_idx];
+
+        // no scalars: fetch progress points -> base track
+        if (scalar_count == 0) {
+            glBegin(GL_POINTS);
+
+            for (size_t i = 0; i < pts.size(); i++) {
+                if (!pts[i].is_relevant) continue;
+
+                const VisColor col = GetFetchProgressColor(pts[i]);
+                glColor4ub(col.r, col.g, col.b, col.a);
+
+                glVertex2f(static_cast<GLfloat>(vis.points[i].x), static_cast<GLfloat>(vis.points[i].y));
+            }
+
+            glEnd();
+
+            glLineWidth(2.0);
+            glColor4ub(64, 64, 64, 255);
+
+            glBegin(GL_LINE_STRIP);
+
+            for (const auto& pt : vis.points) {
+                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+            }
+
+            glEnd();
+            continue;
+        }
+
+        // draw prepared range; use stored colors for the gradient
+        const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool use_colors) {
+            glBegin(primitive);
+
+            for (size_t i = range.first_idx; i <= range.last_idx; i++) {
+                const auto& pt = vis.points[i];
+
+                if (use_colors) {
+                    const auto& col = pt.colors[scalar_idx];
+                    glColor4ub(col.r, col.g, col.b, col.a);
+                }
+
+                const GLfloat offset = scalar_offsets[scalar_idx];
+                glVertex2f(
+                    static_cast<GLfloat>(pt.x + (pt.normal_x * offset)),
+                    static_cast<GLfloat>(pt.y + (pt.normal_y * offset)));
+            }
+
+            glEnd();
+        };
+
+        const auto draw_center_line = [&]() {
+            glLineWidth(static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH));
+            glPointSize(static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH));
+            glColor4ub(255, 255, 255, 255);
+
+            glBegin(GL_LINE_STRIP);
+            for (const auto& pt : vis.points) {
+                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+            }
+            glEnd();
+
+            glBegin(GL_POINTS);
+            for (const auto& pt : vis.points) {
+                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+            }
+            glEnd();
+        };
+
+        const auto draw_underlay = [&]() {
+            glLineWidth(gl_und_width);
+            glPointSize(gl_und_width);
+            glColor4ub(255, 255, 255, 255);
+
+            for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
+                if (scalars[scalar_idx] == ScalarParam::None) continue;
+
+                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
+                    if (!range.has_data) continue;
+
+                    draw_range(range, GL_LINE_STRIP, scalar_idx, false);
+                    draw_range(range, GL_POINTS, scalar_idx, false);
+                }
+            }
+        };
+
+        const auto draw_gradient = [&]() {
+            glLineWidth(gl_vis_width);
+            glPointSize(gl_vis_width);
+
+            for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
+                if (scalars[scalar_idx] == ScalarParam::None) continue;
+
+                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
+                    if (!range.has_data) continue;
+
+                    draw_range(range, GL_LINE_STRIP, scalar_idx, true);
+                    draw_range(range, GL_POINTS, scalar_idx, true);
+                }
+            }
+        };
+
+        // one scalar selected = center line -> underlay -> gradient
+        if (scalar_count == 1) {
+            draw_center_line();
+            draw_underlay();
+            draw_gradient();
+        }
+
+        // two scalars selected = underlay -> gradient -> center line
+        if (scalar_count == 2) {
+            draw_underlay();
+            draw_gradient();
+            draw_center_line();
+        }
+    }
+
+    // draw vector symbols above the track
+    RenderVectorsGL(params.vector, vector_track_half_width);
+
+    // draw legend at the end of renderer
+    RenderLegendGL(vp, scalars, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
+
+    glPopAttrib();
+}
+
+void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+{
+    UpdateVisData(vp, track, params);
+
+    /* Rendering setup */
+    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    const size_t scalar_count = GetScalarCount(scalars);
+
+    constexpr int vis_width = DC_VIS_LINE_WIDTH;
+
+    std::array<double, 2> scalar_offsets = { 0.0, 0.0 };
+    if (scalar_count == 2) {
+        const double scalar_offset = static_cast<double>(vis_width + VIS_LINE_CENTER_WIDTH) / 2.0;
+
+        scalar_offsets[0] = scalar_offset;
+        scalar_offsets[1] = -scalar_offset;
+    }
+
+    // get vector symbol offset based on width of main track and underlay
+    double vector_track_half_width = 2.0;
+    if (scalar_count == 1) {
+        vector_track_half_width = static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0;
+    }
+    if (scalar_count == 2) {
+        vector_track_half_width = scalar_offsets[0] + (static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0);
+    }
+
+    // draw track endpoints below all layers
+    int marker_track_width = vis_width;
+    if (scalar_count == 2) {
+        marker_track_width = (vis_width * 2) + VIS_LINE_CENTER_WIDTH;
+    }
+
+    DrawTrackMarkersDC(dc, m_vis_data, marker_track_width);
+
+    /* Track segments */
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& pts = track.segments[segment_idx].points;
+        const auto& vis = m_vis_data.segments[segment_idx];
+
+        // no scalar selected = draw fetch progress points
+        if (scalar_count == 0) {
+            for (size_t i = 0; i < pts.size(); i++) {
+                if (!pts[i].is_relevant) continue;
+
+                const VisColor col = GetFetchProgressColor(pts[i]);
+                const wxColour wx_col(col.r, col.g, col.b, col.a);
+
+                dc.SetPen(wxPen(wx_col, 1));
+                dc.SetBrush(wxBrush(wx_col));
+
+                const auto& vis_pt = vis.points[i];
+                dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), 2);
+            }
+
+            dc.SetPen(CreateVisPen(wxColour(64, 64, 64, 255), 2));
+
+            for (size_t i = 0; i + 1 < vis.points.size(); i++) {
+                const auto& vis_p0 = vis.points[i];
+                const auto& vis_p1 = vis.points[i + 1];
+                const wxPoint p0(static_cast<int>(std::lround(vis_p0.x)), static_cast<int>(std::lround(vis_p0.y)));
+                const wxPoint p1(static_cast<int>(std::lround(vis_p1.x)), static_cast<int>(std::lround(vis_p1.y)));
+                dc.DrawLine(p0, p1);
+            }
+
+            continue;
+        }
+
+        // get the point shifted to the selected scalar side
+        const auto get_offset_pt = [&](const VisPoint& pt, size_t scalar_idx) {
+            const double offset = scalar_offsets[scalar_idx];
+
+            return wxPoint(
+                static_cast<int>(std::lround(pt.x + (pt.normal_x * offset))),
+                static_cast<int>(std::lround(pt.y + (pt.normal_y * offset))));
+        };
+
+        const auto draw_center_line = [&]() {
+            dc.SetPen(CreateVisPen(wxColour(255, 255, 255), VIS_LINE_CENTER_WIDTH));
+
+            for (size_t i = 0; i + 1 < vis.points.size(); i++) {
+                const auto& p0 = vis.points[i];
+                const auto& p1 = vis.points[i + 1];
+
+                dc.DrawLine(
+                    static_cast<int>(std::lround(p0.x)),
+                    static_cast<int>(std::lround(p0.y)),
+                    static_cast<int>(std::lround(p1.x)),
+                    static_cast<int>(std::lround(p1.y)));
+            }
+        };
+
+        const auto draw_underlay = [&]() {
+            dc.SetPen(CreateVisPen(wxColour(255, 255, 255), vis_width + VIS_LINE_UNDERLAY_WIDTH));
+
+            for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
+                if (scalars[scalar_idx] == ScalarParam::None) continue;
+
+                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
+                    if (!range.has_data) continue;
+
+                    for (size_t i = range.first_idx; i < range.last_idx; i++) {
+                        const wxPoint p0 = get_offset_pt(vis.points[i], scalar_idx);
+                        const wxPoint p1 = get_offset_pt(vis.points[i + 1], scalar_idx);
+
+                        dc.DrawLine(p0, p1);
+                    }
+                }
+            }
+        };
+
+        const auto draw_gradient = [&]() {
+            for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
+                if (scalars[scalar_idx] == ScalarParam::None) continue;
+
+                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
+                    if (!range.has_data) continue;
+
+                    for (size_t i = range.first_idx; i < range.last_idx; i++) {
+                        const auto& p0 = vis.points[i];
+                        const auto& p1 = vis.points[i + 1];
+                        const auto& col = p0.colors[scalar_idx];
+
+                        const wxPoint offset_p0 = get_offset_pt(p0, scalar_idx);
+                        const wxPoint offset_p1 = get_offset_pt(p1, scalar_idx);
+
+                        dc.SetPen(CreateVisPen(wxColour(col.r, col.g, col.b, col.a), vis_width));
+                        dc.DrawLine(offset_p0, offset_p1);
+                    }
+                }
+            }
+        };
+
+        // one scalar selected = center line -> underlay -> gradient
+        if (scalar_count == 1) {
+            draw_center_line();
+            draw_underlay();
+            draw_gradient();
+        }
+
+        // two scalars selected = underlays -> gradients -> center line
+        if (scalar_count == 2) {
+            draw_underlay();
+            draw_gradient();
+            draw_center_line();
+        }
+    }
+
+    // draw vector symbols above the track
+    RenderVectorsDC(dc, params.vector, vector_track_half_width);
+
+    // draw legend at the end of renderer
+    RenderLegendDC(dc, vp, scalars, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
+}
+
+/* Data Preparation */
 
 /* Updates visualization data for rendering.
 
@@ -600,13 +1045,14 @@ void MrVis::InvalidateViewport()
    - `const Track& track`
    - `const VisParams& params`
 
- Requests preparation of scalar, vector and viewport data if invalidated.
+ Requests preparation of invalidated visualization data.
 */
 void MrVis::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
     if (!m_is_scalar_valid) PrepareScalarData(track, params);
     if (!m_is_vector_valid) PrepareVectorData(track, params);
     if (!m_is_viewport_valid) PrepareViewportData(vp, track, params);
+    if (!m_is_scale_level_valid) PrepareScaleLevelData(params);
 }
 
 /* Prepares scalar data for rendering.
@@ -755,14 +1201,14 @@ void MrVis::PrepareVectorData(const Track& track, const VisParams& params)
 
  Updates:
    - `x`, `y` screen coordinates for each track point
-   - `normal_x`, `normal_y` for each track point (only when 2 scalars selected)
-   - `show_vector` deduplication flag for each track point
+   - `normal_x`, `normal_y` for each track point (when 2 scalars or vector selected)
 */
 void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
     /* Scalars */
 
     const bool dual_scalar = (params.scalar1 != ScalarParam::None) && (params.scalar2 != ScalarParam::None);
+    const bool needs_normals = dual_scalar || (params.vector != VectorParam::None);
 
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
@@ -779,12 +1225,11 @@ void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const V
             vis_pts[i].y = pt.m_y;
             vis_pts[i].normal_x = 0.0;
             vis_pts[i].normal_y = 0.0;
-            vis_pts[i].show_vector = false;
         }
 
-        if (!dual_scalar) continue;
+        if (!needs_normals) continue;
 
-        // calculate normals only for 2 scalar vis
+        // calculate normals for shifted scalar lines and vector symbols
         for (size_t i = 0; i < vis_pts.size(); i++) {
             double dir_x = 0.0;
             double dir_y = 0.0;
@@ -812,340 +1257,125 @@ void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const V
         }
     }
 
-    /* Vector */
+    // mark viewport data as valid
+    m_is_viewport_valid = true;
+}
 
-    const double spacing = VIS_VECTOR_SPACING * GetOCPNGUIToolScaleFactor_PlugIn();
-    bool has_prev_vector = false;
+/* Prepares symbol visibility for the current chart scale level.
+
+ Takes:
+   - `const VisParams& params`
+
+ Updates:
+   - `show_symbol` for each track point
+*/
+void MrVis::PrepareScaleLevelData(const VisParams& params)
+{
+    // if no vector selected, skip rebuilding data
+    if (params.vector == VectorParam::None) {
+        m_is_scale_level_valid = true;
+        return;
+    }
+
+    const double spacing = VIS_SYMBOL_SPACING * GetOCPNGUIToolScaleFactor_PlugIn();
+
+    bool has_prev_symbol = false;
     double prev_x = 0.0;
     double prev_y = 0.0;
 
-    // deduplicate valid vector samples in screen space
+    // reset and select symbols as one sequence; spacing naturally handles segment boundaries
     for (auto& segment : m_vis_data.segments) {
         for (auto& pt : segment.points) {
+
+            // reset previously chosen symbols
+            pt.show_symbol = false;
+
             if ((!std::isfinite(pt.vector_val)) || (!std::isfinite(pt.vector_dir))) continue;
 
-            const double distance = std::hypot(pt.x - prev_x, pt.y - prev_y);
-            if ((has_prev_vector) && (distance < spacing)) continue;
+            // checks for minimum spacing between symbols to avoid densification
+            if (has_prev_symbol) {
+                const double distance = std::hypot(pt.x - prev_x, pt.y - prev_y);
+                if (distance < spacing) continue;
+            }
 
-            pt.show_vector = true;
-            has_prev_vector = true;
+            pt.show_symbol = true;
+            has_prev_symbol = true;
             prev_x = pt.x;
             prev_y = pt.y;
         }
     }
 
-    // mark viewport data as valid
-    m_is_viewport_valid = true;
+    m_is_scale_level_valid = true;
 }
 
-void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+/* Vector Rendering */
+
+/* Renders vector symbols in OpenGL.
+
+ Takes:
+   - `VectorParam param`
+   - `double track_half_width`
+
+ Draws vector symbols for each track point with valid vector data and selected symbol visibility.
+*/
+void MrVis::RenderVectorsGL(VectorParam param, double track_half_width) const
 {
-    UpdateVisData(vp, track, params);
+    if (param == VectorParam::None) return;
 
-    /* OpenGL setup */
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
 
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_LINE_SMOOTH);
-#ifndef __OCPN__ANDROID__
-    glEnable(GL_POINT_SMOOTH);
-#endif
+    glColor4ub(0, 0, 0, 255);
+    glBegin(GL_TRIANGLES);
 
-    // get selected scalar parameters
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-    const size_t scalar_count = GetScalarCount(scalars);
+    for (const auto& segment : m_vis_data.segments) {
+        for (const auto& pt : segment.points) {
+            if (!pt.show_symbol) continue;
 
-    // get supported line and point widths
-    GLfloat gl_vis_width = 1.0;
-    GLfloat gl_und_width = 1.0;
-    GetGLVisWidths(gl_vis_width, gl_und_width);
-
-    std::array<GLfloat, 2> scalar_offsets = { 0.0, 0.0 };
-    if (scalar_count == 2) {
-        const GLfloat scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0;
-
-        scalar_offsets[0] = scalar_offset;
-        scalar_offsets[1] = -scalar_offset;
-    }
-
-    // draw track endpoints below all layers
-    GLfloat marker_track_width = gl_vis_width;
-    if (scalar_count == 2) {
-        marker_track_width = gl_vis_width + (scalar_offsets[0] * 2.0);
-    }
-
-    DrawTrackMarkersGL(m_vis_data, marker_track_width);
-    glPointSize(5.0);
-
-    /* Track segments */
-    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& pts = track.segments[segment_idx].points;
-        const auto& vis = m_vis_data.segments[segment_idx];
-
-        // no scalars: fetch progress points -> base track
-        if (scalar_count == 0) {
-            glBegin(GL_POINTS);
-
-            for (size_t i = 0; i < pts.size(); i++) {
-                if (!pts[i].is_relevant) continue;
-
-                const VisColor col = GetFetchProgressColor(pts[i]);
-                glColor4ub(col.r, col.g, col.b, col.a);
-
-                glVertex2f(static_cast<GLfloat>(vis.points[i].x), static_cast<GLfloat>(vis.points[i].y));
+            const auto arrow = GetVectorArrowPoints(pt, param, track_half_width, scale);
+            for (const auto& arrow_pt : arrow) {
+                glVertex2f(static_cast<GLfloat>(arrow_pt.m_x), static_cast<GLfloat>(arrow_pt.m_y));
             }
-
-            glEnd();
-
-            glLineWidth(2.0);
-            glColor4ub(64, 64, 64, 255);
-
-            glBegin(GL_LINE_STRIP);
-
-            for (const auto& pt : vis.points) {
-                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
-            }
-
-            glEnd();
-            continue;
-        }
-
-        // draw prepared range; use stored colors for the gradient
-        const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool use_colors) {
-            glBegin(primitive);
-
-            for (size_t i = range.first_idx; i <= range.last_idx; i++) {
-                const auto& pt = vis.points[i];
-
-                if (use_colors) {
-                    const auto& col = pt.colors[scalar_idx];
-                    glColor4ub(col.r, col.g, col.b, col.a);
-                }
-
-                const GLfloat offset = scalar_offsets[scalar_idx];
-                glVertex2f(
-                    static_cast<GLfloat>(pt.x + (pt.normal_x * offset)),
-                    static_cast<GLfloat>(pt.y + (pt.normal_y * offset)));
-            }
-
-            glEnd();
-        };
-
-        const auto draw_center_line = [&]() {
-            glLineWidth(static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH));
-            glPointSize(static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH));
-            glColor4ub(255, 255, 255, 255);
-
-            glBegin(GL_LINE_STRIP);
-            for (const auto& pt : vis.points) {
-                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
-            }
-            glEnd();
-
-            glBegin(GL_POINTS);
-            for (const auto& pt : vis.points) {
-                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
-            }
-            glEnd();
-        };
-
-        const auto draw_underlay = [&]() {
-            glLineWidth(gl_und_width);
-            glPointSize(gl_und_width);
-            glColor4ub(255, 255, 255, 255);
-
-            for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
-
-                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
-                    if (!range.has_data) continue;
-
-                    draw_range(range, GL_LINE_STRIP, scalar_idx, false);
-                    draw_range(range, GL_POINTS, scalar_idx, false);
-                }
-            }
-        };
-
-        const auto draw_gradient = [&]() {
-            glLineWidth(gl_vis_width);
-            glPointSize(gl_vis_width);
-
-            for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
-
-                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
-                    if (!range.has_data) continue;
-
-                    draw_range(range, GL_LINE_STRIP, scalar_idx, true);
-                    draw_range(range, GL_POINTS, scalar_idx, true);
-                }
-            }
-        };
-
-        // one scalar selected = center line -> underlay -> gradient
-        if (scalar_count == 1) {
-            draw_center_line();
-            draw_underlay();
-            draw_gradient();
-        }
-
-        // two scalars selected = underlay -> gradient -> center line
-        if (scalar_count == 2) {
-            draw_underlay();
-            draw_gradient();
-            draw_center_line();
         }
     }
 
-    // draw legend at the end of renderer
-    RenderLegendGL(vp, scalars, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
-
-    glPopAttrib();
+    glEnd();
 }
 
-void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+/* Renders vector symbols in device context.
+
+ Takes:
+   - `wxDC& dc`
+   - `VectorParam param`
+   - `double track_half_width`
+
+ Draws vector symbols for each track point with valid vector data and selected symbol visibility.
+*/
+void MrVis::RenderVectorsDC(wxDC& dc, VectorParam param, double track_half_width) const
 {
-    UpdateVisData(vp, track, params);
+    if (param == VectorParam::None) return;
 
-    /* Rendering setup */
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-    const size_t scalar_count = GetScalarCount(scalars);
+    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
 
-    constexpr int vis_width = DC_VIS_LINE_WIDTH;
+    dc.SetPen(wxPen(wxColour(0, 0, 0)));
+    dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
 
-    std::array<double, 2> scalar_offsets = { 0.0, 0.0 };
-    if (scalar_count == 2) {
-        const double scalar_offset = static_cast<double>(vis_width + VIS_LINE_CENTER_WIDTH) / 2.0;
+    for (const auto& segment : m_vis_data.segments) {
+        for (const auto& pt : segment.points) {
+            if (!pt.show_symbol) continue;
 
-        scalar_offsets[0] = scalar_offset;
-        scalar_offsets[1] = -scalar_offset;
-    }
+            const auto arrow = GetVectorArrowPoints(pt, param, track_half_width, scale);
+            const wxPoint draw_pts[] = {
+                wxPoint(static_cast<int>(std::lround(arrow[0].m_x)), static_cast<int>(std::lround(arrow[0].m_y))),
+                wxPoint(static_cast<int>(std::lround(arrow[1].m_x)), static_cast<int>(std::lround(arrow[1].m_y))),
+                wxPoint(static_cast<int>(std::lround(arrow[2].m_x)), static_cast<int>(std::lround(arrow[2].m_y)))
+            };
 
-    // draw track endpoints below all layers
-    int marker_track_width = vis_width;
-    if (scalar_count == 2) {
-        marker_track_width = (vis_width * 2) + VIS_LINE_CENTER_WIDTH;
-    }
-
-    DrawTrackMarkersDC(dc, m_vis_data, marker_track_width);
-
-    /* Track segments */
-    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& pts = track.segments[segment_idx].points;
-        const auto& vis = m_vis_data.segments[segment_idx];
-
-        // no scalar selected = draw fetch progress points
-        if (scalar_count == 0) {
-            for (size_t i = 0; i < pts.size(); i++) {
-                if (!pts[i].is_relevant) continue;
-
-                const VisColor col = GetFetchProgressColor(pts[i]);
-                const wxColour wx_col(col.r, col.g, col.b, col.a);
-
-                dc.SetPen(wxPen(wx_col, 1));
-                dc.SetBrush(wxBrush(wx_col));
-
-                const auto& vis_pt = vis.points[i];
-                dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), 2);
-            }
-
-            dc.SetPen(CreateVisPen(wxColour(64, 64, 64, 255), 2));
-
-            for (size_t i = 0; i + 1 < vis.points.size(); i++) {
-                const auto& vis_p0 = vis.points[i];
-                const auto& vis_p1 = vis.points[i + 1];
-                const wxPoint p0(static_cast<int>(std::lround(vis_p0.x)), static_cast<int>(std::lround(vis_p0.y)));
-                const wxPoint p1(static_cast<int>(std::lround(vis_p1.x)), static_cast<int>(std::lround(vis_p1.y)));
-                dc.DrawLine(p0, p1);
-            }
-
-            continue;
-        }
-
-        // get the point shifted to the selected scalar side
-        const auto get_offset_pt = [&](const VisPoint& pt, size_t scalar_idx) {
-            const double offset = scalar_offsets[scalar_idx];
-
-            return wxPoint(
-                static_cast<int>(std::lround(pt.x + (pt.normal_x * offset))),
-                static_cast<int>(std::lround(pt.y + (pt.normal_y * offset))));
-        };
-
-        const auto draw_center_line = [&]() {
-            dc.SetPen(CreateVisPen(wxColour(255, 255, 255), VIS_LINE_CENTER_WIDTH));
-
-            for (size_t i = 0; i + 1 < vis.points.size(); i++) {
-                const auto& p0 = vis.points[i];
-                const auto& p1 = vis.points[i + 1];
-
-                dc.DrawLine(
-                    static_cast<int>(std::lround(p0.x)),
-                    static_cast<int>(std::lround(p0.y)),
-                    static_cast<int>(std::lround(p1.x)),
-                    static_cast<int>(std::lround(p1.y)));
-            }
-        };
-
-        const auto draw_underlay = [&]() {
-            dc.SetPen(CreateVisPen(wxColour(255, 255, 255), vis_width + VIS_LINE_UNDERLAY_WIDTH));
-
-            for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
-
-                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
-                    if (!range.has_data) continue;
-
-                    for (size_t i = range.first_idx; i < range.last_idx; i++) {
-                        const wxPoint p0 = get_offset_pt(vis.points[i], scalar_idx);
-                        const wxPoint p1 = get_offset_pt(vis.points[i + 1], scalar_idx);
-
-                        dc.DrawLine(p0, p1);
-                    }
-                }
-            }
-        };
-
-        const auto draw_gradient = [&]() {
-            for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
-
-                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
-                    if (!range.has_data) continue;
-
-                    for (size_t i = range.first_idx; i < range.last_idx; i++) {
-                        const auto& p0 = vis.points[i];
-                        const auto& p1 = vis.points[i + 1];
-                        const auto& col = p0.colors[scalar_idx];
-
-                        const wxPoint offset_p0 = get_offset_pt(p0, scalar_idx);
-                        const wxPoint offset_p1 = get_offset_pt(p1, scalar_idx);
-
-                        dc.SetPen(CreateVisPen(wxColour(col.r, col.g, col.b, col.a), vis_width));
-                        dc.DrawLine(offset_p0, offset_p1);
-                    }
-                }
-            }
-        };
-
-        // one scalar selected = center line -> underlay -> gradient
-        if (scalar_count == 1) {
-            draw_center_line();
-            draw_underlay();
-            draw_gradient();
-        }
-
-        // two scalars selected = underlays -> gradients -> center line
-        if (scalar_count == 2) {
-            draw_underlay();
-            draw_gradient();
-            draw_center_line();
+            dc.DrawPolygon(3, draw_pts);
         }
     }
-
-    // draw legend at the end of renderer
-    RenderLegendDC(dc, vp, scalars, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
 }
+
+/* Legend Rendering */
 
 // Renderer for the legend in GL; called in RenderTrackGL; draws legend for each selected scalar param
 // For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale; uses TexFontPI to draw text

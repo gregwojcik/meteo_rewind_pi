@@ -41,7 +41,7 @@ constexpr int VIS_LINE_CENTER_WIDTH = 2;
 constexpr int VIS_MARKER_CENTER_WIDTH = 6;
 constexpr int VIS_MARKER_BORDER_WIDTH = 3;
 constexpr int VIS_SYMBOL_SPACING = 72;
-constexpr int VIS_SYMBOL_OVERLAP = 8;
+constexpr int VIS_SYMBOL_OVERLAP = 12;
 
 // Constants for legend rendering
 constexpr int VIS_LEGEND_BAR_WIDTH = 236;

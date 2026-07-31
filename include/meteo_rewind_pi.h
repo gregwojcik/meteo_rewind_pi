@@ -144,7 +144,7 @@ std::cout << x  << std::endl ; } while (0)
 #include "mr_file_parser.h"
 #include "mr_weather_fetcher.h"
 
-class meteo_rewind_pi : public opencpn_plugin_118
+class meteo_rewind_pi : public opencpn_plugin_118, public wxEvtHandler
 {
 public:
     meteo_rewind_pi(void *ppimgr);
@@ -152,7 +152,6 @@ public:
 
     wxWindow        *m_parent_window;
     wxFileConfig    *m_pTPConfig;
-    wxTimer         *m_timer;
 
     int  Init(void);
     bool DeInit(void);
@@ -232,7 +231,9 @@ public:
     MrControlDialog* m_control_dialog;
 
 private:
-    void OnTimer(wxTimerEvent& ev);
+    // Handles zoom timer to avoid excessive viewport updates while zooming
+    void OnZoomTimer(wxTimerEvent&);
+
     void SaveConfig(void);
     void LoadConfig(void);
 
@@ -254,6 +255,8 @@ private:
     MrFileParser     m_file_parser;
     MrWeatherFetcher m_fetcher;
     wxEvtHandler*    m_worker_handler = nullptr;
+
+    wxTimer          m_zoom_timer;
 
     MrVis            m_vis;
 

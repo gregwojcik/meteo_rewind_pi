@@ -97,8 +97,7 @@ extern "C" DECL_EXP void destroy_pi(opencpn_plugin* p)
 //
 //---------------------------------------------------------------------------------------------------------
 
-meteo_rewind_pi::meteo_rewind_pi(void *ppimgr)
-:opencpn_plugin_118(ppimgr)
+meteo_rewind_pi::meteo_rewind_pi(void *ppimgr) : opencpn_plugin_118(ppimgr)
 {
     g_ppimgr = ppimgr;
     g_meteo_rewind_pi = this;
@@ -130,6 +129,9 @@ meteo_rewind_pi::meteo_rewind_pi(void *ppimgr)
 
 meteo_rewind_pi::~meteo_rewind_pi()
 {
+    m_zoom_timer.Stop();
+    Unbind(wxEVT_TIMER, &meteo_rewind_pi::OnZoomTimer, this, m_zoom_timer.GetId());
+
     m_file_parser.Shutdown();
     m_fetcher.Shutdown();
 
@@ -167,6 +169,10 @@ int meteo_rewind_pi::Init(void)
     m_worker_handler->Bind(EVT_FETCH_READY, &meteo_rewind_pi::PointFetched, this);
     m_worker_handler->Bind(EVT_FETCH_COMPLETE, &meteo_rewind_pi::FetchCompleted, this);
 
+    // other events
+    m_zoom_timer.SetOwner(this);
+    Bind(wxEVT_TIMER, &meteo_rewind_pi::OnZoomTimer, this, m_zoom_timer.GetId());
+
 #ifdef PLUGIN_USE_SVG
     m_meteo_rewind_button_id = InsertPlugInToolSVG(
         _("MeteoRewind"),
@@ -203,6 +209,9 @@ void meteo_rewind_pi::LateInit(void)
 
 bool meteo_rewind_pi::DeInit(void)
 {
+    m_zoom_timer.Stop();
+    Unbind(wxEVT_TIMER, &meteo_rewind_pi::OnZoomTimer, this, m_zoom_timer.GetId());
+
     // shutdown worker threads; stop the fetcher, wait for parser (no cancel mechanism yet)
     m_file_parser.Shutdown();
     m_fetcher.Shutdown();
@@ -352,6 +361,12 @@ void meteo_rewind_pi::ToggleToolbarIcon( void )
     }
 }
 
+void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
+{
+    m_vis.InvalidateScaleLevel();
+    RequestRefresh(m_parent_window);
+}
+
 void meteo_rewind_pi::SaveConfig()
 {
     wxFileConfig *pConf = m_pTPConfig;
@@ -376,7 +391,7 @@ void meteo_rewind_pi::SetColorScheme(PI_ColorScheme cs)
 
 void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
 {
-    const bool vp_changed =
+    const bool viewport_changed =
         (!m_viewport_valid)
         || (m_current_vp.clat != vp.clat)
         || (m_current_vp.clon != vp.clon)
@@ -392,8 +407,20 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
         (!m_viewport_valid)
         || m_vis.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
 
-    if ((vp_changed) || (projection_changed)) m_vis.InvalidateViewport();
-    if ((scale_level_changed) || (projection_changed)) m_vis.InvalidateScaleLevel();
+    const bool zoom_changed =
+        (m_viewport_valid)
+        && (m_current_vp.view_scale_ppm != vp.view_scale_ppm);
+
+    // request viewport update
+    if ((viewport_changed) || (projection_changed)) m_vis.InvalidateViewport();
+
+    // request scale level update
+    if ((projection_changed) || ((scale_level_changed) && (!zoom_changed))) {
+        m_vis.InvalidateScaleLevel();
+    }
+
+    // delay symbol selection while zoom change detected; start timer to trigger update after it stops
+    if (zoom_changed) m_zoom_timer.StartOnce(ZOOM_TIMER_DELAY_MS);
 
     m_current_vp = vp;
     m_viewport_valid = true;
@@ -698,8 +725,4 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
     m_model.SetVisParams(params);
     
     RequestRefresh(m_parent_window);
-}
-
-void meteo_rewind_pi::OnTimer(wxTimerEvent& ev)
-{
 }

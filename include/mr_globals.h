@@ -9,6 +9,9 @@ class tpicons;
 // needed for ocpndc.cpp to compile. Normally would be in glChartCanvas.cpp
 extern float g_GLMinSymbolLineWidth;
 
+// constants for timers
+constexpr int ZOOM_TIMER_DELAY_MS = 150;
+
 // constants for file parser
 constexpr size_t MAX_FILE_COUNT = 10;
 

@@ -329,18 +329,16 @@ Takes:
     - `chart_scale` - current chart scale from viewport
 
 Returns:
-    - scale level; range <0, 6>
+    - 0: hide symbols
+    - 1: apply regular screen spacing
+    - 2: show all symbols; filter overlaps
 */
 size_t GetChartScaleLevel(float chart_scale)
 {
     if (chart_scale > 25600000.0f) return 0;
-    if (chart_scale > 12800000.0f) return 1;
-    if (chart_scale > 6400000.0f)  return 2;
-    if (chart_scale > 3200000.0f)  return 3;
-    if (chart_scale > 1600000.0f)  return 4;
-    if (chart_scale > 800000.0f)   return 5;
+    if (chart_scale > 800000.0f) return 1;
 
-    return 6;
+    return 2;
 }
 
 /* Vector Params */
@@ -1284,7 +1282,7 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 
     const size_t scale_level = GetChartScaleLevel(chart_scale);
     const bool hide_symbols = scale_level == 0;
-    const bool filter_overlaps = scale_level == 6;
+    const bool filter_overlaps = scale_level == 2;
 
     bool has_prev_symbol = false;
     double prev_x = 0.0;

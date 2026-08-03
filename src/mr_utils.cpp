@@ -299,6 +299,14 @@ double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
     return EARTH_RADIUS_M * c;
 }
 
+double NormalizeDirection(double direction)
+{
+    double normalized = std::fmod(direction, 360.0);
+    if (normalized < 0.0) normalized += 360.0;
+
+    return normalized;
+}
+
 std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key)
 {
     const nlohmann::json& data = field.at(key);
@@ -355,9 +363,7 @@ int InterpolateNearest(int a, int b, double fraction)
     return (fraction < 0.5) ? a : b;
 }
 
-std::pair<double, double> InterpolateVector(double val_a, double dir_a,
-                                            double val_b, double dir_b,
-                                            double fraction)
+std::pair<double, double> InterpolateVector(double val_a, double dir_a, double val_b, double dir_b, double fraction)
 {
     // check for valid data
     bool is_a_valid = !std::isnan(val_a) && !std::isnan(dir_a);
@@ -365,8 +371,7 @@ std::pair<double, double> InterpolateVector(double val_a, double dir_a,
 
     // fallback when both values are NaN
     if (!is_a_valid && !is_b_valid) {
-        return {std::numeric_limits<double>::quiet_NaN(),
-                std::numeric_limits<double>::quiet_NaN()};
+        return {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()};
     }
 
     // fallback when only one point is valid
@@ -398,8 +403,7 @@ std::pair<double, double> InterpolateVector(double val_a, double dir_a,
     }
     else {
         // calculate direction from interpolated components
-        double dir = std::atan2(u, v) * RAD_TO_DEG;
-        out_dir = (dir < 0.0) ? dir + 360.0 : dir;
+        out_dir = NormalizeDirection(std::atan2(u, v) * RAD_TO_DEG);
     }
 
     return {out_val, out_dir};

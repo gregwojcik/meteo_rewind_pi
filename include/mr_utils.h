@@ -56,6 +56,12 @@ std::time_t IsoToTimestamp(const char* timestamp);
 // formats a std::time_t timestamp using std::strftime in UTC timezone
 std::string TimestampToIso(std::time_t ts, const char* format);
 
+// returns distance in meters between two points using the Haversine formula
+double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);
+
+// normalizes direction in degrees to range [0, 360)
+double NormalizeDirection(double direction);
+
 // extracts all double values from json `hourly` array, null elements become NaN
 std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key);
 
@@ -70,8 +76,5 @@ int InterpolateNearest(int a, int b, double fraction);
 
 // performs interpolation for two vectors (val + dir), decomposes to u/v, interpolates, recomposes, follows meteorological convention
 std::pair<double, double> InterpolateVector(double val_a, double dir_a, double val_b, double dir_b, double fraction);
-
-// returns distance in meters between two points using the Haversine formula
-double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);
 
 #endif // MR_UTILS_H

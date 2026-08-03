@@ -401,10 +401,10 @@ double GetVectorDrawDirection(VectorParam param, double direction)
         case VectorParam::Wave:
         case VectorParam::WindWave:
         case VectorParam::Swell:
-            return std::fmod(direction + 180.0, 360.0);
+            return NormalizeDirection(direction + 180.0);
 
         default:
-            return std::fmod(direction, 360.0);
+            return NormalizeDirection(direction);
     }
 }
 

@@ -702,24 +702,23 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
 {
     const VisParams prev = m_model.GetVisParams();
 
-    const bool prev_dual_scalar = (prev.scalar1 != ScalarParam::None) && (prev.scalar2 != ScalarParam::None);
-    const bool curr_dual_scalar = (params.scalar1 != ScalarParam::None) && (params.scalar2 != ScalarParam::None);
+    const bool prev_needs_normals = (prev.GetScalarCount() == 2) || (prev.GetVectorCount() == 1);
+    const bool curr_needs_normals = (params.GetScalarCount() == 2) || (params.GetVectorCount() == 1);
 
     // recalculate scalar data if either scalar param was changed
     if ((prev.scalar1 != params.scalar1) || (prev.scalar2 != params.scalar2)) {
         m_vis.InvalidateScalar();
     }
 
-    // recalculate viewport data if single/dual scalar mode changed
-    if (prev_dual_scalar != curr_dual_scalar) {
-        m_vis.InvalidateViewport();
-    }
-
     // recalculate vector data if vector param was changed
     if (prev.vector != params.vector) {
         m_vis.InvalidateVector();
-        m_vis.InvalidateViewport();
         m_vis.InvalidateScaleLevel();
+    }
+
+    // recalculate viewport data if the need for normals changed
+    if (prev_needs_normals != curr_needs_normals) {
+        m_vis.InvalidateViewport();
     }
 
     m_model.SetVisParams(params);

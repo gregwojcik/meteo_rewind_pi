@@ -50,8 +50,8 @@ private:
     void RenderVectorFallbackGL(VectorParam param, double track_half_width);
     void RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width) const;
 
-    void RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
-    void RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
+    void RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
+    void RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
 
     VisData m_vis_data;
 

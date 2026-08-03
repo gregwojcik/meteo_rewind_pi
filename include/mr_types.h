@@ -429,6 +429,10 @@ struct VisParams {
     ScalarParam scalar2      = ScalarParam::None;
     VectorParam vector       = VectorParam::None;
     bool        weather_code = false;
+
+    size_t GetScalarCount() const { return (scalar1 != ScalarParam::None) + (scalar2 != ScalarParam::None); }
+    size_t GetVectorCount() const { return vector != VectorParam::None; }
+    size_t GetSymbolCount() const { return weather_code; }
 };
 
 #endif  // MR_TYPES_H

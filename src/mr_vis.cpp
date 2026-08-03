@@ -339,11 +339,6 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
     return std::isfinite(out_val);
 }
 
-size_t GetScalarCount(const std::array<ScalarParam, 2>& scalars)
-{
-    return (scalars[0] != ScalarParam::None) + (scalars[1] != ScalarParam::None);
-}
-
 /* Track Samples */
 
 double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx)
@@ -897,7 +892,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
 
     // get selected scalar parameters
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-    const size_t scalar_count = GetScalarCount(scalars);
+    const size_t scalar_count = params.GetScalarCount();
 
     // get supported line and point widths
     GLfloat gl_vis_width = 1.0;
@@ -1054,7 +1049,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
     RenderVectorsGL(params.vector, vector_track_half_width);
 
     // draw legend at the end of renderer
-    RenderLegendGL(vp, scalars, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
+    RenderLegendGL(vp, params, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
 
     glPopAttrib();
 }
@@ -1065,7 +1060,7 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
 
     /* Rendering setup */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-    const size_t scalar_count = GetScalarCount(scalars);
+    const size_t scalar_count = params.GetScalarCount();
 
     constexpr int vis_width = DC_VIS_LINE_WIDTH;
 
@@ -1208,10 +1203,10 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
     }
 
     // draw vector symbols above the track
-    RenderVectorsDC(dc, params.vector, vector_track_half_width);
+    RenderVectorFallbackDC(dc, params.vector, vector_track_half_width);
 
     // draw legend at the end of renderer
-    RenderLegendDC(dc, vp, scalars, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
+    RenderLegendDC(dc, vp, params, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
 }
 
 /* Data Preparation */
@@ -1357,7 +1352,7 @@ void MrVis::PrepareVectorData(const Track& track, const VisParams& params)
             vis_pt.vector_val = nan;
             vis_pt.vector_dir = nan;
 
-            if ((params.vector == VectorParam::None) || (!pts[i].is_relevant)) continue;
+            if ((params.GetVectorCount() == 0) || (!pts[i].is_relevant)) continue;
 
             if (!TryGetVectorValue(pts[i], params.vector, vis_pt.vector_val, vis_pt.vector_dir)) {
                 vis_pt.vector_val = nan;
@@ -1383,10 +1378,7 @@ void MrVis::PrepareVectorData(const Track& track, const VisParams& params)
 */
 void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
-    /* Scalars */
-
-    const bool dual_scalar = (params.scalar1 != ScalarParam::None) && (params.scalar2 != ScalarParam::None);
-    const bool needs_normals = dual_scalar || (params.vector != VectorParam::None);
+    const bool needs_normals = (params.GetScalarCount() == 2) || (params.GetVectorCount() == 1);
 
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
@@ -1451,7 +1443,7 @@ void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const V
 void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 {
     // if no vector selected, skip rebuilding data
-    if (params.vector == VectorParam::None) {
+    if (params.GetVectorCount() == 0) {
         m_is_scale_level_valid = true;
         return;
     }
@@ -1669,11 +1661,13 @@ void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_hal
 
 // Renderer for the legend in GL; called in RenderTrackGL; draws legend for each selected scalar param
 // For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale; uses TexFontPI to draw text
-void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals)
+void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals)
 {
     // get scalar count; if none, skip legend rendering
-    const size_t scalar_count = GetScalarCount(scalars);
+    const size_t scalar_count = params.GetScalarCount();
     if (scalar_count == 0) return;
+
+    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
 
     /* Legend Setup */
 
@@ -1775,11 +1769,13 @@ void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarPar
 
 // Renderer for the legend in DC; called in RenderTrackDC; draws legend for each selected scalar param
 // For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale
-void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals)
+void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals)
 {
     // get scalar count; if none, skip legend rendering
-    const size_t scalar_count = GetScalarCount(scalars);
+    const size_t scalar_count = params.GetScalarCount();
     if (scalar_count == 0) return;
+
+    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
 
     /* Legend Setup */
 

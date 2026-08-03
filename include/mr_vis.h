@@ -9,6 +9,9 @@ class wxDC;
 
 class MrVis {
 public:
+    MrVis();
+    ~MrVis();
+
     // Resets and initializes visualization data after track replacement
     void ResetData(const Track& track);
 
@@ -40,8 +43,12 @@ private:
     void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
     void PrepareScaleLevelData(const VisParams& params, float chart_scale);
 
-    void RenderVectorsGL(VectorParam param, double track_half_width) const;
-    void RenderVectorsDC(wxDC& dc, VectorParam param, double track_half_width) const;
+    bool EnsureWindArrowTextures();
+    void DeleteWindArrowTextures();
+
+    void RenderVectorsGL(VectorParam param, double track_half_width);
+    void RenderVectorFallbackGL(VectorParam param, double track_half_width);
+    void RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width) const;
 
     void RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
     void RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
@@ -52,6 +59,9 @@ private:
     bool m_is_vector_valid = false;
     bool m_is_viewport_valid = false;
     bool m_is_scale_level_valid = false;
+
+    std::vector<unsigned int> m_wind_arrow_textures;
+    bool m_wind_arrow_load_failed = false;
 
     TexFontPI m_gl_font;
 };

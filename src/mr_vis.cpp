@@ -9,13 +9,17 @@
 #include <iterator>
 #include <limits>
 
+#include <wx/bitmap.h>
 #include <wx/brush.h>
 #include <wx/colour.h>
 #include <wx/dc.h>
+#include <wx/filename.h>
 #include <wx/geometry.h>
-#include <wx/pen.h>
 #include <wx/font.h>
+#include <wx/image.h>
+#include <wx/log.h>
 #include <wx/numformatter.h>
+#include <wx/pen.h>
 #include <wx/settings.h>
 #include <wx/string.h>
 
@@ -31,25 +35,55 @@
 
 namespace {
 
-// Constants for track rendering
+// track rendering
 constexpr int GL_VIS_LINE_WIDTH = 12;
 constexpr int DC_VIS_LINE_WIDTH = 8;
 constexpr int VIS_LINE_UNDERLAY_WIDTH = 4;
 constexpr int VIS_LINE_CENTER_WIDTH = 2;
 
-// Constants for symbol rendering
+// start / end markers rendering
 constexpr int VIS_MARKER_CENTER_WIDTH = 6;
 constexpr int VIS_MARKER_BORDER_WIDTH = 3;
-constexpr int VIS_SYMBOL_SPACING = 72;
-constexpr int VIS_SYMBOL_OVERLAP = 12;
 
-// Constants for legend rendering
+// legend rendering
 constexpr int VIS_LEGEND_BAR_WIDTH = 236;
 constexpr int VIS_LEGEND_BAR_HEIGHT = 16;
 constexpr int VIS_LEGEND_MARGIN = 16;
 constexpr int VIS_LEGEND_BOTTOM_MARGIN = 48;
 constexpr int VIS_LEGEND_FONT_HEIGHT = 16;
 constexpr int VIS_LEGEND_TITLE_GAP = 3;
+
+// symbol rendering
+constexpr int VIS_SYMBOL_SPACING = 72;
+constexpr int VIS_SYMBOL_OVERLAP = 12;
+constexpr int VIS_SYMBOL_SIZE = 48;
+constexpr int VIS_SYMBOL_GAP = 3;
+
+constexpr const char* WIND_ARROW_FILES[] = {
+    "wind_0.svg",
+    "wind_2.svg",
+    "wind_5.svg",
+    "wind_10.svg",
+    "wind_15.svg",
+    "wind_20.svg",
+    "wind_25.svg",
+    "wind_30.svg",
+    "wind_35.svg",
+    "wind_40.svg",
+    "wind_45.svg",
+    "wind_50.svg",
+    "wind_55.svg",
+    "wind_60.svg",
+    "wind_65.svg",
+    "wind_70.svg",
+    "wind_75.svg",
+    "wind_80.svg",
+    "wind_85.svg",
+    "wind_90.svg",
+    "wind_95.svg",
+    "wind_100.svg",
+    "wind_inf.svg",
+};
 
 constexpr VisGradient TEMPERATURE_GRADIENT[] = {
     { -70.0,  { 115,  70, 105, 255 } },
@@ -408,7 +442,7 @@ double GetVectorDrawDirection(VectorParam param, double direction)
     }
 }
 
-/* Returns the points for rendering a vector arrow on screen.
+/* Returns the points for rendering a vector fallback arrow on screen.
 
 Takes:
     - `pt` - visualization point with screen coordinates and normal vector
@@ -419,7 +453,7 @@ Takes:
 Returns:
     - array of 3 points for the arrow tip and two base corners
 */
-std::array<wxPoint2DDouble, 3> GetVectorArrowPoints(const VisPoint& pt, VectorParam param, double track_half_width, double scale)
+std::array<wxPoint2DDouble, 3> GetVectorFallbackArrowPoints(const VisPoint& pt, VectorParam param, double track_half_width, double scale)
 {
     const double angle = GetVectorDrawDirection(param, pt.vector_dir) * DEG_TO_RAD;
     const double dir_x = std::sin(angle);
@@ -450,6 +484,143 @@ std::array<wxPoint2DDouble, 3> GetVectorArrowPoints(const VisPoint& pt, VectorPa
         wxPoint2DDouble(base_x + side_x, base_y + side_y),
         wxPoint2DDouble(base_x - side_x, base_y - side_y)
     };
+}
+
+/* Returns index of wind arrow texture to use based on speed.
+
+Takes:
+    - `speed` - wind speed in knots
+
+Returns:
+    - `index` of WIND_ARROW_FILES array; range <0, 22>
+*/
+size_t GetWindArrowIndex(double speed)
+{
+    if (speed < 0.5) return 0;
+    if (speed < 2.5) return 1;
+
+    const int rnd_speed = static_cast<int>(std::floor((speed + 2.5) / 5.0)) * 5;
+
+    if (rnd_speed > 100) return std::size(WIND_ARROW_FILES) - 1;
+
+    return 2 + static_cast<size_t>((rnd_speed - 5) / 5);
+}
+
+/* OpenGL Textures */
+
+/* Returns the four corners of a texture to draw on screen.
+
+Takes:
+    - `pt` - visualization point with screen coordinates and normal vector
+    - `track_half_width` - half of the track line width in pixels
+    - `direction` - vector direction from weather data
+
+Returns:
+    - array of 4 points for the texture corners in clockwise order
+*/
+std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double track_half_width, double direction)
+{
+    const double half_size = VIS_SYMBOL_SIZE / 2.0;
+    const double offset = track_half_width + half_size + VIS_SYMBOL_GAP;
+    const double angle = direction * DEG_TO_RAD;
+    const double cos_angle = std::cos(angle);
+    const double sin_angle = std::sin(angle);
+
+    double normal_x = pt.normal_x;
+    double normal_y = pt.normal_y;
+
+    // keep a stable left-side offset when the track normal cannot be determined
+    if ((normal_x == 0.0) && (normal_y == 0.0)) {
+        normal_x = -cos_angle;
+        normal_y = -sin_angle;
+    }
+
+    const double center_x = pt.x + (normal_x * offset);
+    const double center_y = pt.y + (normal_y * offset);
+
+    const std::array<wxPoint2DDouble, 4> corners = {
+        wxPoint2DDouble(-half_size, -half_size),
+        wxPoint2DDouble(half_size, -half_size),
+        wxPoint2DDouble(half_size, half_size),
+        wxPoint2DDouble(-half_size, half_size)
+    };
+
+    std::array<wxPoint2DDouble, 4> rotated;
+    for (size_t i = 0; i < corners.size(); i++) {
+        rotated[i].m_x = center_x + (corners[i].m_x * cos_angle) - (corners[i].m_y * sin_angle);
+        rotated[i].m_y = center_y + (corners[i].m_x * sin_angle) + (corners[i].m_y * cos_angle);
+    }
+
+    return rotated;
+}
+
+/* Draws a texture on screen using OpenGL.
+
+Takes:
+    - `texture` - OpenGL texture ID
+    - `corners` - array of 4 points for the texture corners in clockwise order
+*/
+void DrawTextureGL(unsigned int texture, const std::array<wxPoint2DDouble, 4>& corners)
+{
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glBegin(GL_QUADS);
+
+    glTexCoord2f(0.0, 0.0);
+    glVertex2f(static_cast<GLfloat>(corners[0].m_x), static_cast<GLfloat>(corners[0].m_y));
+    glTexCoord2f(1.0, 0.0);
+    glVertex2f(static_cast<GLfloat>(corners[1].m_x), static_cast<GLfloat>(corners[1].m_y));
+    glTexCoord2f(1.0, 1.0);
+    glVertex2f(static_cast<GLfloat>(corners[2].m_x), static_cast<GLfloat>(corners[2].m_y));
+    glTexCoord2f(0.0, 1.0);
+    glVertex2f(static_cast<GLfloat>(corners[3].m_x), static_cast<GLfloat>(corners[3].m_y));
+
+    glEnd();
+}
+
+/* Loads an SVG file and creates an OpenGL texture.
+
+Takes:
+    - `file_path` - path to the SVG file
+    - `size` - size of the texture in pixels (width and height)
+
+Returns:
+    - `texture` - OpenGL texture ID
+*/
+unsigned int LoadSVGTexture(const wxString& file_path, int size)
+{
+    // rasterize SVG from file
+    const wxBitmap bitmap = GetBitmapFromSVGFile(file_path, size, size);
+    if (!bitmap.IsOk()) {
+        wxLogError(wxT("Meteo Rewind: cannot load SVG texture %s"), file_path);
+        return 0;
+    }
+
+    // check image transparency
+    const wxImage image = bitmap.ConvertToImage();
+    if ((!image.IsOk()) || (!image.HasAlpha())) {
+        wxLogError(wxT("Meteo Rewind: SVG texture has no transparency %s"), file_path);
+        return 0;
+    }
+
+    // get opacity mask from image
+    const unsigned char* opacity = image.GetAlpha();
+
+    // create OpenGL texture
+    unsigned int texture = 0;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    GLint unpack_alignment = 4;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpack_alignment);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, size, size, 0, GL_ALPHA, GL_UNSIGNED_BYTE, opacity);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, unpack_alignment);
+
+    return texture;
 }
 
 /* Legend */
@@ -646,6 +817,15 @@ void DrawTrackMarkersDC(wxDC& dc, const VisData& vis_data, int track_width)
 }
 
 } // namespace
+
+MrVis::MrVis()
+{
+}
+
+MrVis::~MrVis()
+{
+    DeleteWindArrowTextures();
+}
 
 /* Data Lifecycle */
 
@@ -1278,7 +1458,7 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 
     const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
     const double spacing = VIS_SYMBOL_SPACING * scale;
-    const double overlap = VIS_SYMBOL_OVERLAP * scale;
+    const double overlap = (params.vector == VectorParam::Wind) ? VIS_SYMBOL_SIZE : (VIS_SYMBOL_OVERLAP * scale);
 
     const size_t scale_level = GetChartScaleLevel(chart_scale);
     const bool hide_symbols = scale_level == 0;
@@ -1333,7 +1513,94 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 
 /* Vector Rendering */
 
-/* Renders vector symbols in OpenGL.
+/* Ensures that wind arrow textures are loaded and available for rendering.
+
+ Returns:
+   - `bool status` if wind arrows are correctly loaded
+*/
+bool MrVis::EnsureWindArrowTextures()
+{
+    // check if textures are already loaded; if so, reuse
+    if (m_wind_arrow_textures.size() == std::size(WIND_ARROW_FILES)) return true;
+
+    if (m_wind_arrow_load_failed) return false;
+
+    // prepare for clean load
+    DeleteWindArrowTextures();
+    m_wind_arrow_textures.reserve(std::size(WIND_ARROW_FILES));
+
+    // build path to wind textures
+    wxFileName wind_dir(GetPluginDataDir("meteo_rewind_pi"), wxEmptyString);
+    wind_dir.AppendDir(wxT("data"));
+    wind_dir.AppendDir(wxT("wind"));
+
+    // load full set of wind textures
+    for (size_t i = 0; i < std::size(WIND_ARROW_FILES); i++) {
+        wxFileName file_path = wind_dir;
+        file_path.SetFullName(wxString::FromUTF8(WIND_ARROW_FILES[i]));
+
+        const unsigned int texture = LoadSVGTexture(file_path.GetFullPath(), VIS_SYMBOL_SIZE);
+        if (texture == 0) {
+            DeleteWindArrowTextures();
+            m_wind_arrow_load_failed = true;
+            return false;
+        }
+
+        m_wind_arrow_textures.push_back(texture);
+    }
+
+    return true;
+}
+
+// Deletes all wind arrow textures and clears the texture vector.
+void MrVis::DeleteWindArrowTextures()
+{
+    if (!m_wind_arrow_textures.empty()) {
+        glDeleteTextures(static_cast<GLsizei>(m_wind_arrow_textures.size()), m_wind_arrow_textures.data());
+        m_wind_arrow_textures.clear();
+    }
+}
+
+/* Selects the vector renderer for the active parameter.
+
+ Takes:
+   - `VectorParam param`
+   - `double track_half_width`
+
+ Uses wind arrow textures when available; otherwise uses the triangle fallback.
+*/
+void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
+{
+    if (param == VectorParam::None) return;
+    if (param != VectorParam::Wind) {
+        RenderVectorFallbackGL(param, track_half_width);
+        return;
+    }
+
+    if (!EnsureWindArrowTextures()) {
+        RenderVectorFallbackGL(param, track_half_width);
+        return;
+    }
+
+    glEnable(GL_TEXTURE_2D);
+    glColor4ub(0, 0, 0, 255);
+
+    for (const auto& segment : m_vis_data.segments) {
+        for (const auto& pt : segment.points) {
+            if (!pt.show_symbol) continue;
+
+            const size_t arrow_idx = GetWindArrowIndex(pt.vector_val);
+            const double direction = GetVectorDrawDirection(param, pt.vector_dir);
+            const auto corners = GetTextureCorners(pt, track_half_width, direction);
+
+            DrawTextureGL(m_wind_arrow_textures[arrow_idx], corners);
+        }
+    }
+
+    glDisable(GL_TEXTURE_2D);
+}
+
+/* Renders fallback vector symbols in OpenGL.
 
  Takes:
    - `VectorParam param`
@@ -1341,7 +1608,7 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 
  Draws vector symbols for each track point with valid vector data and selected symbol visibility.
 */
-void MrVis::RenderVectorsGL(VectorParam param, double track_half_width) const
+void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width)
 {
     if (param == VectorParam::None) return;
 
@@ -1354,7 +1621,7 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width) const
         for (const auto& pt : segment.points) {
             if (!pt.show_symbol) continue;
 
-            const auto arrow = GetVectorArrowPoints(pt, param, track_half_width, scale);
+            const auto arrow = GetVectorFallbackArrowPoints(pt, param, track_half_width, scale);
             for (const auto& arrow_pt : arrow) {
                 glVertex2f(static_cast<GLfloat>(arrow_pt.m_x), static_cast<GLfloat>(arrow_pt.m_y));
             }
@@ -1364,7 +1631,7 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width) const
     glEnd();
 }
 
-/* Renders vector symbols in device context.
+/* Renders fallback vector symbols in device context.
 
  Takes:
    - `wxDC& dc`
@@ -1373,7 +1640,7 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width) const
 
  Draws vector symbols for each track point with valid vector data and selected symbol visibility.
 */
-void MrVis::RenderVectorsDC(wxDC& dc, VectorParam param, double track_half_width) const
+void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width) const
 {
     if (param == VectorParam::None) return;
 
@@ -1386,7 +1653,7 @@ void MrVis::RenderVectorsDC(wxDC& dc, VectorParam param, double track_half_width
         for (const auto& pt : segment.points) {
             if (!pt.show_symbol) continue;
 
-            const auto arrow = GetVectorArrowPoints(pt, param, track_half_width, scale);
+            const auto arrow = GetVectorFallbackArrowPoints(pt, param, track_half_width, scale);
             const wxPoint draw_pts[] = {
                 wxPoint(static_cast<int>(std::lround(arrow[0].m_x)), static_cast<int>(std::lround(arrow[0].m_y))),
                 wxPoint(static_cast<int>(std::lround(arrow[1].m_x)), static_cast<int>(std::lround(arrow[1].m_y))),

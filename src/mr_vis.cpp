@@ -392,7 +392,7 @@ Takes:
     - `direction` - vector direction from weather data
 
 Returns:
-    - vector direction; range <0, 360>
+    - vector direction; range <0, 360)
 */
 double GetVectorDrawDirection(VectorParam param, double direction)
 {

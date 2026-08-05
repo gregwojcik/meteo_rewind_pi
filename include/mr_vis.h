@@ -24,8 +24,8 @@ public:
     // Invalidates viewport dependent data after viewport change
     void InvalidateViewport();
 
-    // Invalidates data dependent on current chart scale level
-    void InvalidateScaleLevel();
+    // Invalidates selection of points used for symbol rendering
+    void InvalidateSymbolSelection();
 
     // Invalidates symbol textures after chart object scale change
     void InvalidateSymbolTextures();
@@ -44,7 +44,7 @@ private:
     void PrepareScalarData(const Track& track, const VisParams& params);
     void PrepareVectorData(const Track& track, const VisParams& params);
     void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-    void PrepareScaleLevelData(const VisParams& params, float chart_scale);
+    void PrepareSymbolSelection(const VisParams& params, float chart_scale);
     void PrepareSymbolTextures();
 
     void RenderVectorsGL(VectorParam param, double track_half_width);
@@ -61,7 +61,7 @@ private:
     bool m_is_scalar_valid = false;
     bool m_is_vector_valid = false;
     bool m_is_viewport_valid = false;
-    bool m_is_scale_level_valid = false;
+    bool m_is_symbol_selection_valid = false;
     bool m_are_symbol_textures_valid = false;
 
     // OpenGL texture containers

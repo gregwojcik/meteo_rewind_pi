@@ -363,7 +363,7 @@ void meteo_rewind_pi::ToggleToolbarIcon( void )
 
 void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
 {
-    m_vis.InvalidateScaleLevel();
+    m_vis.InvalidateSymbolSelection();
     RequestRefresh(m_parent_window);
 }
 
@@ -417,14 +417,14 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
     // request viewport update
     if ((viewport_changed) || (projection_changed)) m_vis.InvalidateViewport();
 
-    // request scale level update
+    // update symbol selection after chart scale level change
     if ((projection_changed) || ((scale_level_changed) && (!zoom_changed))) {
-        m_vis.InvalidateScaleLevel();
+        m_vis.InvalidateSymbolSelection();
     }
 
     // update symbol selection and textures after chart object scale change
     if (chart_obj_scale_changed) {
-        m_vis.InvalidateScaleLevel();
+        m_vis.InvalidateSymbolSelection();
         m_vis.InvalidateSymbolTextures();
     }
 
@@ -723,7 +723,7 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
     // recalculate vector data if vector param was changed
     if (prev.vector != params.vector) {
         m_vis.InvalidateVector();
-        m_vis.InvalidateScaleLevel();
+        m_vis.InvalidateSymbolSelection();
     }
 
     // recalculate viewport data if the need for normals changed

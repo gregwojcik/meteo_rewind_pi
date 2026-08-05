@@ -357,7 +357,7 @@ struct VisPoint {
     double normal_x = 0.0;
     double normal_y = 0.0;
 
-    // symbol visibility for current chart scale level
+    // symbol visibility for current selection
     bool show_symbol = false;
 };
 

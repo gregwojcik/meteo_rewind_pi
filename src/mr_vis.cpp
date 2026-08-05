@@ -978,7 +978,7 @@ void MrVis::ResetData(const Track& track)
     m_is_scalar_valid = false;
     m_is_vector_valid = false;
     m_is_viewport_valid = false;
-    m_is_scale_level_valid = false;
+    m_is_symbol_selection_valid = false;
 }
 
 void MrVis::InvalidateScalar()
@@ -996,9 +996,9 @@ void MrVis::InvalidateViewport()
     m_is_viewport_valid = false;
 }
 
-void MrVis::InvalidateScaleLevel()
+void MrVis::InvalidateSymbolSelection()
 {
-    m_is_scale_level_valid = false;
+    m_is_symbol_selection_valid = false;
 }
 
 void MrVis::InvalidateSymbolTextures()
@@ -1365,7 +1365,7 @@ void MrVis::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisPara
     if (!m_is_scalar_valid) PrepareScalarData(track, params);
     if (!m_is_vector_valid) PrepareVectorData(track, params);
     if (!m_is_viewport_valid) PrepareViewportData(vp, track, params);
-    if (!m_is_scale_level_valid) PrepareScaleLevelData(params, vp.chart_scale);
+    if (!m_is_symbol_selection_valid) PrepareSymbolSelection(params, vp.chart_scale);
 }
 
 /* Prepares scalar data for rendering.
@@ -1571,7 +1571,7 @@ void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const V
     m_is_viewport_valid = true;
 }
 
-/* Prepares symbol visibility for the current chart scale level.
+/* Selects points used for symbol rendering.
 
  Takes:
    - `const VisParams& params`
@@ -1580,11 +1580,11 @@ void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const V
  Updates:
    - `show_symbol` for each track point
 */
-void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
+void MrVis::PrepareSymbolSelection(const VisParams& params, float chart_scale)
 {
     // if no vector selected, skip rebuilding data
     if (params.GetVectorCount() == 0) {
-        m_is_scale_level_valid = true;
+        m_is_symbol_selection_valid = true;
         return;
     }
 
@@ -1640,7 +1640,7 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
         }
     }
 
-    m_is_scale_level_valid = true;
+    m_is_symbol_selection_valid = true;
 }
 
 /* Vector Rendering */

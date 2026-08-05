@@ -55,7 +55,7 @@ constexpr int VIS_LEGEND_TITLE_GAP = 3;
 
 // symbol rendering
 constexpr int VIS_SYMBOL_SPACING = 72;
-constexpr int VIS_SYMBOL_OVERLAP = 16;
+constexpr int VIS_SYMBOL_OVERLAP = 24;
 constexpr int VIS_SYMBOL_SIZE = 48;
 constexpr int VIS_SYMBOL_GAP = 3;
 
@@ -463,7 +463,7 @@ Takes:
     - `pt` - visualization point with screen coordinates and normal vector
     - `param` - vector param
     - `track_half_width` - half of the track line width in pixels
-    - `scale` - scale factor for arrow size
+    - `scale` - chart object scale factor for arrow size
 
 Returns:
     - array of 3 points for the arrow tip and two base corners
@@ -584,14 +584,15 @@ Takes:
     - `pt` - visualization point with screen coordinates and normal vector
     - `track_half_width` - half of the track line width in pixels
     - `direction` - vector direction from weather data
+    - `scale` - chart object scale factor for texture size and offset
 
 Returns:
     - array of 4 points for the texture corners in clockwise order
 */
-std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double track_half_width, double direction)
+std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double track_half_width, double direction, double scale)
 {
-    const double half_size = VIS_SYMBOL_SIZE / 2.0;
-    const double offset = track_half_width + half_size + VIS_SYMBOL_GAP;
+    const double half_size = (VIS_SYMBOL_SIZE * scale) / 2.0;
+    const double offset = track_half_width + half_size + (VIS_SYMBOL_GAP * scale);
     const double angle = direction * DEG_TO_RAD;
     const double cos_angle = std::cos(angle);
     const double sin_angle = std::sin(angle);
@@ -712,15 +713,16 @@ void DeleteArrowTextures(std::vector<unsigned int>& textures)
     - `files` - array of SVG file names
     - `file_count` - number of files in array
     - `dir_name` - name of the directory of SVG files
+    - `texture_size` - size used to rasterize SVG files
     - `textures` - vector to store the created OpenGL texture IDs
 
     Updates:
     - `textures` - vector for OpenGL texture IDs
 */
-bool LoadArrowTextures(const char* const files[], size_t file_count, const wxString& dir_name, std::vector<unsigned int>& textures)
+void LoadArrowTextures(const char* const files[], size_t file_count, const wxString& dir_name, int texture_size, std::vector<unsigned int>& textures)
 {
     // skip if textures already fully loaded
-    if (textures.size() == file_count) return true;
+    if (textures.size() == file_count) return;
 
     // prepare for loading new textures
     DeleteArrowTextures(textures);
@@ -736,16 +738,14 @@ bool LoadArrowTextures(const char* const files[], size_t file_count, const wxStr
         wxFileName file_path = texture_dir;
         file_path.SetFullName(wxString::FromUTF8(files[i]));
 
-        const unsigned int texture = LoadSVGTexture(file_path.GetFullPath(), VIS_SYMBOL_SIZE);
+        const unsigned int texture = LoadSVGTexture(file_path.GetFullPath(), texture_size);
         if (texture == 0) {
             DeleteArrowTextures(textures);
-            return false;
+            return;
         }
 
         textures.push_back(texture);
     }
-
-    return true;
 }
 
 /* Legend */
@@ -1001,6 +1001,11 @@ void MrVis::InvalidateScaleLevel()
     m_is_scale_level_valid = false;
 }
 
+void MrVis::InvalidateSymbolTextures()
+{
+    m_are_symbol_textures_valid = false;
+}
+
 bool MrVis::ScaleLevelChanged(float prev_scale, float curr_scale) const
 {
     return GetChartScaleLevel(prev_scale) != GetChartScaleLevel(curr_scale);
@@ -1021,6 +1026,9 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
 #ifndef __OCPN__ANDROID__
     glEnable(GL_POINT_SMOOTH);
 #endif
+
+    // update symbol textures if not valid
+    if (!m_are_symbol_textures_valid) PrepareSymbolTextures();
 
     // get selected scalar parameters
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
@@ -1580,8 +1588,9 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
         return;
     }
 
-    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
+    const double scale = GetOCPNChartScaleFactor_Plugin();
     const double spacing = VIS_SYMBOL_SPACING * scale;
+    const double overlap = VIS_SYMBOL_OVERLAP * scale;
 
     const size_t scale_level = GetChartScaleLevel(chart_scale);
     const bool hide_symbols = scale_level == 0;
@@ -1608,7 +1617,7 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
             if (filter_overlaps) {
                 for (const auto* shown_pt : shown_pts) {
                     const double distance = std::hypot(pt.x - shown_pt->x, pt.y - shown_pt->y);
-                    if (distance >= VIS_SYMBOL_OVERLAP) continue;
+                    if (distance >= overlap) continue;
 
                     overlaps = true;
                     break;
@@ -1636,60 +1645,21 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 
 /* Vector Rendering */
 
-/* Ensures that wind arrow textures are loaded and available for rendering. */
-bool MrVis::EnsureWindArrowTextures()
+/* Prepares all symbol textures for the current chart object scale. */
+void MrVis::PrepareSymbolTextures()
 {
-    if (m_wind_arrow_load_failed) return false;
-    if (LoadArrowTextures(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), m_wind_arrow_textures)) return true;
+    DeleteArrowTextures(m_wind_arrow_textures);
+    DeleteArrowTextures(m_wave_arrow_textures);
+    DeleteArrowTextures(m_curr_arrow_textures);
 
-    m_wind_arrow_load_failed = true;
-    return false;
-}
+    const double scale = GetOCPNChartScaleFactor_Plugin();
+    const int texture_size = static_cast<int>(std::lround(VIS_SYMBOL_SIZE * scale));
 
-/* Ensures that wave arrow textures are loaded and available for rendering. */
-bool MrVis::EnsureWaveArrowTextures()
-{
-    if (m_wave_arrow_load_failed) return false;
-    if (LoadArrowTextures(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), m_wave_arrow_textures)) return true;
+    LoadArrowTextures(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), texture_size, m_wind_arrow_textures);
+    LoadArrowTextures(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), texture_size, m_wave_arrow_textures);
+    LoadArrowTextures(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), texture_size, m_curr_arrow_textures);
 
-    m_wave_arrow_load_failed = true;
-    return false;
-}
-
-/* Ensures that sea current arrow textures are loaded and available for rendering. */
-bool MrVis::EnsureCurrArrowTextures()
-{
-    if (m_curr_arrow_load_failed) return false;
-    if (LoadArrowTextures(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), m_curr_arrow_textures)) return true;
-
-    m_curr_arrow_load_failed = true;
-    return false;
-}
-
-/* Ensures that textures for given `param` are loaded and available for rendering.
-
-    Types:
-    - `VectorParam::Wind` -> wind arrow textures
-    - `VectorParam::Wave`, `VectorParam::WindWave`, `VectorParam::Swell` -> wave arrow textures
-    - `VectorParam::OceanCurrent` -> sea current arrow textures
-*/
-bool MrVis::EnsureVectorArrowTextures(VectorParam param)
-{
-    switch (param) {
-        case VectorParam::Wind:
-            return EnsureWindArrowTextures();
-
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
-            return EnsureWaveArrowTextures();
-
-        case VectorParam::OceanCurrent:
-            return EnsureCurrArrowTextures();
-
-        default:
-            return false;
-    }
+    m_are_symbol_textures_valid = true;
 }
 
 /* Selects the vector renderer for the active parameter.
@@ -1698,17 +1668,11 @@ bool MrVis::EnsureVectorArrowTextures(VectorParam param)
    - `VectorParam param`
    - `double track_half_width`
 
- Uses wind arrow textures when available; otherwise uses the triangle fallback.
+ Uses vector arrow textures when available; otherwise uses the triangle fallback.
 */
 void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
 {
     if (param == VectorParam::None) return;
-
-    // render fallback if textures are not available
-    if (!EnsureVectorArrowTextures(param)) {
-        RenderVectorFallbackGL(param, track_half_width);
-        return;
-    }
 
     const std::vector<unsigned int>* textures = nullptr;
 
@@ -1732,8 +1696,15 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
             return;
     }
 
+    if (textures->empty()) {
+        RenderVectorFallbackGL(param, track_half_width);
+        return;
+    }
+
     glEnable(GL_TEXTURE_2D);
     glColor4ub(0, 0, 0, 255);
+
+    const double scale = GetOCPNChartScaleFactor_Plugin();
 
     // draw textures for each track point with selected `show_symbol`
     for (const auto& segment : m_vis_data.segments) {
@@ -1742,7 +1713,7 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
 
             const size_t arrow_idx = GetVectorArrowIndex(param, pt.vector_val);
             const double direction = GetVectorDrawDirection(param, pt.vector_dir);
-            const auto corners = GetTextureCorners(pt, track_half_width, direction);
+            const auto corners = GetTextureCorners(pt, track_half_width, direction, scale);
 
             DrawTextureGL((*textures)[arrow_idx], corners);
         }
@@ -1763,7 +1734,7 @@ void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width)
 {
     if (param == VectorParam::None) return;
 
-    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
+    const double scale = GetOCPNChartScaleFactor_Plugin();
 
     glColor4ub(0, 0, 0, 255);
     glBegin(GL_TRIANGLES);
@@ -1795,7 +1766,7 @@ void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_hal
 {
     if (param == VectorParam::None) return;
 
-    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
+    const double scale = GetOCPNChartScaleFactor_Plugin();
 
     dc.SetPen(wxPen(wxColour(0, 0, 0)));
     dc.SetBrush(wxBrush(wxColour(0, 0, 0)));

@@ -227,6 +227,8 @@ public:
     PlugIn_ViewPort  m_current_vp;
     bool             m_viewport_valid;
 
+    float m_chart_obj_scale = 0.0;
+
     // Plugin's main control dialog - View
     MrControlDialog* m_control_dialog;
 

@@ -407,6 +407,9 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
         (!m_viewport_valid)
         || m_vis.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
 
+    const float chart_obj_scale = GetOCPNChartScaleFactor_Plugin();
+    const bool chart_obj_scale_changed = m_chart_obj_scale != chart_obj_scale;
+
     const bool zoom_changed =
         (m_viewport_valid)
         && (m_current_vp.view_scale_ppm != vp.view_scale_ppm);
@@ -419,11 +422,18 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
         m_vis.InvalidateScaleLevel();
     }
 
+    // update symbol selection and textures after chart object scale change
+    if (chart_obj_scale_changed) {
+        m_vis.InvalidateScaleLevel();
+        m_vis.InvalidateSymbolTextures();
+    }
+
     // delay symbol selection while zoom change detected; start timer to trigger update after it stops
     if (zoom_changed) m_zoom_timer.StartOnce(ZOOM_TIMER_DELAY_MS);
 
     m_current_vp = vp;
     m_viewport_valid = true;
+    m_chart_obj_scale = chart_obj_scale;
 }
 
 bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority){

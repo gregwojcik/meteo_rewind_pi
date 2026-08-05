@@ -27,6 +27,9 @@ public:
     // Invalidates data dependent on current chart scale level
     void InvalidateScaleLevel();
 
+    // Invalidates symbol textures after chart object scale change
+    void InvalidateSymbolTextures();
+
     // Returns whether chart scales belong to different visualization levels
     bool ScaleLevelChanged(float prev_scale, float curr_scale) const;
 
@@ -42,11 +45,7 @@ private:
     void PrepareVectorData(const Track& track, const VisParams& params);
     void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
     void PrepareScaleLevelData(const VisParams& params, float chart_scale);
-
-    bool EnsureWindArrowTextures();
-    bool EnsureWaveArrowTextures();
-    bool EnsureCurrArrowTextures();
-    bool EnsureVectorArrowTextures(VectorParam param);
+    void PrepareSymbolTextures();
 
     void RenderVectorsGL(VectorParam param, double track_half_width);
     void RenderVectorFallbackGL(VectorParam param, double track_half_width);
@@ -63,15 +62,12 @@ private:
     bool m_is_vector_valid = false;
     bool m_is_viewport_valid = false;
     bool m_is_scale_level_valid = false;
+    bool m_are_symbol_textures_valid = false;
 
-    // OpenGL texture containers & their load state flags
+    // OpenGL texture containers
     std::vector<unsigned int> m_wind_arrow_textures;
     std::vector<unsigned int> m_wave_arrow_textures;
     std::vector<unsigned int> m_curr_arrow_textures;
-
-    bool m_wind_arrow_load_failed = false;
-    bool m_wave_arrow_load_failed = false;
-    bool m_curr_arrow_load_failed = false;
 
     // OpenGL font renderer for legend
     TexFontPI m_gl_font;

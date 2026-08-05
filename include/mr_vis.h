@@ -44,7 +44,9 @@ private:
     void PrepareScaleLevelData(const VisParams& params, float chart_scale);
 
     bool EnsureWindArrowTextures();
-    void DeleteWindArrowTextures();
+    bool EnsureWaveArrowTextures();
+    bool EnsureCurrArrowTextures();
+    bool EnsureVectorArrowTextures(VectorParam param);
 
     void RenderVectorsGL(VectorParam param, double track_half_width);
     void RenderVectorFallbackGL(VectorParam param, double track_half_width);
@@ -53,16 +55,25 @@ private:
     void RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
     void RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
 
+    // Main vis data structure for rendering
     VisData m_vis_data;
 
+    // Flag triggers for data preparation; each flag indicates which part of vis data is outdated
     bool m_is_scalar_valid = false;
     bool m_is_vector_valid = false;
     bool m_is_viewport_valid = false;
     bool m_is_scale_level_valid = false;
 
+    // OpenGL texture containers & their load state flags
     std::vector<unsigned int> m_wind_arrow_textures;
-    bool m_wind_arrow_load_failed = false;
+    std::vector<unsigned int> m_wave_arrow_textures;
+    std::vector<unsigned int> m_curr_arrow_textures;
 
+    bool m_wind_arrow_load_failed = false;
+    bool m_wave_arrow_load_failed = false;
+    bool m_curr_arrow_load_failed = false;
+
+    // OpenGL font renderer for legend
     TexFontPI m_gl_font;
 };
 

@@ -55,7 +55,7 @@ constexpr int VIS_LEGEND_TITLE_GAP = 3;
 
 // symbol rendering
 constexpr int VIS_SYMBOL_SPACING = 72;
-constexpr int VIS_SYMBOL_OVERLAP = 12;
+constexpr int VIS_SYMBOL_OVERLAP = 16;
 constexpr int VIS_SYMBOL_SIZE = 48;
 constexpr int VIS_SYMBOL_GAP = 3;
 
@@ -83,6 +83,26 @@ constexpr const char* WIND_ARROW_FILES[] = {
     "wind_95.svg",
     "wind_100.svg",
     "wind_inf.svg",
+};
+
+constexpr const char* WAVE_ARROW_FILES[] = {
+    "wave_0.svg",
+    "wave_1.svg",
+    "wave_2.svg",
+    "wave_3.svg",
+    "wave_4.svg",
+    "wave_6.svg",
+    "wave_8.svg",
+    "wave_inf.svg",
+};
+
+constexpr const char* CURR_ARROW_FILES[] = {
+    "curr_0.svg",
+    "curr_02.svg",
+    "curr_1.svg",
+    "curr_2.svg",
+    "curr_3.svg",
+    "curr_inf.svg",
 };
 
 constexpr VisGradient TEMPERATURE_GRADIENT[] = {
@@ -481,24 +501,79 @@ std::array<wxPoint2DDouble, 3> GetVectorFallbackArrowPoints(const VisPoint& pt, 
     };
 }
 
-/* Returns index of wind arrow texture to use based on speed.
-
-Takes:
-    - `speed` - wind speed in knots
-
-Returns:
-    - `index` of WIND_ARROW_FILES array; range <0, 22>
-*/
-size_t GetWindArrowIndex(double speed)
+/* Returns index of wind arrow texture (0 - 22) to use based on speed (kt). */
+size_t GetWindArrowIndex(double speed_kt)
 {
-    if (speed < 0.5) return 0;
-    if (speed < 2.5) return 1;
+    if (speed_kt < 0.5) return 0;
+    if (speed_kt < 2.5) return 1;
+    if (speed_kt < 7.5) return 2;
+    if (speed_kt < 12.5) return 3;
+    if (speed_kt < 17.5) return 4;
+    if (speed_kt < 22.5) return 5;
+    if (speed_kt < 27.5) return 6;
+    if (speed_kt < 32.5) return 7;
+    if (speed_kt < 37.5) return 8;
+    if (speed_kt < 42.5) return 9;
+    if (speed_kt < 47.5) return 10;
+    if (speed_kt < 52.5) return 11;
+    if (speed_kt < 57.5) return 12;
+    if (speed_kt < 62.5) return 13;
+    if (speed_kt < 67.5) return 14;
+    if (speed_kt < 72.5) return 15;
+    if (speed_kt < 77.5) return 16;
+    if (speed_kt < 82.5) return 17;
+    if (speed_kt < 87.5) return 18;
+    if (speed_kt < 92.5) return 19;
+    if (speed_kt < 97.5) return 20;
+    if (speed_kt < 102.5) return 21;
 
-    const int rnd_speed = static_cast<int>(std::floor((speed + 2.5) / 5.0)) * 5;
+    return 22;
+}
 
-    if (rnd_speed > 100) return std::size(WIND_ARROW_FILES) - 1;
+/* Returns index of wave arrow texture (0 - 7) to use based on wave height (m). */
+size_t GetWaveArrowIndex(double height_m)
+{
+    if (height_m < 0.5) return 0;
+    if (height_m < 1.5) return 1;
+    if (height_m < 2.5) return 2;
+    if (height_m < 3.5) return 3;
+    if (height_m < 5.0) return 4;
+    if (height_m < 7.0) return 5;
+    if (height_m < 9.0) return 6;
 
-    return 2 + static_cast<size_t>((rnd_speed - 5) / 5);
+    return 7;
+}
+
+/* Returns index of sea current arrow texture (0 - 5) to use based on current speed (kt). */
+size_t GetCurrArrowIndex(double speed_kt)
+{
+    if (speed_kt < 0.1) return 0;
+    if (speed_kt < 0.7) return 1;
+    if (speed_kt < 1.5) return 2;
+    if (speed_kt < 2.5) return 3;
+    if (speed_kt < 3.5) return 4;
+
+    return 5;
+}
+
+/* Returns index of vector arrow texture to use based on vector parameter and value. */
+size_t GetVectorArrowIndex(VectorParam param, double value)
+{
+    switch (param) {
+        case VectorParam::Wind:
+            return GetWindArrowIndex(value);
+
+        case VectorParam::Wave:
+        case VectorParam::WindWave:
+        case VectorParam::Swell:
+            return GetWaveArrowIndex(value);
+
+        case VectorParam::OceanCurrent:
+            return GetCurrArrowIndex(value);
+
+        default:
+            return 0;
+    }
 }
 
 /* OpenGL Textures */
@@ -616,6 +691,61 @@ unsigned int LoadSVGTexture(const wxString& file_path, int size)
     glPixelStorei(GL_UNPACK_ALIGNMENT, unpack_alignment);
 
     return texture;
+}
+
+/* Deletes OpenGL textures.
+
+Takes:
+    - `textures` - vector of OpenGL texture IDs to delete
+*/
+void DeleteArrowTextures(std::vector<unsigned int>& textures)
+{
+    if (textures.empty()) return;
+
+    glDeleteTextures(static_cast<GLsizei>(textures.size()), textures.data());
+    textures.clear();
+}
+
+/* Loads arrow textures from SVG files and creates OpenGL textures.
+
+    Takes:
+    - `files` - array of SVG file names
+    - `file_count` - number of files in array
+    - `dir_name` - name of the directory of SVG files
+    - `textures` - vector to store the created OpenGL texture IDs
+
+    Updates:
+    - `textures` - vector for OpenGL texture IDs
+*/
+bool LoadArrowTextures(const char* const files[], size_t file_count, const wxString& dir_name, std::vector<unsigned int>& textures)
+{
+    // skip if textures already fully loaded
+    if (textures.size() == file_count) return true;
+
+    // prepare for loading new textures
+    DeleteArrowTextures(textures);
+    textures.reserve(file_count);
+
+    // locate directory of SVG set
+    wxFileName texture_dir(GetPluginDataDir("meteo_rewind_pi"), wxEmptyString);
+    texture_dir.AppendDir(wxT("data"));
+    texture_dir.AppendDir(dir_name);
+
+    // create OpenGL textures for all SVGs 
+    for (size_t i = 0; i < file_count; i++) {
+        wxFileName file_path = texture_dir;
+        file_path.SetFullName(wxString::FromUTF8(files[i]));
+
+        const unsigned int texture = LoadSVGTexture(file_path.GetFullPath(), VIS_SYMBOL_SIZE);
+        if (texture == 0) {
+            DeleteArrowTextures(textures);
+            return false;
+        }
+
+        textures.push_back(texture);
+    }
+
+    return true;
 }
 
 /* Legend */
@@ -819,7 +949,9 @@ MrVis::MrVis()
 
 MrVis::~MrVis()
 {
-    DeleteWindArrowTextures();
+    DeleteArrowTextures(m_wind_arrow_textures);
+    DeleteArrowTextures(m_wave_arrow_textures);
+    DeleteArrowTextures(m_curr_arrow_textures);
 }
 
 /* Data Lifecycle */
@@ -1450,7 +1582,6 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 
     const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
     const double spacing = VIS_SYMBOL_SPACING * scale;
-    const double overlap = (params.vector == VectorParam::Wind) ? VIS_SYMBOL_SIZE : (VIS_SYMBOL_OVERLAP * scale);
 
     const size_t scale_level = GetChartScaleLevel(chart_scale);
     const bool hide_symbols = scale_level == 0;
@@ -1477,7 +1608,7 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
             if (filter_overlaps) {
                 for (const auto* shown_pt : shown_pts) {
                     const double distance = std::hypot(pt.x - shown_pt->x, pt.y - shown_pt->y);
-                    if (distance >= overlap) continue;
+                    if (distance >= VIS_SYMBOL_OVERLAP) continue;
 
                     overlaps = true;
                     break;
@@ -1505,51 +1636,59 @@ void MrVis::PrepareScaleLevelData(const VisParams& params, float chart_scale)
 
 /* Vector Rendering */
 
-/* Ensures that wind arrow textures are loaded and available for rendering.
-
- Returns:
-   - `bool status` if wind arrows are correctly loaded
-*/
+/* Ensures that wind arrow textures are loaded and available for rendering. */
 bool MrVis::EnsureWindArrowTextures()
 {
-    // check if textures are already loaded; if so, reuse
-    if (m_wind_arrow_textures.size() == std::size(WIND_ARROW_FILES)) return true;
-
     if (m_wind_arrow_load_failed) return false;
+    if (LoadArrowTextures(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), m_wind_arrow_textures)) return true;
 
-    // prepare for clean load
-    DeleteWindArrowTextures();
-    m_wind_arrow_textures.reserve(std::size(WIND_ARROW_FILES));
-
-    // build path to wind textures
-    wxFileName wind_dir(GetPluginDataDir("meteo_rewind_pi"), wxEmptyString);
-    wind_dir.AppendDir(wxT("data"));
-    wind_dir.AppendDir(wxT("wind"));
-
-    // load full set of wind textures
-    for (size_t i = 0; i < std::size(WIND_ARROW_FILES); i++) {
-        wxFileName file_path = wind_dir;
-        file_path.SetFullName(wxString::FromUTF8(WIND_ARROW_FILES[i]));
-
-        const unsigned int texture = LoadSVGTexture(file_path.GetFullPath(), VIS_SYMBOL_SIZE);
-        if (texture == 0) {
-            DeleteWindArrowTextures();
             m_wind_arrow_load_failed = true;
             return false;
         }
 
-        m_wind_arrow_textures.push_back(texture);
-    }
+/* Ensures that wave arrow textures are loaded and available for rendering. */
+bool MrVis::EnsureWaveArrowTextures()
+{
+    if (m_wave_arrow_load_failed) return false;
+    if (LoadArrowTextures(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), m_wave_arrow_textures)) return true;
 
-    return true;
+    m_wave_arrow_load_failed = true;
+    return false;
 }
 
-// Deletes all wind arrow textures and clears the texture vector.
-void MrVis::DeleteWindArrowTextures()
+/* Ensures that sea current arrow textures are loaded and available for rendering. */
+bool MrVis::EnsureCurrArrowTextures()
 {
-    if (!m_wind_arrow_textures.empty()) {
-        glDeleteTextures(static_cast<GLsizei>(m_wind_arrow_textures.size()), m_wind_arrow_textures.data());
-        m_wind_arrow_textures.clear();
+    if (m_curr_arrow_load_failed) return false;
+    if (LoadArrowTextures(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), m_curr_arrow_textures)) return true;
+
+    m_curr_arrow_load_failed = true;
+    return false;
+}
+
+/* Ensures that textures for given `param` are loaded and available for rendering.
+
+    Types:
+    - `VectorParam::Wind` -> wind arrow textures
+    - `VectorParam::Wave`, `VectorParam::WindWave`, `VectorParam::Swell` -> wave arrow textures
+    - `VectorParam::OceanCurrent` -> sea current arrow textures
+*/
+bool MrVis::EnsureVectorArrowTextures(VectorParam param)
+{
+    switch (param) {
+        case VectorParam::Wind:
+            return EnsureWindArrowTextures();
+
+        case VectorParam::Wave:
+        case VectorParam::WindWave:
+        case VectorParam::Swell:
+            return EnsureWaveArrowTextures();
+
+        case VectorParam::OceanCurrent:
+            return EnsureCurrArrowTextures();
+
+        default:
+            return false;
     }
 }
 
@@ -1564,28 +1703,48 @@ void MrVis::DeleteWindArrowTextures()
 void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
 {
     if (param == VectorParam::None) return;
-    if (param != VectorParam::Wind) {
+
+    // render fallback if textures are not available
+    if (!EnsureVectorArrowTextures(param)) {
         RenderVectorFallbackGL(param, track_half_width);
         return;
     }
 
-    if (!EnsureWindArrowTextures()) {
-        RenderVectorFallbackGL(param, track_half_width);
+    const std::vector<unsigned int>* textures = nullptr;
+
+    // select correct texture set for given vector param
+    switch (param) {
+        case VectorParam::Wind:
+            textures = &m_wind_arrow_textures;
+            break;
+
+        case VectorParam::Wave:
+        case VectorParam::WindWave:
+        case VectorParam::Swell:
+            textures = &m_wave_arrow_textures;
+            break;
+
+        case VectorParam::OceanCurrent:
+            textures = &m_curr_arrow_textures;
+            break;
+
+        default:
         return;
     }
 
     glEnable(GL_TEXTURE_2D);
     glColor4ub(0, 0, 0, 255);
 
+    // draw textures for each track point with selected `show_symbol`
     for (const auto& segment : m_vis_data.segments) {
         for (const auto& pt : segment.points) {
             if (!pt.show_symbol) continue;
 
-            const size_t arrow_idx = GetWindArrowIndex(pt.vector_val);
+            const size_t arrow_idx = GetVectorArrowIndex(param, pt.vector_val);
             const double direction = GetVectorDrawDirection(param, pt.vector_dir);
             const auto corners = GetTextureCorners(pt, track_half_width, direction);
 
-            DrawTextureGL(m_wind_arrow_textures[arrow_idx], corners);
+            DrawTextureGL((*textures)[arrow_idx], corners);
         }
     }
 

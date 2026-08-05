@@ -1642,9 +1642,9 @@ bool MrVis::EnsureWindArrowTextures()
     if (m_wind_arrow_load_failed) return false;
     if (LoadArrowTextures(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), m_wind_arrow_textures)) return true;
 
-            m_wind_arrow_load_failed = true;
-            return false;
-        }
+    m_wind_arrow_load_failed = true;
+    return false;
+}
 
 /* Ensures that wave arrow textures are loaded and available for rendering. */
 bool MrVis::EnsureWaveArrowTextures()
@@ -1729,7 +1729,7 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
             break;
 
         default:
-        return;
+            return;
     }
 
     glEnable(GL_TEXTURE_2D);

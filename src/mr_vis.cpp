@@ -1040,7 +1040,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
     }
 
     // get vector symbol offset based on width of main track and underlay
-    double vector_track_half_width = 2.5;
+    double vector_track_half_width = gl_vis_width / 2.0;
     if (scalar_count == 1) {
         vector_track_half_width = gl_und_width / 2.0;
     }
@@ -1055,15 +1055,26 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
     }
 
     DrawTrackMarkersGL(m_vis_data, marker_track_width);
-    glPointSize(5.0);
 
     /* Track segments */
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
         const auto& vis = m_vis_data.segments[segment_idx];
 
-        // no scalars: fetch progress points -> base track
+        // no scalars: base track -> fetch progress points
         if (scalar_count == 0) {
+            glLineWidth(gl_vis_width);
+            glColor4ub(64, 64, 64, 255);
+
+            glBegin(GL_LINE_STRIP);
+
+            for (const auto& pt : vis.points) {
+                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+            }
+
+            glEnd();
+
+            glPointSize(gl_vis_width);
             glBegin(GL_POINTS);
 
             for (size_t i = 0; i < pts.size(); i++) {
@@ -1073,17 +1084,6 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
                 glColor4ub(col.r, col.g, col.b, col.a);
 
                 glVertex2f(static_cast<GLfloat>(vis.points[i].x), static_cast<GLfloat>(vis.points[i].y));
-            }
-
-            glEnd();
-
-            glLineWidth(2.0);
-            glColor4ub(64, 64, 64, 255);
-
-            glBegin(GL_LINE_STRIP);
-
-            for (const auto& pt : vis.points) {
-                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
             }
 
             glEnd();
@@ -1205,7 +1205,7 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
     }
 
     // get vector symbol offset based on width of main track and underlay
-    double vector_track_half_width = 2.0;
+    double vector_track_half_width = static_cast<double>(vis_width) / 2.0;
     if (scalar_count == 1) {
         vector_track_half_width = static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0;
     }
@@ -1228,6 +1228,16 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
 
         // no scalar selected = draw fetch progress points
         if (scalar_count == 0) {
+            dc.SetPen(CreateVisPen(wxColour(64, 64, 64, 255), vis_width));
+
+            for (size_t i = 0; i + 1 < vis.points.size(); i++) {
+                const auto& vis_p0 = vis.points[i];
+                const auto& vis_p1 = vis.points[i + 1];
+                const wxPoint p0(static_cast<int>(std::lround(vis_p0.x)), static_cast<int>(std::lround(vis_p0.y)));
+                const wxPoint p1(static_cast<int>(std::lround(vis_p1.x)), static_cast<int>(std::lround(vis_p1.y)));
+                dc.DrawLine(p0, p1);
+            }
+
             for (size_t i = 0; i < pts.size(); i++) {
                 if (!pts[i].is_relevant) continue;
 
@@ -1238,17 +1248,7 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
                 dc.SetBrush(wxBrush(wx_col));
 
                 const auto& vis_pt = vis.points[i];
-                dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), 2);
-            }
-
-            dc.SetPen(CreateVisPen(wxColour(64, 64, 64, 255), 2));
-
-            for (size_t i = 0; i + 1 < vis.points.size(); i++) {
-                const auto& vis_p0 = vis.points[i];
-                const auto& vis_p1 = vis.points[i + 1];
-                const wxPoint p0(static_cast<int>(std::lround(vis_p0.x)), static_cast<int>(std::lround(vis_p0.y)));
-                const wxPoint p1(static_cast<int>(std::lround(vis_p1.x)), static_cast<int>(std::lround(vis_p1.y)));
-                dc.DrawLine(p0, p1);
+                dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), vis_width / 2);
             }
 
             continue;

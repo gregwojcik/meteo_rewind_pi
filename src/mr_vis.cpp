@@ -1049,15 +1049,16 @@ bool MrVis::ScaleLevelChanged(float prev_scale, float curr_scale) const
    - `PlugIn_ViewPort& vp`
    - `const Track& track`
    - `const VisParams& params`
+   - `float obj_scale`
 
- Requests preparation of invalidated visualization data.
+ Requests preparation of invalidated data required by the current visualization mode.
 */
-void MrVis::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+void MrVis::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale)
 {
     if (!m_is_scalar_valid) PrepareScalarData(track, params);
     if (!m_is_vector_valid) PrepareVectorData(track, params);
     if (!m_is_viewport_valid) PrepareViewportData(vp, track, params);
-    if (!m_is_symbol_selection_valid) PrepareSymbolSelection(params, vp.chart_scale);
+    if (!m_is_symbol_selection_valid) PrepareSymbolSelection(params, vp.chart_scale, obj_scale);
 }
 
 /* Prepares scalar data for rendering.
@@ -1266,13 +1267,13 @@ void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const V
 /* Selects points used for symbol rendering.
 
  Takes:
-   - `const VisParams& params`
    - `float chart_scale`
+   - `float obj_scale`
 
  Updates:
    - `show_symbol` for each track point
 */
-void MrVis::PrepareSymbolSelection(const VisParams& params, float chart_scale)
+void MrVis::PrepareSymbolSelection(const VisParams& params, float chart_scale, float obj_scale)
 {
     // if no vector selected, skip rebuilding data
     if (params.GetVectorCount() == 0) {
@@ -1280,9 +1281,8 @@ void MrVis::PrepareSymbolSelection(const VisParams& params, float chart_scale)
         return;
     }
 
-    const double scale = GetOCPNChartScaleFactor_Plugin();
-    const double spacing = VIS_SYMBOL_SPACING * scale;
-    const double overlap = VIS_SYMBOL_OVERLAP * scale;
+    const double spacing = VIS_SYMBOL_SPACING * obj_scale;
+    const double overlap = VIS_SYMBOL_OVERLAP * obj_scale;
 
     const size_t scale_level = GetChartScaleLevel(chart_scale);
     const bool hide_symbols = scale_level == 0;
@@ -1336,14 +1336,13 @@ void MrVis::PrepareSymbolSelection(const VisParams& params, float chart_scale)
 }
 
 /* Prepares all symbol textures for the current chart object scale. */
-void MrVis::PrepareSymbolTextures()
+void MrVis::PrepareSymbolTextures(float obj_scale)
 {
     DeleteArrowTextures(m_wind_arrow_textures);
     DeleteArrowTextures(m_wave_arrow_textures);
     DeleteArrowTextures(m_curr_arrow_textures);
 
-    const double scale = GetOCPNChartScaleFactor_Plugin();
-    const int texture_size = static_cast<int>(std::lround(VIS_SYMBOL_SIZE * scale));
+    const int texture_size = static_cast<int>(std::lround(VIS_SYMBOL_SIZE * obj_scale));
 
     LoadArrowTextures(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), texture_size, m_wind_arrow_textures);
     LoadArrowTextures(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), texture_size, m_wave_arrow_textures);
@@ -1424,7 +1423,7 @@ void MrVis::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const
     }
 }
 
-void MrVis::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<float, 2>& scalar_offsets, float gl_vis_width, float gl_und_width) const
+void MrVis::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const
 {
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
@@ -1441,7 +1440,7 @@ void MrVis::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t sc
                     glColor4ub(col.r, col.g, col.b, col.a);
                 }
 
-                const GLfloat offset = scalar_offsets[scalar_idx];
+                const GLfloat offset = (scalar_idx == 0) ? scalar_offset : -scalar_offset;
                 glVertex2f(
                     static_cast<GLfloat>(pt.x + (pt.normal_x * offset)),
                     static_cast<GLfloat>(pt.y + (pt.normal_y * offset)));
@@ -1517,14 +1516,14 @@ void MrVis::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t sc
     }
 }
 
-void MrVis::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& scalar_offsets, int vis_width) const
+void MrVis::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const
 {
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
 
         // get the point shifted to the selected scalar side
         const auto get_offset_pt = [&](const VisPoint& pt, size_t scalar_idx) {
-            const double offset = scalar_offsets[scalar_idx];
+            const double offset = (scalar_idx == 0) ? scalar_offset : -scalar_offset;
 
             return wxPoint(
                 static_cast<int>(std::lround(pt.x + (pt.normal_x * offset))),
@@ -1608,10 +1607,11 @@ void MrVis::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars,
  Takes:
    - `VectorParam param`
    - `double track_half_width`
+   - `float obj_scale`
 
  Uses vector arrow textures when available; otherwise uses the triangle fallback.
 */
-void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
+void MrVis::RenderVectorsGL(VectorParam param, double track_half_width, float obj_scale)
 {
     if (param == VectorParam::None) return;
 
@@ -1638,14 +1638,12 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
     }
 
     if (textures->empty()) {
-        RenderVectorFallbackGL(param, track_half_width);
+        RenderVectorFallbackGL(param, track_half_width, obj_scale);
         return;
     }
 
     glEnable(GL_TEXTURE_2D);
     glColor4ub(0, 0, 0, 255);
-
-    const double scale = GetOCPNChartScaleFactor_Plugin();
 
     // draw textures for each track point with selected `show_symbol`
     for (const auto& segment : m_vis_data.segments) {
@@ -1654,7 +1652,7 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
 
             const size_t arrow_idx = GetVectorArrowIndex(param, pt.vector_val);
             const double direction = GetVectorDrawDirection(param, pt.vector_dir);
-            const auto corners = GetTextureCorners(pt, track_half_width, direction, scale);
+            const auto corners = GetTextureCorners(pt, track_half_width, direction, obj_scale);
 
             DrawTextureGL((*textures)[arrow_idx], corners);
         }
@@ -1668,14 +1666,13 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width)
  Takes:
    - `VectorParam param`
    - `double track_half_width`
+   - `float obj_scale`
 
  Draws vector symbols for each track point with valid vector data and selected symbol visibility.
 */
-void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width)
+void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale)
 {
     if (param == VectorParam::None) return;
-
-    const double scale = GetOCPNChartScaleFactor_Plugin();
 
     glColor4ub(0, 0, 0, 255);
     glBegin(GL_TRIANGLES);
@@ -1684,7 +1681,7 @@ void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width)
         for (const auto& pt : segment.points) {
             if (!pt.show_symbol) continue;
 
-            const auto arrow = GetVectorFallbackArrowPoints(pt, param, track_half_width, scale);
+            const auto arrow = GetVectorFallbackArrowPoints(pt, param, track_half_width, obj_scale);
             for (const auto& arrow_pt : arrow) {
                 glVertex2f(static_cast<GLfloat>(arrow_pt.m_x), static_cast<GLfloat>(arrow_pt.m_y));
             }
@@ -1700,14 +1697,13 @@ void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width)
    - `wxDC& dc`
    - `VectorParam param`
    - `double track_half_width`
+   - `float obj_scale`
 
  Draws vector symbols for each track point with valid vector data and selected symbol visibility.
 */
-void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width) const
+void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const
 {
     if (param == VectorParam::None) return;
-
-    const double scale = GetOCPNChartScaleFactor_Plugin();
 
     dc.SetPen(wxPen(wxColour(0, 0, 0)));
     dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
@@ -1716,7 +1712,7 @@ void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_hal
         for (const auto& pt : segment.points) {
             if (!pt.show_symbol) continue;
 
-            const auto arrow = GetVectorFallbackArrowPoints(pt, param, track_half_width, scale);
+            const auto arrow = GetVectorFallbackArrowPoints(pt, param, track_half_width, obj_scale);
             const wxPoint draw_pts[] = {
                 wxPoint(static_cast<int>(std::lround(arrow[0].m_x)), static_cast<int>(std::lround(arrow[0].m_y))),
                 wxPoint(static_cast<int>(std::lround(arrow[1].m_x)), static_cast<int>(std::lround(arrow[1].m_y))),
@@ -1730,20 +1726,12 @@ void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_hal
 
 // Renderer for the legend in GL; called in RenderTrackGL; draws legend for each selected scalar param
 // For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale; uses TexFontPI to draw text
-void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals)
+void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale)
 {
-    // get scalar count; if none, skip legend rendering
-    const size_t scalar_count = params.GetScalarCount();
-    if (scalar_count == 0) return;
-
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-
     /* Legend Setup */
 
-    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
-
     wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
-    font.SetPixelSize(wxSize(0, static_cast<int>(std::lround(VIS_LEGEND_FONT_HEIGHT * scale))));
+    font.SetPixelSize(wxSize(0, static_cast<int>(std::lround(VIS_LEGEND_FONT_HEIGHT * gui_scale))));
 
     m_gl_font.Build(font);
 
@@ -1753,11 +1741,11 @@ void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, c
     int font_height = 0;
     m_gl_font.GetTextExtent(wxT("Ag"), nullptr, &font_height);
 
-    const int bar_width = static_cast<int>(std::lround(VIS_LEGEND_BAR_WIDTH * scale));
-    const int bar_height = static_cast<int>(std::lround(VIS_LEGEND_BAR_HEIGHT * scale));
-    const int margin = static_cast<int>(std::lround(VIS_LEGEND_MARGIN * scale));
-    const int bottom_margin = static_cast<int>(std::lround(VIS_LEGEND_BOTTOM_MARGIN * scale));
-    const int title_gap = static_cast<int>(std::lround(VIS_LEGEND_TITLE_GAP * scale));
+    const int bar_width = static_cast<int>(std::lround(VIS_LEGEND_BAR_WIDTH * gui_scale));
+    const int bar_height = static_cast<int>(std::lround(VIS_LEGEND_BAR_HEIGHT * gui_scale));
+    const int margin = static_cast<int>(std::lround(VIS_LEGEND_MARGIN * gui_scale));
+    const int bottom_margin = static_cast<int>(std::lround(VIS_LEGEND_BOTTOM_MARGIN * gui_scale));
+    const int title_gap = static_cast<int>(std::lround(VIS_LEGEND_TITLE_GAP * gui_scale));
     const int entry_height = (font_height * 2) + bar_height + margin + title_gap;
 
     // current legend entry position (x, y)
@@ -1801,7 +1789,7 @@ void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, c
             int no_data_height = 0;
             m_gl_font.GetTextExtent(no_data_label, &no_data_width, &no_data_height);
 
-            const int no_data_y = bar_y + ((bar_height - no_data_height) / 2) + static_cast<int>(std::lround(2.0 * scale));
+            const int no_data_y = bar_y + ((bar_height - no_data_height) / 2) + static_cast<int>(std::lround(2.0 * gui_scale));
             draw_text(no_data_label, entry_x + ((bar_width - no_data_width) / 2), no_data_y);
 
             entry_y += entry_height;
@@ -1838,20 +1826,12 @@ void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, c
 
 // Renderer for the legend in DC; called in RenderTrackDC; draws legend for each selected scalar param
 // For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale
-void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals)
+void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale)
 {
-    // get scalar count; if none, skip legend rendering
-    const size_t scalar_count = params.GetScalarCount();
-    if (scalar_count == 0) return;
-
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-
     /* Legend Setup */
 
-    const double scale = GetOCPNGUIToolScaleFactor_PlugIn();
-
     wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
-    font.SetPixelSize(wxSize(0, static_cast<int>(std::lround(VIS_LEGEND_FONT_HEIGHT * scale))));
+    font.SetPixelSize(wxSize(0, static_cast<int>(std::lround(VIS_LEGEND_FONT_HEIGHT * gui_scale))));
 
     dc.SetFont(font);
     dc.SetTextForeground(wxColour(0, 0, 0));
@@ -1859,11 +1839,11 @@ void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const VisParams&
     wxCoord font_height = 0;
     dc.GetTextExtent(wxT("Ag"), nullptr, &font_height);
 
-    const int bar_width = static_cast<int>(std::lround(VIS_LEGEND_BAR_WIDTH * scale));
-    const int bar_height = static_cast<int>(std::lround(VIS_LEGEND_BAR_HEIGHT * scale));
-    const int margin = static_cast<int>(std::lround(VIS_LEGEND_MARGIN * scale));
-    const int bottom_margin = static_cast<int>(std::lround(VIS_LEGEND_BOTTOM_MARGIN * scale));
-    const int title_gap = static_cast<int>(std::lround(VIS_LEGEND_TITLE_GAP * scale));
+    const int bar_width = static_cast<int>(std::lround(VIS_LEGEND_BAR_WIDTH * gui_scale));
+    const int bar_height = static_cast<int>(std::lround(VIS_LEGEND_BAR_HEIGHT * gui_scale));
+    const int margin = static_cast<int>(std::lround(VIS_LEGEND_MARGIN * gui_scale));
+    const int bottom_margin = static_cast<int>(std::lround(VIS_LEGEND_BOTTOM_MARGIN * gui_scale));
+    const int title_gap = static_cast<int>(std::lround(VIS_LEGEND_TITLE_GAP * gui_scale));
     const int entry_height = (font_height * 2) + bar_height + margin + title_gap;
 
     // current legend entry position (x, y)
@@ -1930,112 +1910,114 @@ void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const VisParams&
 /*              Main Renderers              */
 /* **************************************** */
 
-void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale)
 {
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
-    /* Data preparation */
-    UpdateVisData(vp, track, params);
-    if (!m_are_symbol_textures_valid) PrepareSymbolTextures();
+    /* Vis Mode */
+    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    const size_t scalar_count = params.GetScalarCount();
+    const size_t vector_count = params.GetVectorCount();
 
-    /* OpenGL setup */
+    /* Data Preparation */
+    UpdateVisData(vp, track, params, obj_scale);
+    if ((vector_count > 0) && (!m_are_symbol_textures_valid)) {
+        PrepareSymbolTextures(obj_scale);
+    }
+
+    /* OpenGL Setup */
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_LINE_SMOOTH);
     glEnable(GL_POINT_SMOOTH);
 
-    /* Vis parameters */
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
-    const size_t scalar_count = params.GetScalarCount();
-
+    /* Rendering Setup */
     GLfloat gl_vis_width = 1.0;
     GLfloat gl_und_width = 1.0;
     GetGLVisWidths(gl_vis_width, gl_und_width);
 
-    std::array<GLfloat, 2> scalar_offsets = { 0.0, 0.0 };
+    GLfloat scalar_offset = 0.0;
 
-    // get vector symbol offset based on width of main track and underlay
-    double vector_track_half_width =
-        (scalar_count == 1)
-            ? (gl_und_width / 2.0)
-            : (gl_vis_width / 2.0);
+    // get symbol offset based on full rendered track width
+    double track_half_width = (scalar_count > 0) ? (gl_und_width / 2.0) : (gl_vis_width / 2.0);
 
     // draw track endpoints below all layers
-    GLfloat marker_track_width = gl_vis_width;
+    GLfloat track_marker_width = gl_vis_width;
 
     if (scalar_count == 2) {
-        const GLfloat scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0;
-
-        scalar_offsets = { scalar_offset, -scalar_offset };
-        vector_track_half_width = scalar_offsets[0] + (gl_und_width / 2.0);
-        marker_track_width = gl_vis_width + (scalar_offsets[0] * 2.0);
+        scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0;
+        track_half_width = scalar_offset + (gl_und_width / 2.0);
+        track_marker_width = (gl_vis_width * 2.0f) + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH);
     }
 
-    /* Render */
+    /* Rendering */
 
-    DrawTrackMarkersGL(m_vis_data, marker_track_width);
+    DrawTrackMarkersGL(m_vis_data, track_marker_width);
 
-    // draw fetch progress track or selected scalar visualization
     if (scalar_count == 0) {
         RenderProgressGL(track, gl_vis_width);
     }
     else {
-        RenderScalarsGL(scalars, scalar_count, scalar_offsets, gl_vis_width, gl_und_width);
+        RenderScalarsGL(scalars, scalar_count, scalar_offset, gl_vis_width, gl_und_width);
     }
 
-    // draw vector symbols above the track
-    RenderVectorsGL(params.vector, vector_track_half_width);
+    if (vector_count > 0) {
+        RenderVectorsGL(params.vector, track_half_width, obj_scale);
+    }
 
-    // draw legend at the end of renderer
-    RenderLegendGL(vp, params, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
+    if (scalar_count > 0) {
+        RenderLegendGL(vp, scalars, scalar_count, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals, gui_scale);
+    }
 
     glPopAttrib();
 }
 
-void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale)
 {
-    /* Data preparation */
-    UpdateVisData(vp, track, params);
-
-    /* Rendering setup */
-    constexpr int vis_width = DC_VIS_LINE_WIDTH;
-
-    /* Visualization parameters */
+    /* Vis Mode */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
     const size_t scalar_count = params.GetScalarCount();
+    const size_t vector_count = params.GetVectorCount();
 
-    std::array<double, 2> scalar_offsets = { 0.0, 0.0 };
+    /* Data Preparation */
+    UpdateVisData(vp, track, params, obj_scale);
 
-    // get vector symbol offset based on width of main track and underlay
-    double vector_track_half_width =
-        (scalar_count == 1)
+    /* Rendering Setup */
+    constexpr int vis_width = DC_VIS_LINE_WIDTH;
+
+    double scalar_offset = 0.0;
+
+    // get symbol offset based on full rendered track width
+    double track_half_width =
+        (scalar_count > 0)
             ? (static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0)
             : (static_cast<double>(vis_width) / 2.0);
 
     // draw track endpoints below all layers
-    int marker_track_width = vis_width;
+    int track_marker_width = vis_width;
 
     if (scalar_count == 2) {
-        const double scalar_offset = static_cast<double>(vis_width + VIS_LINE_CENTER_WIDTH) / 2.0;
-
-        scalar_offsets = { scalar_offset, -scalar_offset };
-        vector_track_half_width = scalar_offsets[0] + (static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0);
-        marker_track_width = (vis_width * 2) + VIS_LINE_CENTER_WIDTH;
+        scalar_offset = static_cast<double>(vis_width + VIS_LINE_CENTER_WIDTH) / 2.0;
+        track_half_width = scalar_offset + (static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0);
+        track_marker_width = (vis_width * 2) + VIS_LINE_CENTER_WIDTH;
     }
 
-    DrawTrackMarkersDC(dc, m_vis_data, marker_track_width);
+    /* Rendering */
 
-    // draw fetch progress track or selected scalar visualization
+    DrawTrackMarkersDC(dc, m_vis_data, track_marker_width);
+
     if (scalar_count == 0) {
         RenderProgressDC(dc, track, vis_width);
     }
     else {
-        RenderScalarsDC(dc, scalars, scalar_count, scalar_offsets, vis_width);
+        RenderScalarsDC(dc, scalars, scalar_count, scalar_offset, vis_width);
     }
 
-    // draw vector symbols above the track
-    RenderVectorFallbackDC(dc, params.vector, vector_track_half_width);
+    if (vector_count > 0) {
+        RenderVectorFallbackDC(dc, params.vector, track_half_width, obj_scale);
+    }
 
-    // draw legend at the end of renderer
-    RenderLegendDC(dc, vp, params, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals);
+    if (scalar_count > 0) {
+        RenderLegendDC(dc, vp, scalars, scalar_count, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals, gui_scale);
+    }
 }

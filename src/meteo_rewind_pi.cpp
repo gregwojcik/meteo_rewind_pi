@@ -407,8 +407,9 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
         (!m_viewport_valid)
         || m_vis.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
 
-    const float chart_obj_scale = GetOCPNChartScaleFactor_Plugin();
-    const bool chart_obj_scale_changed = m_chart_obj_scale != chart_obj_scale;
+    const float obj_scale = GetOCPNChartScaleFactor_Plugin();
+    const double gui_scale = GetOCPNGUIToolScaleFactor_PlugIn();
+    const bool obj_scale_changed = m_obj_scale != obj_scale;
 
     const bool zoom_changed =
         (m_viewport_valid)
@@ -423,7 +424,7 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
     }
 
     // update symbol selection and textures after chart object scale change
-    if (chart_obj_scale_changed) {
+    if (obj_scale_changed) {
         m_vis.InvalidateSymbolSelection();
         m_vis.InvalidateSymbolTextures();
     }
@@ -433,7 +434,8 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
 
     m_current_vp = vp;
     m_viewport_valid = true;
-    m_chart_obj_scale = chart_obj_scale;
+    m_obj_scale = obj_scale;
+    m_gui_scale = gui_scale;
 }
 
 bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority){
@@ -443,7 +445,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams());
+    m_vis.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams(), m_obj_scale, m_gui_scale);
 
     return true;
 }
@@ -455,7 +457,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams());
+    m_vis.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams(), m_obj_scale, m_gui_scale);
 
     return true;
 }

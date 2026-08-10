@@ -30,13 +30,13 @@ private:
     /* **************************************** */
     /*             Data Preparation             */
     /* **************************************** */
-    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
+    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale);
 
     void PrepareScalarData(const Track& track, const VisParams& params);
     void PrepareVectorData(const Track& track, const VisParams& params);
     void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-    void PrepareSymbolSelection(const VisParams& params, float chart_scale);
-    void PrepareSymbolTextures();
+    void PrepareSymbolSelection(const VisParams& params, float chart_scale, float obj_scale);
+    void PrepareSymbolTextures(float obj_scale);
 
     /* **************************************** */
     /*                Rendering                 */
@@ -44,23 +44,23 @@ private:
     void RenderProgressGL(const Track& track, float gl_vis_width) const;
     void RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const;
 
-    void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<float, 2>& scalar_offsets, float gl_vis_width, float gl_und_width) const;
-    void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& scalar_offsets, int vis_width) const;
+    void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const;
+    void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const;
 
-    void RenderVectorsGL(VectorParam param, double track_half_width);
-    void RenderVectorFallbackGL(VectorParam param, double track_half_width);
-    void RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width) const;
+    void RenderVectorsGL(VectorParam param, double track_half_width, float obj_scale);
+    void RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale);
+    void RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const;
 
-    void RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
-    void RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
+    void RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale);
+    void RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale);
 
 public:
 
     /* **************************************** */
     /*              Main Renderers              */
     /* **************************************** */
-    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
+    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale);
+    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale);
 
 private:
     // Main vis data structure for rendering

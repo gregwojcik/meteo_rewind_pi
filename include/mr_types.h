@@ -345,7 +345,7 @@ struct VisGradient {
 struct VisPoint {
 
     // scalar data; updated after scalar selection or track change
-    std::array<VisColor, 2> colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+    std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
 
     // vector data; updated after vector selection or track change
     double vector_val = std::numeric_limits<double>::quiet_NaN();

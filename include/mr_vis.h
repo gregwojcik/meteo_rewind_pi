@@ -12,40 +12,40 @@ public:
     MrVis();
     ~MrVis();
 
-    // Resets and initializes visualization data after track replacement
+    /* **************************************** */
+    /*              Data Lifecycle              */
+    /* **************************************** */
     void ResetData(const Track& track);
 
-    // Invalidates scalar dependent data after scalar selection or track changed
     void InvalidateScalar();
-
-    // Invalidates vector dependent data after vector selection or track changed
     void InvalidateVector();
-
-    // Invalidates viewport dependent data after viewport change
     void InvalidateViewport();
-
-    // Invalidates selection of points used for symbol rendering
     void InvalidateSymbolSelection();
-
-    // Invalidates symbol textures after chart object scale change
     void InvalidateSymbolTextures();
 
-    // Returns whether chart scales belong to different visualization levels
     bool ScaleLevelChanged(float prev_scale, float curr_scale) const;
 
-    // Renders track visualization using the active OpenGL context
-    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-
-    // Renders track visualization using the provided device context
-    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-
 private:
+
+    /* **************************************** */
+    /*             Data Preparation             */
+    /* **************************************** */
     void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
+
     void PrepareScalarData(const Track& track, const VisParams& params);
     void PrepareVectorData(const Track& track, const VisParams& params);
     void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
     void PrepareSymbolSelection(const VisParams& params, float chart_scale);
     void PrepareSymbolTextures();
+
+    /* **************************************** */
+    /*                Rendering                 */
+    /* **************************************** */
+    void RenderProgressGL(const Track& track, float gl_vis_width) const;
+    void RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const;
+
+    void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<float, 2>& scalar_offsets, float gl_vis_width, float gl_und_width) const;
+    void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& scalar_offsets, int vis_width) const;
 
     void RenderVectorsGL(VectorParam param, double track_half_width);
     void RenderVectorFallbackGL(VectorParam param, double track_half_width);
@@ -54,6 +54,15 @@ private:
     void RenderLegendGL(const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
     void RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const VisParams& params, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals);
 
+public:
+
+    /* **************************************** */
+    /*              Main Renderers              */
+    /* **************************************** */
+    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
+    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
+
+private:
     // Main vis data structure for rendering
     VisData m_vis_data;
 

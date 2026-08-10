@@ -58,6 +58,8 @@ constexpr int VIS_SYMBOL_SPACING = 72;
 constexpr int VIS_SYMBOL_OVERLAP = 24;
 constexpr int VIS_SYMBOL_SIZE = 48;
 constexpr int VIS_SYMBOL_GAP = 3;
+constexpr int VIS_FALLBACK_ARROW_LENGTH = 32;
+constexpr int VIS_FALLBACK_ARROW_WIDTH = 24;
 
 
 /* **************************************** */
@@ -580,8 +582,8 @@ std::array<wxPoint2DDouble, 3> GetVectorFallbackArrowPoints(const VisPoint& pt, 
         normal_y = -dir_x;
     }
 
-    const double half_length = (14 * scale) / 2.0;
-    const double half_width = (9 * scale) / 2.0;
+    const double half_length = (VIS_FALLBACK_ARROW_LENGTH * scale) / 2.0;
+    const double half_width = (VIS_FALLBACK_ARROW_WIDTH * scale) / 2.0;
     const double offset = track_half_width + half_length + (3 * scale);
 
     const double center_x = pt.x + (normal_x * offset);

@@ -284,9 +284,8 @@ struct DataFetchStats {
 // `FetchPayload` - payload transferred from worker to main thread for every fetched point
 struct FetchPayload {
 
-    // point indices in the track
-    size_t segment_idx;
-    size_t point_idx;
+    // track point index in the track
+    TrackPointIndex index;
 
     // weather/meteogram completeness state for the point (empty = not fetched)
     std::optional<bool> is_weather_complete;

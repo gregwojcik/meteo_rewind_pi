@@ -597,7 +597,7 @@ bool meteo_rewind_pi::FetchMeteogram(const TrackPointIndex& index, std::vector<A
     if (sources.empty()) return false;
 
     // prepare point to fetch (`is_relevant` with weather data)
-    const TrackPoint* pt = m_model.GetTrackPoint(segment_idx, point_idx);
+    const TrackPoint* pt = m_model.GetTrackPoint(index);
     if (!pt) return false;
     if ((!pt->is_relevant) || (!pt->is_weather_complete)) return false;
 

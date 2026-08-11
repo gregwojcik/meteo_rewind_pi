@@ -363,7 +363,7 @@ void meteo_rewind_pi::ToggleToolbarIcon( void )
 
 void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
 {
-    m_vis.InvalidateSymbolSelection();
+    m_vis.InvalidateSelection();
     RequestRefresh(m_parent_window);
 }
 
@@ -418,18 +418,19 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
     // request viewport update
     if ((viewport_changed) || (projection_changed)) m_vis.InvalidateViewport();
 
-    // update symbol selection after chart scale level change
+    // update point selection after chart scale level change
     if ((projection_changed) || ((scale_level_changed) && (!zoom_changed))) {
-        m_vis.InvalidateSymbolSelection();
+        m_vis.InvalidateSelection();
     }
 
-    // update symbol selection and textures after chart object scale change
+    // update point selection and backend resources after chart object scale change
     if (obj_scale_changed) {
-        m_vis.InvalidateSymbolSelection();
-        m_vis.InvalidateSymbolTextures();
+        m_vis.InvalidateSelection();
+        m_vis.InvalidateTextures();
+        m_vis.InvalidateBitmaps();
     }
 
-    // delay symbol selection while zoom change detected; start timer to trigger update after it stops
+    // delay point selection while zoom change detected; start timer to trigger update after it stops
     if (zoom_changed) m_zoom_timer.StartOnce(ZOOM_TIMER_DELAY_MS);
 
     m_current_vp = vp;
@@ -714,19 +715,29 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
 {
     const VisParams prev = m_model.GetVisParams();
 
-    const bool prev_needs_normals = (prev.GetScalarCount() == 2) || (prev.GetVectorCount() == 1);
-    const bool curr_needs_normals = (params.GetScalarCount() == 2) || (params.GetVectorCount() == 1);
+    const bool prev_needs_normals =
+        (prev.GetScalarCount() == 2)
+        || (prev.GetVectorCount() == 1)
+        || (prev.GetSymbolCount() == 1);
+
+    const bool curr_needs_normals =
+        (params.GetScalarCount() == 2)
+        || (params.GetVectorCount() == 1)
+        || (params.GetSymbolCount() == 1);
 
     // recalculate scalar data if either scalar param was changed
     if ((prev.scalar1 != params.scalar1) || (prev.scalar2 != params.scalar2)) {
         m_vis.InvalidateScalar();
     }
 
-    // recalculate vector data if vector param was changed
-    if (prev.vector != params.vector) {
-        m_vis.InvalidateVector();
-        m_vis.InvalidateSymbolSelection();
-    }
+    const bool vector_changed = prev.vector != params.vector;
+    const bool symbol_changed = prev.weather_code != params.weather_code;
+
+    if (vector_changed) m_vis.InvalidateVector();
+    if (symbol_changed) m_vis.InvalidateSymbol();
+
+    // both data types use one sequence of deduplicated points
+    if ((vector_changed) || (symbol_changed)) m_vis.InvalidateSelection();
 
     // recalculate viewport data if the need for normals changed
     if (prev_needs_normals != curr_needs_normals) {

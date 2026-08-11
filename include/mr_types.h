@@ -45,7 +45,10 @@ struct WeatherData {
     double pressure_msl            = std::numeric_limits<double>::quiet_NaN();
     double cloud_cover             = std::numeric_limits<double>::quiet_NaN();
     double precipitation           = std::numeric_limits<double>::quiet_NaN();
+
+    // Historical - weather code
     int    weather_code            = -1;
+    int    is_day                  = -1;
 
     // Historical - wind
     double wind_speed_10m          = std::numeric_limits<double>::quiet_NaN();
@@ -344,21 +347,25 @@ struct VisGradient {
 // `VisPoint` - visualization data for a single track point
 struct VisPoint {
 
-    // scalar data; updated after scalar selection or track change
-    std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
-
-    // vector data; updated after vector selection or track change
-    double vector_val = std::numeric_limits<double>::quiet_NaN();
-    double vector_dir = std::numeric_limits<double>::quiet_NaN();
-
     // viewport data; updated after viewport change
     double x = 0.0;
     double y = 0.0;
     double normal_x = 0.0;
     double normal_y = 0.0;
 
-    // symbol visibility for current selection
-    bool show_symbol = false;
+    // scalar data; updated after scalar selection or track change
+    std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+
+    // vector data; updated after vector selection or track change
+    double vector_val = std::numeric_limits<double>::quiet_NaN();
+    double vector_dir = std::numeric_limits<double>::quiet_NaN();
+    int vector_icon_idx = -1;
+
+    // symbol data; updated after symbol selection or track change
+    int symbol_icon_idx = -1;
+
+    // point selection after spacing and overlap filtering
+    bool is_selected = false;
 };
 
 // `VisRange` - continuous range of points with given scalar data availability

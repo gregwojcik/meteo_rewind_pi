@@ -577,7 +577,7 @@ std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double l
                 "?latitude=%f&longitude=%f"
                 "&start_hour=%s&end_hour=%s"
                 "&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,"
-                "wind_gusts_10m,pressure_msl,cloud_cover,precipitation,weather_code"
+                "wind_gusts_10m,pressure_msl,cloud_cover,precipitation,weather_code,is_day"
                 "&cell_selection=sea",
                 lat, lon, hour_min, hour_max);
 
@@ -620,6 +620,7 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                 auto wind_directions = GetParsedVectorDouble(hourly, "wind_direction_10m");
                 auto wind_gusts      = GetParsedVectorDouble(hourly, "wind_gusts_10m");
                 auto weather_codes   = GetParsedVectorInt(hourly, "weather_code");
+                auto is_days         = GetParsedVectorInt(hourly, "is_day");
 
                 const size_t count = temperatures.size();
 
@@ -629,7 +630,8 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                     || (wind_speeds.size() != count)
                     || (wind_directions.size() != count)
                     || (wind_gusts.size() != count)
-                    || (weather_codes.size() != count)) {
+                    || (weather_codes.size() != count)
+                    || (is_days.size() != count)) {
                     wxLogMessage("MeteoRewind: [API] ERROR: Basic API returned inconsistent series sizes");
                     return false;
                 }
@@ -647,6 +649,7 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                     wd.wind_direction_10m = wind_directions[i];
                     wd.wind_gusts_10m     = wind_gusts[i];
                     wd.weather_code       = weather_codes[i];
+                    wd.is_day             = is_days[i];
                 }
 
                 return true;
@@ -724,6 +727,7 @@ WeatherData MrWeatherFetcher::InterpolateWeatherData(const std::vector<WeatherDa
 
     // discrete parameters — nearest neighbor
     out_data.weather_code = InterpolateNearest(a.weather_code, b.weather_code, fraction);
+    out_data.is_day       = InterpolateNearest(a.is_day,       b.is_day,       fraction);
 
     // vector parameters — U/V decomposition for pairs (value, direction)
     auto [wind_speed, wind_dir] = InterpolateVector(a.wind_speed_10m, a.wind_direction_10m,
@@ -770,6 +774,7 @@ void MrWeatherFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_
             out_data.cloud_cover        = in_data.cloud_cover;
             out_data.precipitation      = in_data.precipitation;
             out_data.weather_code       = in_data.weather_code;
+            out_data.is_day             = in_data.is_day;
             out_data.wind_speed_10m     = in_data.wind_speed_10m;
             out_data.wind_direction_10m = in_data.wind_direction_10m;
             out_data.wind_gusts_10m     = in_data.wind_gusts_10m;

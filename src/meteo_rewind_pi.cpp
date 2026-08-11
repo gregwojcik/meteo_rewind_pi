@@ -592,7 +592,7 @@ bool meteo_rewind_pi::FetchTrack(std::vector<ApiSource> sources)
     return true;
 }
 
-bool meteo_rewind_pi::FetchMeteogram(size_t segment_idx, size_t point_idx, std::vector<ApiSource> sources)
+bool meteo_rewind_pi::FetchMeteogram(const TrackPointIndex& index, std::vector<ApiSource> sources)
 {
     if (sources.empty()) return false;
 
@@ -605,7 +605,7 @@ bool meteo_rewind_pi::FetchMeteogram(size_t segment_idx, size_t point_idx, std::
     FetchRequest request;
     request.mode = FetchMode::Meteogram;
     request.sources = std::move(sources);
-    request.points.push_back({ segment_idx, point_idx, pt->lat, pt->lon, pt->timestamp });
+    request.points.push_back({ index, pt->lat, pt->lon, pt->timestamp });
 
     if (!StartFetch(std::move(request))) return false;
 
@@ -628,15 +628,13 @@ void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
     FetchPayload payload = event.GetPayload<FetchPayload>();
 
     if (payload.weather.has_value()) {
-        m_model.UpdateTrackPointWeather(payload.segment_idx,
-                                        payload.point_idx,
+        m_model.UpdateTrackPointWeather(payload.index,
                                         std::move(payload.weather),
                                         payload.is_weather_complete);
     }
 
     if (!payload.meteogram.empty()) {
-        m_model.UpdateTrackPointMeteogram(payload.segment_idx,
-                                          payload.point_idx,
+        m_model.UpdateTrackPointMeteogram(payload.index,
                                           std::move(payload.meteogram),
                                           payload.is_meteogram_complete);
     }

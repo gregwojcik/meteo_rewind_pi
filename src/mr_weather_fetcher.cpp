@@ -399,8 +399,7 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
                 if ((m_cancel_req) || (m_shutdown_req)) break; // break before sending the event
 
                 FetchPayload payload;
-                payload.segment_idx = job.fetch_pt.segment_idx;
-                payload.point_idx   = job.fetch_pt.point_idx;
+                payload.index       = job.fetch_pt.index;
                 payload.weather     = job.weather;
                 payload.is_weather_complete = job.fetch_ok == static_cast<int>(job.sources.size());
 
@@ -555,8 +554,7 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
     if (m_shutdown_req) return;
 
     FetchPayload payload;
-    payload.segment_idx = fp.segment_idx;
-    payload.point_idx   = fp.point_idx;
+    payload.index       = fp.index;
     payload.meteogram   = std::move(merged_series);
     payload.is_meteogram_complete = ok_count == static_cast<int>(request.sources.size());
 

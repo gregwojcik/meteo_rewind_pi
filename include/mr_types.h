@@ -106,6 +106,17 @@ struct Track {
     int relevant_count = 0;
 };
 
+// `TrackPointIndex` - identifies a track point by its segment and point indices
+struct TrackPointIndex {
+    size_t segment_idx = 0;
+    size_t point_idx = 0;
+
+    bool operator==(const TrackPointIndex& other) const
+    {
+        return (segment_idx == other.segment_idx) && (point_idx == other.point_idx);
+    }
+};
+
 
 /* **************************************** */
 /*            File Operations               */
@@ -229,9 +240,8 @@ enum class FetchError {
 // `FetchPoint` - a single point scheduled for API fetch; built by the controller
 struct FetchPoint {
 
-    // point indices used to update the model
-    size_t segment_idx;
-    size_t point_idx;
+    // track point index used to update the model
+    TrackPointIndex index;
 
     // point data for URL
     double      lat;

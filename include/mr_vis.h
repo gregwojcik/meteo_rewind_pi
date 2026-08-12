@@ -5,6 +5,7 @@
 #include "TexFont.h"
 
 #include <wx/bitmap.h>
+#include <wx/gdicmn.h>
 
 class PlugIn_ViewPort;
 class wxDC;
@@ -29,6 +30,12 @@ public:
 
     bool ScaleLevelChanged(float prev_scale, float curr_scale) const;
 
+    /* **************************************** */
+    /*               Interaction                */
+    /* **************************************** */
+    std::optional<TrackPointIndex> HitTestPoint(const wxPoint& cursor, double gui_scale) const;
+    bool SetHoveredPoint(const std::optional<TrackPointIndex>& point);
+
 private:
 
     /* **************************************** */
@@ -49,6 +56,9 @@ private:
     /* **************************************** */
     void RenderProgressGL(const Track& track, float gl_vis_width) const;
     void RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const;
+
+    void RenderHoveredPointGL(float obj_scale) const;
+    void RenderHoveredPointDC(wxDC& dc, float obj_scale) const;
 
     void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const;
     void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const;
@@ -74,6 +84,9 @@ public:
 private:
     // Main vis data structure for rendering
     VisData m_vis_data;
+
+    // Current hover state
+    std::optional<TrackPointIndex> m_hovered_point;
 
     // Flag triggers for data preparation; each flag indicates which part of vis data is outdated
     bool m_is_scalar_valid = false;

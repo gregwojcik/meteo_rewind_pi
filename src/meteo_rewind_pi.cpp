@@ -197,7 +197,7 @@ int meteo_rewind_pi::Init(void)
         WANTS_TOOLBAR_CALLBACK           |
         INSTALLS_TOOLBAR_TOOL            |
         //WANTS_LATE_INIT                |
-        //WANTS_MOUSE_EVENTS             |
+        WANTS_MOUSE_EVENTS               |
         WANTS_OPENGL_OVERLAY_CALLBACK    |
         WANTS_OVERLAY_CALLBACK
     );
@@ -317,6 +317,36 @@ bool meteo_rewind_pi::KeyboardEventHook( wxKeyEvent &event )
 
 bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
 {
+    if ((event.Leaving()) || (event.Dragging())) {
+        if (m_vis.SetHoveredPoint(std::nullopt)) RequestRefresh(m_parent_window);
+        return false;
+    }
+
+    // ignore hit test when cursor is not moving
+    if (!event.Moving()) return false;
+
+    const auto& params = m_model.GetVisParams();
+    const auto& track = m_model.GetTrack();
+
+    const bool has_vis_param =
+        (params.GetScalarCount() > 0)
+        || (params.GetVectorCount() > 0)
+        || (params.GetSymbolCount() > 0);
+
+    const bool has_track = (!track.segments.empty());
+
+    const bool can_hit_test =
+        (m_btpDialog)
+        && (has_track)
+        && (has_vis_param);
+
+    std::optional<TrackPointIndex> hovered_point;
+    if (can_hit_test) {
+        hovered_point = m_vis.HitTestPoint(event.GetPosition(), m_gui_scale);
+    }
+
+    if (m_vis.SetHoveredPoint(hovered_point)) RequestRefresh(m_parent_window);
+
     return false;
 }
 
@@ -415,8 +445,11 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
         (m_viewport_valid)
         && (m_current_vp.view_scale_ppm != vp.view_scale_ppm);
 
-    // request viewport update
-    if ((viewport_changed) || (projection_changed)) m_vis.InvalidateViewport();
+    // request viewport update and remove hovered point
+    if ((viewport_changed) || (projection_changed)) {
+        m_vis.InvalidateViewport();
+        m_vis.SetHoveredPoint(std::nullopt);
+    }
 
     // update point selection after chart scale level change
     if ((projection_changed) || ((scale_level_changed) && (!zoom_changed))) {

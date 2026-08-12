@@ -400,6 +400,9 @@ struct VisData {
     // ordered list of segments for rendering
     std::vector<VisSegment> segments;
 
+    // relevant track point indices used for hit testing
+    std::vector<TrackPointIndex> relevant_points;
+
     // min/max values for current scalar params
     std::array<double, 2> scalar_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
     std::array<double, 2> scalar_max_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };

@@ -45,6 +45,11 @@ constexpr int VIS_LINE_CENTER_WIDTH = 2;
 constexpr int VIS_MARKER_CENTER_WIDTH = 6;
 constexpr int VIS_MARKER_BORDER_WIDTH = 3;
 
+// hover interaction and rendering
+constexpr int VIS_HIT_RADIUS = 24;
+constexpr int VIS_HOVER_CENTER_WIDTH = 12;
+constexpr int VIS_HOVER_BORDER_WIDTH = 3;
+
 // legend rendering
 constexpr int VIS_LEGEND_BAR_WIDTH = 236;
 constexpr int VIS_LEGEND_BAR_HEIGHT = 16;
@@ -1120,6 +1125,7 @@ MrVis::~MrVis()
 
  Updates:
    - `m_vis_data` for the new track
+   - `m_hovered_point` to nullopt
    - all visualization data flags to false
 */
 void MrVis::ResetData(const Track& track)
@@ -1127,9 +1133,21 @@ void MrVis::ResetData(const Track& track)
     m_vis_data = VisData();
     m_vis_data.segments.resize(track.segments.size());
 
-    // initialize point storage after track replacement
+    m_hovered_point.reset();
+
+    // prepare new data based on track
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        m_vis_data.segments[segment_idx].points.resize(track.segments[segment_idx].points.size());
+
+        // resize points for each segment
+        const auto& pts = track.segments[segment_idx].points;
+        m_vis_data.segments[segment_idx].points.resize(pts.size());
+
+        // add relevant points for hit testing
+        for (size_t point_idx = 0; point_idx < pts.size(); point_idx++) {
+            if (pts[point_idx].is_relevant) {
+                m_vis_data.relevant_points.push_back({ segment_idx, point_idx });
+            }
+        }
     }
 
     m_is_scalar_valid = false;
@@ -1179,6 +1197,47 @@ bool MrVis::ScaleLevelChanged(float prev_scale, float curr_scale) const
     return GetChartScaleLevel(prev_scale) != GetChartScaleLevel(curr_scale);
 }
 
+
+/* **************************************** */
+/*               Interaction                */
+/* **************************************** */
+
+/* Returns the nearest relevant track point within the GUI-scaled hit radius. */
+std::optional<TrackPointIndex> MrVis::HitTestPoint(const wxPoint& cursor, double gui_scale) const
+{
+    if (!m_is_viewport_valid) return std::nullopt;
+
+    const double hit_radius = VIS_HIT_RADIUS * gui_scale;
+    const double hit_radius_sq = hit_radius * hit_radius;
+
+    std::optional<TrackPointIndex> nearest;
+    double nearest_distance_sq = hit_radius_sq;
+
+    // check and find nearest relevant point within the hit radius
+    for (const auto& index : m_vis_data.relevant_points) {
+        const auto& pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+        const double diff_x = pt.x - cursor.x;
+        const double diff_y = pt.y - cursor.y;
+        const double distance_sq = (diff_x * diff_x) + (diff_y * diff_y);
+
+        if (distance_sq > hit_radius_sq) continue;
+        if ((nearest.has_value()) && (distance_sq >= nearest_distance_sq)) continue;
+
+        nearest = index;
+        nearest_distance_sq = distance_sq;
+    }
+
+    return nearest;
+}
+
+/* Updates the current hover point; returns true only when the state changed. */
+bool MrVis::SetHoveredPoint(const std::optional<TrackPointIndex>& point)
+{
+    if (m_hovered_point == point) return false;
+
+    m_hovered_point = point;
+    return true;
+}
 
 /* **************************************** */
 /*             Data Preparation             */
@@ -1652,6 +1711,51 @@ void MrVis::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const
             dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pts[i].x)), static_cast<int>(std::lround(vis_pts[i].y))), vis_width / 2);
         }
     }
+}
+
+/* Renders the hovered track point above the track in OpenGL. */
+void MrVis::RenderHoveredPointGL(float obj_scale) const
+{
+    if (!m_hovered_point.has_value()) return;
+
+    const auto& index = m_hovered_point.value();
+    const auto& pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+    const GLfloat center_size = static_cast<GLfloat>(VIS_HOVER_CENTER_WIDTH * obj_scale);
+    const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_HOVER_BORDER_WIDTH * 2 * obj_scale);
+
+    const auto draw_point = [&](GLfloat size, GLubyte red, GLubyte green, GLubyte blue) {
+        glPointSize(size);
+        glColor4ub(red, green, blue, 255);
+
+        glBegin(GL_POINTS);
+        glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+        glEnd();
+    };
+
+    glEnable(GL_POINT_SMOOTH);
+    draw_point(border_size, 255, 255, 255);
+    draw_point(center_size, 255, 0, 0);
+}
+
+/* Renders the hovered track point above the track in the device context. */
+void MrVis::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
+{
+    if (!m_hovered_point.has_value()) return;
+
+    const auto& index = m_hovered_point.value();
+    const auto& pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+    const wxPoint position(static_cast<int>(std::lround(pt.x)), static_cast<int>(std::lround(pt.y)));
+
+    const int center_radius = static_cast<int>(std::lround((VIS_HOVER_CENTER_WIDTH * obj_scale) / 2.0));
+    const int border_radius = center_radius + static_cast<int>(std::lround(VIS_HOVER_BORDER_WIDTH * obj_scale));
+
+    dc.SetPen(wxPen(wxColour(255, 255, 255), 1));
+    dc.SetBrush(wxBrush(wxColour(255, 255, 255)));
+    dc.DrawCircle(position, border_radius);
+
+    dc.SetPen(wxPen(wxColour(255, 0, 0), 1));
+    dc.SetBrush(wxBrush(wxColour(255, 0, 0)));
+    dc.DrawCircle(position, center_radius);
 }
 
 void MrVis::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const
@@ -2241,6 +2345,8 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
         RenderScalarsGL(scalars, scalar_count, scalar_offset, gl_vis_width, gl_und_width);
     }
 
+    RenderHoveredPointGL(obj_scale);
+
     if (vector_count > 0) {
         RenderVectorsGL(params.vector, track_half_width, obj_scale);
     }
@@ -2301,6 +2407,8 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
     else {
         RenderScalarsDC(dc, scalars, scalar_count, scalar_offset, vis_width);
     }
+
+    RenderHoveredPointDC(dc, obj_scale);
 
     if (vector_count > 0) {
         RenderVectorFallbackDC(dc, params.vector, track_half_width, obj_scale);

@@ -152,7 +152,6 @@ int meteo_rewind_pi::Init(void)
     m_cursor_lon = 0.0;
     m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
     m_viewport_valid = false;
-    m_control_dialog = nullptr;
 
     eventsEnabled = true;
 
@@ -171,6 +170,9 @@ int meteo_rewind_pi::Init(void)
 
     // create point tooltip
     m_point_tooltip = new MrPointTooltip(m_parent_window);
+
+    // create control dialog
+    m_control_dialog = new MrControlDialog(m_parent_window, this, m_model);
 
     // other events
     m_zoom_timer.SetOwner(this);
@@ -231,11 +233,8 @@ bool meteo_rewind_pi::DeInit(void)
     m_point_tooltip = nullptr;
 
     // delete control dialog
-    if (m_control_dialog) {
-        m_control_dialog->Close(true);
-        m_control_dialog->Destroy();
-        m_control_dialog = nullptr;
-    }
+    m_control_dialog->Destroy();
+    m_control_dialog = nullptr;
     
     // save plugin's current config for next session
     if (m_pTPConfig) {
@@ -400,18 +399,13 @@ void meteo_rewind_pi::ToggleToolbarIcon( void )
     if (m_btpDialog) {
         m_btpDialog = false;
         SetToolbarItemState( m_meteo_rewind_button_id, false );
-        if (m_control_dialog) {
-            m_control_dialog->Hide();
-        }
-    } 
-    else {
-        m_btpDialog = true;
-        SetToolbarItemState( m_meteo_rewind_button_id, true );
-        if (!m_control_dialog) {
-            m_control_dialog = new MrControlDialog(m_parent_window, this, m_model);
-        }
-        m_control_dialog->Show();
+        m_control_dialog->Hide();
+        return;
     }
+
+    m_btpDialog = true;
+    SetToolbarItemState( m_meteo_rewind_button_id, true );
+    m_control_dialog->Show();
 }
 
 void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
@@ -545,9 +539,7 @@ FileError meteo_rewind_pi::AddFile(const wxString& filepath)
         return FileError::ERR_INTERNAL;
     }
 
-    if (m_control_dialog) {
-        m_control_dialog->OnFileOpStarted(FileOpMode::Parse);
-    }
+    m_control_dialog->OnFileOpStarted(FileOpMode::Parse);
 
     return FileError::OK;
 }
@@ -563,9 +555,7 @@ void meteo_rewind_pi::RemoveFile(int file_id)
     m_model.RemoveFileEntry(file_id);
 
     // notify UI to rebuild file list
-    if (m_control_dialog) {
-        m_control_dialog->OnFileListChanged();
-    }
+    m_control_dialog->OnFileListChanged();
 }
 
 void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
@@ -589,9 +579,7 @@ FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_m
         return FileError::ERR_INTERNAL;
     }
 
-    if (m_control_dialog) {
-        m_control_dialog->OnFileOpStarted(FileOpMode::Process);
-    }
+    m_control_dialog->OnFileOpStarted(FileOpMode::Process);
 
     return FileError::OK;
 }
@@ -644,7 +632,7 @@ bool meteo_rewind_pi::FetchTrack(std::vector<ApiSource> sources)
     if (!StartFetch(std::move(request))) return false;
 
     // notify control dialog (UI)
-    if (m_control_dialog) m_control_dialog->OnTrackFetchStarted();
+    m_control_dialog->OnTrackFetchStarted();
 
     return true;
 }
@@ -666,9 +654,7 @@ bool meteo_rewind_pi::FetchMeteogram(const TrackPointIndex& index, std::vector<A
 
     if (!StartFetch(std::move(request))) return false;
 
-    if (m_control_dialog) {
-        m_control_dialog->OnMeteogramFetchStarted();
-    }
+    m_control_dialog->OnMeteogramFetchStarted();
 
     return true;
 }
@@ -712,8 +698,6 @@ void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
     m_fetcher.FinishFetch();
 
     RequestRefresh(m_parent_window);
-
-    if (!m_control_dialog) return;
 
     switch (mode) {
         case FetchMode::Track:
@@ -760,10 +744,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     m_file_parser.FinishFileOp();
 
     RequestRefresh(m_parent_window);
-
-    if (m_control_dialog) {
-        m_control_dialog->OnFileOpCompleted(result->mode, error);
-    }
+    m_control_dialog->OnFileOpCompleted(result->mode, error);
 }
 
 void meteo_rewind_pi::UpdateVis(const VisParams& params)

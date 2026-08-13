@@ -71,9 +71,9 @@ set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind s
 
 set(VERSION_MAJOR "0")
 set(VERSION_MINOR "26")
-set(VERSION_PATCH "5")
-set(VERSION_TWEAK "5")
-set(VERSION_DATE "03/08/2026") # DD/MM/YYYY format
+set(VERSION_PATCH "6")
+set(VERSION_TWEAK "0")
+set(VERSION_DATE "13/08/2026") # DD/MM/YYYY format
 set(OCPN_MIN_VERSION "ov58")
 
 set(OCPN_API_VERSION_MAJOR "1")
@@ -187,6 +187,7 @@ set(SRCS
 	src/mr_control_dialog.cpp
 	src/mr_point_tooltip.cpp
 	src/mr_weather_fetcher.cpp
+	src/mr_vis_utils.cpp
 	src/mr_vis.cpp
 )
 
@@ -201,6 +202,7 @@ set(HDRS
 	include/mr_control_dialog.h
 	include/mr_point_tooltip.h
 	include/mr_weather_fetcher.h
+	include/mr_vis_utils.h
 	include/mr_vis.h
 )
 

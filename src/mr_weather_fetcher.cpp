@@ -576,7 +576,8 @@ std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double l
                 "&start_hour=%s&end_hour=%s"
                 "&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,"
                 "wind_gusts_10m,pressure_msl,cloud_cover,precipitation,weather_code,is_day"
-                "&cell_selection=sea",
+                "&cell_selection=sea"
+                "&models=best_match",
                 lat, lon, hour_min, hour_max);
 
             return std::string(buf);
@@ -590,7 +591,8 @@ std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double l
                 "wind_wave_height,wind_wave_direction,"
                 "swell_wave_height,swell_wave_direction,"
                 "ocean_current_velocity,ocean_current_direction"
-                "&cell_selection=sea",
+                "&cell_selection=sea"
+                "&models=best_match",
                 lat, lon, hour_min, hour_max);
 
             return std::string(buf);

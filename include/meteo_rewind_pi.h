@@ -141,6 +141,7 @@ std::cout << x  << std::endl ; } while (0)
 #include "mr_vis.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
+#include "mr_point_tooltip.h"
 #include "mr_file_parser.h"
 #include "mr_weather_fetcher.h"
 
@@ -232,6 +233,9 @@ public:
 
     // Plugin's main control dialog - View
     MrControlDialog* m_control_dialog;
+
+    // Text tooltip for currently hovered track point
+    MrPointTooltip* m_point_tooltip;
 
 private:
     // Handles zoom timer to avoid excessive viewport updates while zooming

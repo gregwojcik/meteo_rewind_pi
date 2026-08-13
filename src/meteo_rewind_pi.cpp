@@ -169,6 +169,9 @@ int meteo_rewind_pi::Init(void)
     m_worker_handler->Bind(EVT_FETCH_READY, &meteo_rewind_pi::PointFetched, this);
     m_worker_handler->Bind(EVT_FETCH_COMPLETE, &meteo_rewind_pi::FetchCompleted, this);
 
+    // create point tooltip
+    m_point_tooltip = new MrPointTooltip(m_parent_window);
+
     // other events
     m_zoom_timer.SetOwner(this);
     Bind(wxEVT_TIMER, &meteo_rewind_pi::OnZoomTimer, this, m_zoom_timer.GetId());
@@ -222,6 +225,10 @@ bool meteo_rewind_pi::DeInit(void)
     // delete worker handler 
     delete m_worker_handler;
     m_worker_handler = nullptr;
+
+    // delete point tooltip
+    m_point_tooltip->Destroy();
+    m_point_tooltip = nullptr;
 
     // delete control dialog
     if (m_control_dialog) {
@@ -318,6 +325,7 @@ bool meteo_rewind_pi::KeyboardEventHook( wxKeyEvent &event )
 bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
 {
     if ((event.Leaving()) || (event.Dragging())) {
+        m_point_tooltip->Hide();
         if (m_vis.SetHoveredPoint(std::nullopt)) RequestRefresh(m_parent_window);
         return false;
     }
@@ -345,7 +353,22 @@ bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
         hovered_point = m_vis.HitTestPoint(event.GetPosition(), m_gui_scale);
     }
 
-    if (m_vis.SetHoveredPoint(hovered_point)) RequestRefresh(m_parent_window);
+    const bool hover_changed = m_vis.SetHoveredPoint(hovered_point);
+
+    if (!hovered_point.has_value()) {
+        m_point_tooltip->Hide();
+    }
+    else {
+        if (hover_changed) {
+            const auto& index = hovered_point.value();
+            const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
+            m_point_tooltip->SetPoint(pt, params);
+        }
+
+        m_point_tooltip->ShowAtCursor(event.GetPosition(), m_gui_scale);
+    }
+
+    if (hover_changed) RequestRefresh(m_parent_window);
 
     return false;
 }
@@ -449,6 +472,7 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
     if ((viewport_changed) || (projection_changed)) {
         m_vis.InvalidateViewport();
         m_vis.SetHoveredPoint(std::nullopt);
+        m_point_tooltip->Hide();
     }
 
     // update point selection after chart scale level change

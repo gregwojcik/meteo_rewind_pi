@@ -185,6 +185,7 @@ set(SRCS
 	src/mr_file_parser.cpp
 	src/mr_model.cpp
 	src/mr_control_dialog.cpp
+	src/mr_point_tooltip.cpp
 	src/mr_weather_fetcher.cpp
 	src/mr_vis.cpp
 )
@@ -198,6 +199,7 @@ set(HDRS
 	include/mr_file_parser.h
 	include/mr_model.h
 	include/mr_control_dialog.h
+	include/mr_point_tooltip.h
 	include/mr_weather_fetcher.h
 	include/mr_vis.h
 )

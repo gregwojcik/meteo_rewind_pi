@@ -1,0 +1,207 @@
+#include <cmath>
+
+#include <wx/numformatter.h>
+#include <wx/settings.h>
+#include <wx/sizer.h>
+#include <wx/statline.h>
+#include <wx/stattext.h>
+
+#include "mr_point_tooltip.h"
+#include "mr_utils.h"
+#include "mr_vis_utils.h"
+
+namespace {
+
+constexpr int TOOLTIP_OFFSET = 16;
+constexpr int TOOLTIP_PADDING = 6;
+
+/* Returns description for a given weather code */
+wxString GetWeatherCodeDescription(int weather_code)
+{
+    switch (weather_code) {
+        case 0:  return wxT("Clear sky");
+        case 1:  return wxT("Mainly clear");
+        case 2:  return wxT("Partly cloudy");
+        case 3:  return wxT("Overcast");
+        case 45: return wxT("Fog");
+        case 48: return wxT("Freezing fog");
+        case 51: return wxT("Light drizzle");
+        case 53: return wxT("Moderate drizzle");
+        case 55: return wxT("Dense drizzle");
+        case 56: return wxT("Light freezing drizzle");
+        case 57: return wxT("Dense freezing drizzle");
+        case 61: return wxT("Slight rain");
+        case 63: return wxT("Moderate rain");
+        case 65: return wxT("Heavy rain");
+        case 66: return wxT("Light freezing rain");
+        case 67: return wxT("Heavy freezing rain");
+        case 71: return wxT("Slight snowfall");
+        case 73: return wxT("Moderate snowfall");
+        case 75: return wxT("Heavy snowfall");
+        case 77: return wxT("Snow grains");
+        case 80: return wxT("Slight rain showers");
+        case 81: return wxT("Moderate rain showers");
+        case 82: return wxT("Violent rain showers");
+        case 85: return wxT("Slight snow showers");
+        case 86: return wxT("Heavy snow showers");
+        case 95: return wxT("Thunderstorm");
+        case 96: return wxT("Thunderstorm with slight hail");
+        case 99: return wxT("Thunderstorm with heavy hail");
+        default: return wxEmptyString;
+    }
+}
+
+}   // namespace
+
+MrPointTooltip::MrPointTooltip(wxWindow* parent) : wxPopupWindow(parent, wxBORDER_SIMPLE)
+{
+    // set control colors (match system tooltip)
+    const wxColour background = wxSystemSettings::GetColour(wxSYS_COLOUR_INFOBK);
+    const wxColour foreground = wxSystemSettings::GetColour(wxSYS_COLOUR_INFOTEXT);
+
+    SetBackgroundColour(background);
+    SetForegroundColour(foreground);
+
+    // set control fonts (base + base bold)
+    wxFont base_font = GetFont();
+    wxFont bold_font = base_font;
+    bold_font.SetWeight(wxFONTWEIGHT_BOLD);
+
+    // create and configure header control
+    m_header = new wxStaticText(this, wxID_ANY, wxEmptyString);
+    m_header->SetFont(base_font);
+
+    // create content controls (labels + values)
+    wxFlexGridSizer* content_sizer = new wxFlexGridSizer(2, FromDIP(2), FromDIP(12));
+    for (size_t i = 0; i < m_labels.size(); i++) {
+        m_labels[i] = new wxStaticText(this, wxID_ANY, wxEmptyString);
+        m_values[i] = new wxStaticText(this, wxID_ANY, wxEmptyString);
+
+        m_labels[i]->SetFont(bold_font);
+        m_values[i]->SetFont(base_font);
+
+        content_sizer->Add(m_labels[i], 0, wxALIGN_CENTER_VERTICAL);
+        content_sizer->Add(m_values[i], 0, wxALIGN_CENTER_VERTICAL);
+    }
+
+    // bind header and content to main sizer
+    wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
+    sizer->Add(m_header, 0, wxALL, FromDIP(TOOLTIP_PADDING));
+    sizer->Add(new wxStaticLine(this), 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(TOOLTIP_PADDING));
+    sizer->Add(content_sizer, 0, wxALL, FromDIP(TOOLTIP_PADDING));
+
+    SetSizerAndFit(sizer);
+}
+
+MrPointTooltip::~MrPointTooltip()
+{
+}
+
+/* Sets header and content for tooltip */
+void MrPointTooltip::SetPoint(const TrackPoint& pt, const VisParams& params)
+{
+    SetHeader(pt);
+    SetContent(pt, params);
+}
+
+/* Takes track point and sets the header text; formats timestamp and coordinates */
+void MrPointTooltip::SetHeader(const TrackPoint& pt)
+{
+    const wxString timestamp = wxString::FromUTF8(TimestampToIso(pt.timestamp, "%Y-%m-%d %H:%M"));
+
+    m_header->SetLabel(wxString::Format(
+        wxT("%s UTC  |  %.3f%c, %.3f%c"),
+        timestamp,
+        pt.lat, 0x00B0,
+        pt.lon, 0x00B0
+    ));
+}
+
+/* Takes track point and vis params and sets content text; shows current params and their values at point */
+void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
+{
+    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    size_t row_idx = 0;
+
+    // add scalars to content
+    for (const auto scalar : scalars) {
+        if (scalar == ScalarParam::None) continue;
+
+        m_labels[row_idx]->SetLabel(GetScalarLabel(scalar));
+
+        double value = 0.0;
+        if (!TryGetScalarValue(pt, scalar, value)) {
+            m_values[row_idx]->SetLabel(wxT("No data"));
+            row_idx++;
+            continue;
+        }
+
+        const wxString value_text = wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
+        m_values[row_idx]->SetLabel(value_text + wxT(" ") + GetScalarUnit(scalar));
+        row_idx++;
+    }
+
+    // add vector to content
+    if (params.vector != VectorParam::None) {
+        m_labels[row_idx]->SetLabel(GetVectorLabel(params.vector));
+
+        double value = 0.0;
+        double direction = 0.0;
+
+        if (!TryGetVectorValue(pt, params.vector, value, direction)) {
+            m_values[row_idx]->SetLabel(wxT("No data"));
+        }
+        else {
+            const wxString value_text = wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
+            const wxString direction_text = wxNumberFormatter::ToString(direction, 0);
+            m_values[row_idx]->SetLabel(
+                wxString::Format(wxT("%s %s, %s%c"), value_text, GetVectorUnit(params.vector), direction_text, 0x00B0));
+        }
+
+        row_idx++;
+    }
+
+    // add weather code to content
+    if (params.weather_code) {
+        m_labels[row_idx]->SetLabel(wxT("Weather"));
+
+        if ((!pt.weather.has_value()) || (pt.weather->weather_code < 0)) {
+            m_values[row_idx]->SetLabel(wxT("No data"));
+        }
+        else {
+            const int weather_code = pt.weather->weather_code;
+            const wxString description = GetWeatherCodeDescription(weather_code);
+            const wxString value = description.empty()
+                ? wxString::Format(wxT("%d"), weather_code)
+                : wxString::Format(wxT("%s (%d)"), description, weather_code);
+
+            m_values[row_idx]->SetLabel(value);
+        }
+
+        row_idx++;
+    }
+
+    // show rows with data
+    for (size_t i = 0; i < row_idx; i++) {
+        m_labels[i]->Show();
+        m_values[i]->Show();
+    }
+
+    // hide rows without data
+    for (size_t i = row_idx; i < m_labels.size(); i++) {
+        m_labels[i]->Hide();
+        m_values[i]->Hide();
+    }
+
+    GetSizer()->Fit(this);
+}
+
+/* Shows tooltip at the cursor position; scales tooltip with GUI scale */
+void MrPointTooltip::ShowAtCursor(const wxPoint& cursor, double gui_scale)
+{
+    const wxPoint screen_pos = GetParent()->ClientToScreen(cursor);
+    const int offset = static_cast<int>(std::lround(TOOLTIP_OFFSET * gui_scale));
+
+    Position(screen_pos, wxSize(offset, offset));
+    if (!IsShown()) Show();
+}

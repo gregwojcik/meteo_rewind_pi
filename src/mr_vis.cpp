@@ -2,6 +2,7 @@
 
 #include "mr_globals.h"
 #include "mr_utils.h"
+#include "mr_vis_utils.h"
 #include "ocpn_plugin.h"
 
 #include <cmath>
@@ -18,7 +19,6 @@
 #include <wx/font.h>
 #include <wx/image.h>
 #include <wx/log.h>
-#include <wx/numformatter.h>
 #include <wx/pen.h>
 #include <wx/settings.h>
 #include <wx/string.h>
@@ -149,144 +149,6 @@ constexpr const char* WEATHER_CODE_FILES[] = {
 
 
 /* **************************************** */
-/*                Gradients                 */
-/* **************************************** */
-
-constexpr VisGradient TEMPERATURE_GRADIENT[] = {
-    { -70.0,  { 115,  70, 105, 255 } },
-    { -55.0,  { 202, 172, 195, 255 } },
-    { -40.0,  { 162,  70, 145, 255 } },
-    { -25.0,  { 143,  89, 169, 255 } },
-    { -15.0,  { 157, 219, 217, 255 } },
-    {  -8.0,  { 106, 191, 181, 255 } },
-    {  -4.0,  { 100, 166, 189, 255 } },
-    {   0.15, {  93, 133, 198, 255 } },
-    {   1.0,  {  68, 125,  99, 255 } },
-    {  10.0,  { 128, 147,  24, 255 } },
-    {  21.0,  { 243, 183,   4, 255 } },
-    {  30.0,  { 232,  83,  25, 255 } },
-    {  47.0,  {  71,  14,   0, 255 } },
-};
-
-constexpr VisGradient PRESSURE_GRADIENT[] = {
-    {  900.0, {   8,  16,  48, 255 } },
-    {  950.0, {   0,  32,  96, 255 } },
-    {  976.0, {   0,  52, 146, 255 } },
-    {  986.0, {   0,  90, 148, 255 } },
-    {  995.0, {   0, 117, 146, 255 } },
-    { 1002.0, {  26, 140, 147, 255 } },
-    { 1007.0, { 103, 162, 155, 255 } },
-    { 1011.0, { 155, 183, 172, 255 } },
-    { 1013.0, { 182, 182, 182, 255 } },
-    { 1015.0, { 176, 174, 152, 255 } },
-    { 1019.0, { 167, 147, 107, 255 } },
-    { 1024.0, { 163, 116,  67, 255 } },
-    { 1030.0, { 159,  81,  44, 255 } },
-    { 1038.0, { 142,  47,  57, 255 } },
-    { 1046.0, { 111,  24,  64, 255 } },
-    { 1080.0, {  48,   8,  24, 255 } },
-};
-
-constexpr VisGradient CLOUD_COVER_GRADIENT[] = {
-    {   0.0, { 156, 142,  87, 255 } },
-    {  10.0, { 143, 131,  87, 255 } },
-    {  30.0, { 125, 157, 157, 255 } },
-    {  90.0, { 141, 169, 169, 255 } },
-    { 100.0, { 187, 187, 187, 255 } },
-};
-
-constexpr VisGradient PRECIPITATION_GRADIENT[] = {
-    {    0.0, {  97,  97,  97, 255 } },
-    {    1.0, {  64,  64, 163, 255 } },
-    {    5.0, {  70, 106, 227, 255 } },
-    {   10.0, {  41, 187, 236, 255 } },
-    {   30.0, {  49, 241, 153, 255 } },
-    {   50.0, { 163, 253,  61, 255 } },
-    {   80.0, { 237, 208,  59, 255 } },
-    {  120.0, { 251, 128,  34, 255 } },
-    {  200.0, { 210,  49,   4, 255 } },
-    {  320.0, { 122,   4,   3, 255 } },
-    {  600.0, {  48,   0,   0, 255 } },
-};
-
-constexpr VisGradient WIND_GRADIENT[] = {
-    {   0.0, {  98, 113, 183, 255 } },
-    {   1.0, {  57,  97, 159, 255 } },
-    {   3.0, {  74, 148, 169, 255 } },
-    {   5.0, {  77, 141, 123, 255 } },
-    {   7.0, {  83, 165,  83, 255 } },
-    {   9.0, {  53, 159,  53, 255 } },
-    {  11.0, { 167, 157,  81, 255 } },
-    {  13.0, { 159, 127,  58, 255 } },
-    {  15.0, { 161, 108,  92, 255 } },
-    {  17.0, { 129,  58,  78, 255 } },
-    {  19.0, { 175,  80, 136, 255 } },
-    {  21.0, { 117,  74, 147, 255 } },
-    {  24.0, { 109,  97, 163, 255 } },
-    {  27.0, {  68, 105, 141, 255 } },
-    {  29.0, {  92, 144, 152, 255 } },
-    {  36.0, { 125,  68, 165, 255 } },
-    {  46.0, { 231, 215, 215, 255 } },
-    {  51.0, { 219, 212, 135, 255 } },
-    {  77.0, { 205, 202, 112, 255 } },
-    { 104.0, { 128, 128, 128, 255 } },
-};
-
-constexpr VisGradient WAVE_HEIGHT_GRADIENT[] = {
-    {  0.0, { 159, 185, 191, 255 } },
-    {  0.5, {  48, 157, 185, 255 } },
-    {  1.0, {  48,  98, 141, 255 } },
-    {  1.5, {  56, 104, 191, 255 } },
-    {  2.0, {  57,  60, 142, 255 } },
-    {  2.5, { 187,  90, 191, 255 } },
-    {  3.0, { 154,  48, 151, 255 } },
-    {  4.0, { 133,  48,  48, 255 } },
-    {  5.0, { 191,  51,  95, 255 } },
-    {  7.0, { 191, 103,  87, 255 } },
-    { 10.0, { 191, 191, 191, 255 } },
-    { 12.0, { 154, 127, 155, 255 } },
-};
-
-constexpr VisGradient OCEAN_CURRENT_GRADIENT[] = {
-    { 0.0,  {  64,  77, 143, 255 } },
-    { 0.02, {  50,  86, 142, 255 } },
-    { 0.06, {  50, 123, 142, 255 } },
-    { 0.1,  {  64, 120, 103, 255 } },
-    { 0.15, {  50, 133,  50, 255 } },
-    { 0.2,  {  50, 141,  50, 255 } },
-    { 0.3,  { 142, 132,  50, 255 } },
-    { 0.4,  { 142, 113,  50, 255 } },
-    { 0.5,  { 130,  77,  61, 255 } },
-    { 0.6,  { 115,  50,  68, 255 } },
-    { 0.7,  { 142,  50, 104, 255 } },
-    { 0.8,  { 105,  68, 131, 255 } },
-    { 0.85, {  81,  70, 131, 255 } },
-    { 0.9,  {  65,  98, 131, 255 } },
-    { 1.0,  {  73, 122, 131, 255 } },
-    { 1.5,  { 143, 143, 143, 255 } },
-    { 4.0,  { 143, 143, 143, 255 } },
-};
-
-
-/* **************************************** */
-/*            Fetch Progress Vis            */
-/* **************************************** */
-
-VisColor GetFetchProgressColor(const TrackPoint& pt)
-{
-    bool has_data = pt.weather.has_value();
-    bool is_complete = pt.is_weather_complete;
-
-    // green = full data, all APIs
-    if (has_data && is_complete) return { 0, 255, 0, 255 };
-    // orange = partial data
-    if (has_data && !is_complete) return { 255, 224, 0, 255 };
-    // red = no data, no fetch or all APIs failed
-    return { 255, 0, 0, 255 };
-}
-
-
-/* **************************************** */
 /*             Track Marker Vis             */
 /* **************************************** */
 
@@ -351,289 +213,8 @@ void DrawTrackMarkersDC(wxDC& dc, const VisData& vis_data, int track_width)
 
 
 /* **************************************** */
-/*                Scalar Vis                */
-/* **************************************** */
-
-std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
-{
-    const double value = InterpolateLinear(static_cast<double>(a), static_cast<double>(b), frac);
-
-    return static_cast<std::uint8_t>(std::lround(value));
-}
-
-VisColor InterpolateGradient(const VisGradient* gradient, std::size_t steps, double value)
-{
-    // check if value is outside the gradient range; then return the closest color
-    if (value <= gradient[0].value) return gradient[0].color;
-    if (value >= gradient[steps - 1].value) return gradient[steps - 1].color;
-
-    std::size_t upper_idx = 1;
-    while (value > gradient[upper_idx].value) upper_idx++;
-
-    // find two gradient steps that surround the value and get the fraction between them
-    const auto& lower = gradient[upper_idx - 1];
-    const auto& upper = gradient[upper_idx];
-    const double frac = (value - lower.value) / (upper.value - lower.value);
-
-    // interpolate each color channel separately
-    VisColor color = {
-        InterpolateChannel(lower.color.r, upper.color.r, frac),
-        InterpolateChannel(lower.color.g, upper.color.g, frac),
-        InterpolateChannel(lower.color.b, upper.color.b, frac),
-        InterpolateChannel(lower.color.a, upper.color.a, frac)
-    };
-
-    return color;
-}
-
-const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
-{
-    switch (param) {
-        case ScalarParam::Temperature:
-            out_steps = std::size(TEMPERATURE_GRADIENT);
-            return TEMPERATURE_GRADIENT;
-
-        case ScalarParam::WindSpeed:
-        case ScalarParam::WindGusts:
-            out_steps = std::size(WIND_GRADIENT);
-            return WIND_GRADIENT;
-
-        case ScalarParam::SeaLevelPressure:
-            out_steps = std::size(PRESSURE_GRADIENT);
-            return PRESSURE_GRADIENT;
-
-        case ScalarParam::CloudCover:
-            out_steps = std::size(CLOUD_COVER_GRADIENT);
-            return CLOUD_COVER_GRADIENT;
-
-        case ScalarParam::Precipitation:
-            out_steps = std::size(PRECIPITATION_GRADIENT);
-            return PRECIPITATION_GRADIENT;
-
-        case ScalarParam::WaveHeight:
-        case ScalarParam::WindWaveHeight:
-        case ScalarParam::SwellWaveHeight:
-            out_steps = std::size(WAVE_HEIGHT_GRADIENT);
-            return WAVE_HEIGHT_GRADIENT;
-
-        case ScalarParam::WavePeriod:
-            // temporary reused wave-height gradient, TODO: create dedicated one
-            out_steps = std::size(WAVE_HEIGHT_GRADIENT);
-            return WAVE_HEIGHT_GRADIENT;
-
-        case ScalarParam::OceanCurrentVelocity:
-            out_steps = std::size(OCEAN_CURRENT_GRADIENT);
-            return OCEAN_CURRENT_GRADIENT;
-
-        default:
-            out_steps = 0;
-            return nullptr;
-    }
-}
-
-VisColor GetScalarColor(ScalarParam param, double value)
-{
-    std::size_t steps = 0;
-    const VisGradient* gradient = GetScalarGradient(param, steps);
-
-    if (!gradient) return { 255, 255, 255, 255 };
-
-    return InterpolateGradient(gradient, steps, value);
-}
-
-double GetScalarValue(const WeatherData& weather, ScalarParam param)
-{
-    switch (param) {
-        case ScalarParam::Temperature:
-            return weather.temperature_2m;
-
-        case ScalarParam::WindSpeed:
-            return ConvertSpeed(weather.wind_speed_10m, SpeedUnit::KMPH, SpeedUnit::KT);
-
-        case ScalarParam::WindGusts:
-            return ConvertSpeed(weather.wind_gusts_10m, SpeedUnit::KMPH, SpeedUnit::KT);
-
-        case ScalarParam::SeaLevelPressure:
-            return weather.pressure_msl;
-
-        case ScalarParam::CloudCover:
-            return weather.cloud_cover;
-
-        case ScalarParam::Precipitation:
-            return weather.precipitation;
-
-        case ScalarParam::WaveHeight:
-            return weather.wave_height;
-
-        case ScalarParam::WavePeriod:
-            return weather.wave_period;
-
-        case ScalarParam::WindWaveHeight:
-            return weather.wind_wave_height;
-
-        case ScalarParam::SwellWaveHeight:
-            return weather.swell_wave_height;
-
-        case ScalarParam::OceanCurrentVelocity:
-            return ConvertSpeed(weather.ocean_current_velocity, SpeedUnit::KMPH, SpeedUnit::KT);
-
-        default:
-            return std::numeric_limits<double>::quiet_NaN();
-    }
-}
-
-bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
-{
-    if (!pt.weather.has_value()) return false;
-
-    out_val = GetScalarValue(pt.weather.value(), param);
-
-    return std::isfinite(out_val);
-}
-
-double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx)
-{
-    // calculate time-based interpolation fraction between two relevant weather samples
-    const double first_to_last_timespan = std::difftime(points[last_idx].timestamp, points[first_idx].timestamp);
-    const double first_to_point_timespan = std::difftime(points[point_idx].timestamp, points[first_idx].timestamp);
-
-    return first_to_point_timespan / first_to_last_timespan;
-}
-
-
-/* **************************************** */
-/*                 Scaling                  */
-/* **************************************** */
-
-/* Returns current scale level for vector and symbol deduplication.
-
-Takes:
-    - `chart_scale` - current chart scale from viewport
-
-Returns:
-    - 0: hide symbols
-    - 1: apply regular screen spacing
-    - 2: show all symbols; filter overlaps
-*/
-size_t GetChartScaleLevel(float chart_scale)
-{
-    if (chart_scale > 25600000.0f) return 0;
-    if (chart_scale > 600000.0f) return 1;
-
-    return 2;
-}
-
-
-/* **************************************** */
 /*                Vector Vis                */
 /* **************************************** */
-
-bool TryGetVectorValue(const TrackPoint& pt, VectorParam param, double& out_val, double& out_dir)
-{
-    if (!pt.weather.has_value()) return false;
-
-    const auto& weather = pt.weather.value();
-
-    switch (param) {
-        case VectorParam::Wind:
-            out_val = ConvertSpeed(weather.wind_speed_10m, SpeedUnit::KMPH, SpeedUnit::KT);
-            out_dir = weather.wind_direction_10m;
-            break;
-
-        case VectorParam::Wave:
-            out_val = weather.wave_height;
-            out_dir = weather.wave_direction;
-            break;
-
-        case VectorParam::WindWave:
-            out_val = weather.wind_wave_height;
-            out_dir = weather.wind_wave_direction;
-            break;
-
-        case VectorParam::Swell:
-            out_val = weather.swell_wave_height;
-            out_dir = weather.swell_wave_direction;
-            break;
-
-        case VectorParam::OceanCurrent:
-            out_val = ConvertSpeed(weather.ocean_current_velocity, SpeedUnit::KMPH, SpeedUnit::KT);
-            out_dir = weather.ocean_current_direction;
-            break;
-
-        default:
-            return false;
-    }
-
-    return (std::isfinite(out_val)) && (std::isfinite(out_dir));
-}
-
-/* Returns vector direction to draw on screen.
-   API returns wind/wave as 'from' direction, and sea current as 'to' direction.
-
-Takes:
-    - `param` - vector param
-    - `direction` - vector direction from weather data
-
-Returns:
-    - vector direction; range <0, 360)
-*/
-double GetVectorDrawDirection(VectorParam param, double direction)
-{
-    switch (param) {
-        case VectorParam::Wind:
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
-            return NormalizeDirection(direction + 180.0);
-
-        default:
-            return NormalizeDirection(direction);
-    }
-}
-
-/* Returns the points for rendering a vector fallback arrow on screen.
-
-Takes:
-    - `pt` - visualization point with screen coordinates and normal vector
-    - `param` - vector param
-    - `track_half_width` - half of the track line width in pixels
-    - `scale` - chart object scale factor for arrow size
-
-Returns:
-    - array of 3 points for the arrow tip and two base corners
-*/
-std::array<wxPoint2DDouble, 3> GetVectorFallbackArrowPoints(const VisPoint& pt, VectorParam param, double track_half_width, double scale)
-{
-    const double angle = GetVectorDrawDirection(param, pt.vector_dir) * DEG_TO_RAD;
-    const double dir_x = std::sin(angle);
-    const double dir_y = -std::cos(angle);
-
-    double normal_x = pt.normal_x;
-    double normal_y = pt.normal_y;
-
-    // keep a stable left-side offset when the track normal cannot be determined
-    if ((normal_x == 0.0) && (normal_y == 0.0)) {
-        normal_x = dir_y;
-        normal_y = -dir_x;
-    }
-
-    const double half_length = (VIS_FALLBACK_ARROW_LENGTH * scale) / 2.0;
-    const double half_width = (VIS_FALLBACK_ARROW_WIDTH * scale) / 2.0;
-    const double offset = track_half_width + half_length + (3 * scale);
-
-    const double center_x = pt.x + (normal_x * offset);
-    const double center_y = pt.y + (normal_y * offset);
-    const double base_x = center_x - (dir_x * half_length);
-    const double base_y = center_y - (dir_y * half_length);
-    const double side_x = dir_y * half_width;
-    const double side_y = -dir_x * half_width;
-
-    return {
-        wxPoint2DDouble(center_x + (dir_x * half_length), center_y + (dir_y * half_length)),
-        wxPoint2DDouble(base_x + side_x, base_y + side_y),
-        wxPoint2DDouble(base_x - side_x, base_y - side_y)
-    };
-}
 
 /* Returns index of wind arrow texture (0 - 22) to use based on speed (kt). */
 size_t GetWindArrowIndex(double speed_kt)
@@ -722,79 +303,34 @@ bool TryGetWeatherCodeIconIndex(int weather_code, int is_day, int& out_idx)
     if ((is_day != 0) && (is_day != 1)) return false;
 
     switch (weather_code) {
-        case 0:
-            out_idx = 0 + is_day;
-            break;
-
-        case 1:
-            out_idx = 2 + is_day;
-            break;
-
-        case 2:
-            out_idx = 4 + is_day;
-            break;
-
-        case 3:
-            out_idx = 6;
-            break;
-
+        case 0: out_idx = 0 + is_day; break;
+        case 1: out_idx = 2 + is_day; break;
+        case 2: out_idx = 4 + is_day; break;
+        case 3: out_idx = 6; break;
         case 45:
-        case 48:
-            out_idx = 7 + is_day;
-            break;
-
+        case 48: out_idx = 7 + is_day; break;
         case 51:
         case 53:
-        case 55:
-            out_idx = 9 + is_day;
-            break;
-
+        case 55: out_idx = 9 + is_day; break;
         case 56:
-        case 57:
-            out_idx = 11 + is_day;
-            break;
-
+        case 57: out_idx = 11 + is_day; break;
         case 61:
         case 63:
-        case 65:
-            out_idx = 13 + is_day;
-            break;
-
+        case 65: out_idx = 13 + is_day; break;
         case 66:
-        case 67:
-            out_idx = 15 + is_day;
-            break;
-
+        case 67: out_idx = 15 + is_day; break;
         case 71:
         case 73:
-        case 75:
-            out_idx = 17 + is_day;
-            break;
-
-        case 77:
-            out_idx = 19;
-            break;
-
+        case 75: out_idx = 17 + is_day; break;
+        case 77: out_idx = 19; break;
         case 80:
         case 81:
-        case 82:
-            out_idx = 20 + is_day;
-            break;
-
+        case 82: out_idx = 20 + is_day; break;
         case 85:
-        case 86:
-            out_idx = 17 + is_day;
-            break;
-
-        case 95:
-            out_idx = 22 + is_day;
-            break;
-
+        case 86: out_idx = 17 + is_day; break;
+        case 95: out_idx = 22 + is_day; break;
         case 96:
-        case 99:
-            out_idx = 24 + is_day;
-            break;
-
+        case 99: out_idx = 24 + is_day; break;
         default:
             return false;
     }
@@ -804,8 +340,52 @@ bool TryGetWeatherCodeIconIndex(int weather_code, int is_day, int& out_idx)
 
 
 /* **************************************** */
-/*              OpenGL Textures             */
+/*                 Geometry                 */
 /* **************************************** */
+
+/* Returns the points for rendering a vector fallback arrow on screen.
+
+Takes:
+    - `pt` - visualization point with screen coordinates and normal vector
+    - `param` - vector param
+    - `track_half_width` - half of the track line width in pixels
+    - `scale` - chart object scale factor for arrow size
+
+Returns:
+    - array of 3 points for the arrow tip and two base corners
+*/
+std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, VectorParam param, double track_half_width, double scale)
+{
+    const double angle = GetVectorDrawDirection(param, pt.vector_dir) * DEG_TO_RAD;
+    const double dir_x = std::sin(angle);
+    const double dir_y = -std::cos(angle);
+
+    double normal_x = pt.normal_x;
+    double normal_y = pt.normal_y;
+
+    // keep a stable left-side offset when the track normal cannot be determined
+    if ((normal_x == 0.0) && (normal_y == 0.0)) {
+        normal_x = dir_y;
+        normal_y = -dir_x;
+    }
+
+    const double half_length = (VIS_FALLBACK_ARROW_LENGTH * scale) / 2.0;
+    const double half_width = (VIS_FALLBACK_ARROW_WIDTH * scale) / 2.0;
+    const double offset = track_half_width + half_length + (3 * scale);
+
+    const double center_x = pt.x + (normal_x * offset);
+    const double center_y = pt.y + (normal_y * offset);
+    const double base_x = center_x - (dir_x * half_length);
+    const double base_y = center_y - (dir_y * half_length);
+    const double side_x = dir_y * half_width;
+    const double side_y = -dir_x * half_width;
+
+    return {
+        wxPoint2DDouble(center_x + (dir_x * half_length), center_y + (dir_y * half_length)),
+        wxPoint2DDouble(base_x + side_x, base_y + side_y),
+        wxPoint2DDouble(base_x - side_x, base_y - side_y)
+    };
+}
 
 /* Returns the four corners of a texture to draw on screen.
 
@@ -858,6 +438,11 @@ std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double trac
 
     return rotated;
 }
+
+
+/* **************************************** */
+/*              OpenGL Textures             */
+/* **************************************** */
 
 /* Draws a texture on screen using OpenGL.
 
@@ -980,73 +565,6 @@ void CreateGLTextures(const char* const files[], size_t file_count, const wxStri
 
         textures.push_back(texture);
     }
-}
-
-
-/* **************************************** */
-/*               Legend Vis                 */
-/* **************************************** */
-
-// Takes scalar param; returns its label for UI
-wxString GetScalarLabel(ScalarParam param)
-{
-    for (const auto& def : SCALAR_PARAMS) {
-        if (def.id == param) return def.label;
-    }
-
-    return wxEmptyString;
-}
-
-// Takes scalar param; returns its unit for UI
-wxString GetScalarUnit(ScalarParam param)
-{
-    switch (param) {
-        case ScalarParam::Temperature:
-            return wxString::Format(wxT("%cC"), 0x00B0);
-
-        case ScalarParam::WindSpeed:
-        case ScalarParam::WindGusts:
-        case ScalarParam::OceanCurrentVelocity:
-            return wxT("kt");
-
-        case ScalarParam::SeaLevelPressure:
-            return wxT("hPa");
-
-        case ScalarParam::CloudCover:
-            return wxT("%");
-
-        case ScalarParam::Precipitation:
-            return wxT("mm");
-
-        case ScalarParam::WaveHeight:
-        case ScalarParam::WindWaveHeight:
-        case ScalarParam::SwellWaveHeight:
-            return wxT("m");
-
-        case ScalarParam::WavePeriod:
-            return wxT("s");
-
-        default:
-            return wxEmptyString;
-    }
-}
-
-// Takes scalar param, its index and total count; returns legend title for this scalar
-wxString GetLegendTitle(ScalarParam param, size_t scalar_idx, size_t scalar_count)
-{
-    const wxString label = GetScalarLabel(param);
-    const wxString unit = GetScalarUnit(param);
-    const wxString side = (scalar_idx == 0) ? wxT("Left") : wxT("Right");
-
-    if (scalar_count == 2) return wxString::Format(wxT("%s - %s [%s]"), side, label, unit);
-
-    return wxString::Format(wxT("%s [%s]"), label, unit);
-}
-
-// Takes scalar value, returns its label for legeng (formats, removes trailing zeroes)
-wxString GetLegendLabel(double value)
-{
-    return wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
 }
 
 
@@ -2020,7 +1538,7 @@ void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width, f
             if (!pt.is_selected) continue;
             if ((pt.vector_icon_idx < 0) || (!std::isfinite(pt.vector_dir))) continue;
 
-            const auto arrow = GetVectorFallbackArrowPoints(pt, param, track_half_width, obj_scale);
+            const auto arrow = GetArrowCorners(pt, param, track_half_width, obj_scale);
             for (const auto& arrow_pt : arrow) {
                 glVertex2f(static_cast<GLfloat>(arrow_pt.m_x), static_cast<GLfloat>(arrow_pt.m_y));
             }
@@ -2052,7 +1570,7 @@ void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_hal
             if (!pt.is_selected) continue;
             if ((pt.vector_icon_idx < 0) || (!std::isfinite(pt.vector_dir))) continue;
 
-            const auto arrow = GetVectorFallbackArrowPoints(pt, param, track_half_width, obj_scale);
+            const auto arrow = GetArrowCorners(pt, param, track_half_width, obj_scale);
             const wxPoint draw_pts[] = {
                 wxPoint(static_cast<int>(std::lround(arrow[0].m_x)), static_cast<int>(std::lround(arrow[0].m_y))),
                 wxPoint(static_cast<int>(std::lround(arrow[1].m_x)), static_cast<int>(std::lround(arrow[1].m_y))),

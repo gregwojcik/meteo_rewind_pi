@@ -59,8 +59,8 @@ constexpr int VIS_LEGEND_FONT_HEIGHT = 16;
 constexpr int VIS_LEGEND_TITLE_GAP = 3;
 
 // vector and symbol rendering
-constexpr int VIS_SELECTION_SPACING = 72;
-constexpr int VIS_SELECTION_OVERLAP = 24;
+constexpr int VIS_SELECTION_SPACING = 100;
+constexpr int VIS_SELECTION_OVERLAP = 32;
 constexpr int VIS_ICON_SIZE = 40;
 constexpr int VIS_ICON_GAP = 3;
 constexpr int VIS_FALLBACK_ARROW_LENGTH = 32;

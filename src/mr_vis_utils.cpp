@@ -450,8 +450,8 @@ Returns:
 */
 size_t GetChartScaleLevel(float chart_scale)
 {
-    if (chart_scale > 25600000.0f) return 0;
-    if (chart_scale > 600000.0f) return 1;
+    if (chart_scale > 20000000.0f) return 0;
+    if (chart_scale > 400000.0f) return 1;
 
     return 2;
 }

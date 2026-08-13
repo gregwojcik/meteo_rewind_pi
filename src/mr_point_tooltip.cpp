@@ -194,6 +194,7 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
     }
 
     GetSizer()->Fit(this);
+    GetSizer()->Layout();
 }
 
 /* Shows tooltip at the cursor position; scales tooltip with GUI scale */

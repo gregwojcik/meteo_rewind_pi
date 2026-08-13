@@ -9,6 +9,8 @@
 #include <wx/filename.h>
 #include <wx/datectrl.h>
 #include <wx/dateevt.h>
+#include <wx/notebook.h>
+#include <wx/panel.h>
 
 #include "meteo_rewind_pi.h"
 #include "mr_control_dialog.h"
@@ -28,6 +30,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_date_from(nullptr),
       m_date_to(nullptr),
       m_btn_process(nullptr),
+      m_btn_export(nullptr),
       m_chk_api_basic(nullptr),
       m_chk_api_marine(nullptr),
       m_btn_fetch(nullptr),
@@ -35,37 +38,45 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_choice_scalar2(nullptr),
       m_choice_vector(nullptr),
       m_chk_weather_code(nullptr),
-      m_btn_info(nullptr),
-      m_btn_export(nullptr)
+      m_btn_info(nullptr)
 {
 
     /* Main sizer */
     wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
+    wxNotebook* notebook = new wxNotebook(this, wxID_ANY);
+
+    /* Pages */
+    wxPanel* data_page = new wxPanel(notebook);
+    wxPanel* vis_page = new wxPanel(notebook);
+    wxPanel* settings_page = new wxPanel(notebook);
 
 
     /* ************************* */
-    /* SECTION 1 - Track Files   */
+    /* TAB 1 - Data & Fetch      */
     /* ************************* */
-    wxStaticBoxSizer* files_sizer = new wxStaticBoxSizer(wxVERTICAL, this, wxT("Step 1: Choose Tracks to Analyze"));
+    wxBoxSizer* data_sizer = new wxBoxSizer(wxVERTICAL);
+
+    /* Files */
+    wxStaticBoxSizer* file_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Track Files"));
 
     // `Add` and `Remove` buttons row
     {
         wxBoxSizer* file_btn_row = new wxBoxSizer(wxHORIZONTAL);
         
-        m_btn_add_file = new wxButton(this, wxID_ANY, wxT("(+) Add File..."));
+        m_btn_add_file = new wxButton(data_page, wxID_ANY, wxT("(+) Add File..."));
         
-        m_btn_remove_file = new wxButton(this, wxID_ANY, wxT("(-) Remove File"));
+        m_btn_remove_file = new wxButton(data_page, wxID_ANY, wxT("(-) Remove File"));
         m_btn_remove_file->Enable(false);
         
-        file_btn_row->Add(m_btn_add_file, 0, wxRIGHT, 4);
-        file_btn_row->Add(m_btn_remove_file, 0, wxLEFT, 4);
+        file_btn_row->Add(m_btn_add_file, 1, wxRIGHT, 4);
+        file_btn_row->Add(m_btn_remove_file, 1, wxLEFT, 4);
         
-        files_sizer->Add(file_btn_row, 0, wxALL, 6);
+        file_sizer->Add(file_btn_row, 0, wxALL, 6);
     }
 
     // `File list`, scrollable, fixed size (maybe to change later)
     {
-        m_file_list = new wxListCtrl(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 120), wxLC_REPORT | wxLC_SINGLE_SEL);
+        m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxSize(-1, 120), wxLC_REPORT | wxLC_SINGLE_SEL);
         m_file_list->EnableCheckBoxes(true);
 
         m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 170);
@@ -73,59 +84,65 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_file_list->InsertColumn(2, wxT("End Date"), wxLIST_FORMAT_LEFT, 110);
         m_file_list->InsertColumn(3, wxT("Points"), wxLIST_FORMAT_LEFT, 80);
 
-        files_sizer->Add(m_file_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+        file_sizer->Add(m_file_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
     // `Tracks Summary`, read-only text box, shows aggregated scan info from checked files
     {
-        files_sizer->AddSpacer(6);
-        files_sizer->Add(new wxStaticText(this, wxID_ANY, wxT("Tracks Summary:")), 0, wxLEFT | wxRIGHT | wxTOP, 6);
+        wxStaticBoxSizer* summary_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Tracks Summary"));
 
-        m_txt_tracks_summary = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 56), wxTE_MULTILINE | wxTE_READONLY | wxTE_NO_VSCROLL);
+        m_txt_tracks_summary = new wxTextCtrl(data_page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 56), wxTE_MULTILINE | wxTE_READONLY | wxTE_NO_VSCROLL);
         
-        files_sizer->Add(m_txt_tracks_summary, 0, wxEXPAND | wxLEFT | wxRIGHT, 6);
+        summary_sizer->Add(m_txt_tracks_summary, 0, wxEXPAND | wxALL, 6);
+        file_sizer->Add(summary_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
     // `Analysis range` date pickers row
     {
-        files_sizer->AddSpacer(6);
+        file_sizer->AddSpacer(6);
         wxBoxSizer* date_row = new wxBoxSizer(wxHORIZONTAL);
 
-        date_row->Add(new wxStaticText(this, wxID_ANY, wxT("From:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
-        m_date_from = new wxDatePickerCtrl(this, wxID_ANY);
-        date_row->Add(m_date_from, 0, wxRIGHT, 12);
+        date_row->Add(new wxStaticText(data_page, wxID_ANY, wxT("From:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+        m_date_from = new wxDatePickerCtrl(data_page, wxID_ANY);
+        date_row->Add(m_date_from, 1, wxRIGHT, 12);
 
-        date_row->Add(new wxStaticText(this, wxID_ANY, wxT("To:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
-        m_date_to = new wxDatePickerCtrl(this, wxID_ANY);
-        date_row->Add(m_date_to, 0);
+        date_row->Add(new wxStaticText(data_page, wxID_ANY, wxT("To:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+        m_date_to = new wxDatePickerCtrl(data_page, wxID_ANY);
+        date_row->Add(m_date_to, 1);
 
-        files_sizer->Add(date_row, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);
+        file_sizer->Add(date_row, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
     // `Process Files` button, parses checked files and triggers sampling
     {
-        m_btn_process = new wxButton(this, wxID_ANY, wxT("Process Files"));
+        m_btn_process = new wxButton(data_page, wxID_ANY, wxT("Process Files"));
         m_btn_process->Enable(false);
 
-        files_sizer->Add(m_btn_process, 0, wxEXPAND | wxALL, 6);
+        file_sizer->Add(m_btn_process, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
+    }
+
+    // `Export Tracks` button, exports processed track to a GPX file
+    {
+        m_btn_export = new wxButton(data_page, wxID_ANY, wxT("Export to GPX"));
+        m_btn_export->Enable(false);
+
+        file_sizer->Add(m_btn_export, 0, wxEXPAND | wxALL, 6);
     }
 
 
-    /* ************************* */
-    /* SECTION 2 - API           */
-    /* ************************* */
-    wxStaticBoxSizer* api_sizer = new wxStaticBoxSizer(wxVERTICAL, this, wxT("Step 2: Configure API and Fetch Data"));
+    /* API */
+    wxStaticBoxSizer* api_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Weather Data"));
 
     // API selection checkboxes row
     {
         wxBoxSizer* api_row = new wxBoxSizer(wxHORIZONTAL);
 
-        api_row->Add(new wxStaticText(this, wxID_ANY, wxT("APIs:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
+        api_row->Add(new wxStaticText(data_page, wxID_ANY, wxT("APIs:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
 
-        m_chk_api_basic = new wxCheckBox(this, wxID_ANY, wxT("Basic"));
+        m_chk_api_basic = new wxCheckBox(data_page, wxID_ANY, wxT("Basic"));
         m_chk_api_basic->SetValue(false);
 
-        m_chk_api_marine = new wxCheckBox(this, wxID_ANY, wxT("Marine"));
+        m_chk_api_marine = new wxCheckBox(data_page, wxID_ANY, wxT("Marine"));
         m_chk_api_marine->SetValue(false);
 
         api_row->Add(m_chk_api_basic, 0, wxRIGHT, 8);
@@ -136,17 +153,24 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     // `Fetch Data` button, enabled after file processing, triggers data fetching
     {
-        m_btn_fetch = new wxButton(this, wxID_ANY, wxT("Fetch Data"));
+        m_btn_fetch = new wxButton(data_page, wxID_ANY, wxT("Fetch Data"));
         m_btn_fetch->Enable(false);
 
         api_sizer->Add(m_btn_fetch, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
+    data_sizer->Add(file_sizer, 0, wxEXPAND | wxALL, 10);
+    data_sizer->Add(api_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+    data_page->SetSizer(data_sizer);
+
 
     /* ************************* */
-    /* SECTION 3 - Visualization */
+    /* TAB 2 - Visualization     */
     /* ************************* */
-    wxStaticBoxSizer* vis_sizer = new wxStaticBoxSizer(wxVERTICAL, this, wxT("Step 3: Manage Visualization"));
+    wxBoxSizer* vis_sizer = new wxBoxSizer(wxVERTICAL);
+
+    /* Param Selection */
+    wxStaticBoxSizer* layers_sizer = new wxStaticBoxSizer(wxVERTICAL, vis_page, wxT("Route Layers"));
 
     // Grid for parameter selection (2 cols, 4 rows)
     wxFlexGridSizer* param_grid = new wxFlexGridSizer(2, 6, 10);
@@ -154,80 +178,84 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     // `Primary` parameter, lets to choose main scalar
     {
-        param_grid->Add(new wxStaticText(this, wxID_ANY, wxT("Primary:")), 0, wxALIGN_CENTER_VERTICAL);
+        param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Left scalar:")), 0, wxALIGN_CENTER_VERTICAL);
 
-        m_choice_scalar1 = new wxChoice(this, wxID_ANY);
+        m_choice_scalar1 = new wxChoice(vis_page, wxID_ANY);
 
         param_grid->Add(m_choice_scalar1, 1, wxEXPAND);
     }
 
     // `Secondary` parameter, lets to choose additional scalar
     {
-        param_grid->Add(new wxStaticText(this, wxID_ANY, wxT("Secondary:")), 0, wxALIGN_CENTER_VERTICAL);
+        param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Right scalar:")), 0, wxALIGN_CENTER_VERTICAL);
 
-        m_choice_scalar2 = new wxChoice(this, wxID_ANY);
+        m_choice_scalar2 = new wxChoice(vis_page, wxID_ANY);
 
         param_grid->Add(m_choice_scalar2, 1, wxEXPAND);
     }
 
     // `Arrows` parameter, lets to choose vector field
     {
-        param_grid->Add(new wxStaticText(this, wxID_ANY, wxT("Arrows:")), 0, wxALIGN_CENTER_VERTICAL);
+        param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Arrows:")), 0, wxALIGN_CENTER_VERTICAL);
 
-        m_choice_vector = new wxChoice(this, wxID_ANY);
+        m_choice_vector = new wxChoice(vis_page, wxID_ANY);
 
         param_grid->Add(m_choice_vector, 1, wxEXPAND);
     }
 
     // `Symbols` parameter, checkboxes for discrete parameters (for now only WeatherCode)
     {
-        param_grid->Add(new wxStaticText(this, wxID_ANY, wxT("Symbols:")), 0, wxALIGN_CENTER_VERTICAL);
+        param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Symbols:")), 0, wxALIGN_CENTER_VERTICAL);
 
-        m_chk_weather_code = new wxCheckBox(this, wxID_ANY, wxT("Weather Code"));
+        m_chk_weather_code = new wxCheckBox(vis_page, wxID_ANY, wxT("Weather Code"));
 
         param_grid->Add(m_chk_weather_code, 0, wxALIGN_CENTER_VERTICAL);
     }
 
-    /* Add controls to visualization sizer */
-    vis_sizer->Add(param_grid, 0, wxEXPAND | wxALL, 6);
+    wxStaticText* side_info = new wxStaticText(
+        vis_page,
+        wxID_ANY,
+        wxT("Left and right refer to the corresponding sides of the track on the map."));
+
+    layers_sizer->Add(param_grid, 0, wxEXPAND | wxALL, 6);
+    layers_sizer->Add(side_info, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);
+
+    vis_sizer->Add(layers_sizer, 0, wxEXPAND | wxALL, 10);
+    vis_sizer->AddStretchSpacer(1);
+    vis_page->SetSizer(vis_sizer);
 
 
     /* ************************* */
-    /* SECTION 4 - Actions       */
+    /* TAB 3 - Settings          */
     /* ************************* */
-    wxStaticBoxSizer* actions_sizer = new wxStaticBoxSizer(wxVERTICAL, this, wxT("Additional Actions"));
-    wxGridSizer* actions_grid = new wxGridSizer(1, 2, 6, 6);
 
-    // `Export` and `Info` buttons
+    wxBoxSizer* settings_sizer = new wxBoxSizer(wxVERTICAL);
+
+    // `Info` button
     {
-        m_btn_export = new wxButton(this, wxID_ANY, wxT("Export to GPX"));
-        m_btn_export->Enable(false);
-
-        m_btn_info = new wxButton(this, wxID_ANY, wxT("More Info"));
+        m_btn_info = new wxButton(settings_page, wxID_ANY, wxT("More Info"));
+        settings_sizer->AddStretchSpacer(1);
+        settings_sizer->Add(m_btn_info, 0, wxEXPAND | wxALL, 10);
     }
 
-    /* Add buttons to actions grid */
-    actions_grid->Add(m_btn_export, 1, wxEXPAND);
-    actions_grid->Add(m_btn_info, 1, wxEXPAND);
-
-    actions_sizer->Add(actions_grid, 1, wxEXPAND | wxALL, 6);
+    settings_page->SetSizer(settings_sizer);
 
 
     /* ************************* */
     /*          Layout           */
     /* ************************* */
-    main_sizer->Add(files_sizer, 0, wxEXPAND | wxALL, 10);
-    main_sizer->Add(api_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
-    main_sizer->Add(vis_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
-    main_sizer->Add(actions_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+    notebook->AddPage(data_page, wxT(" Data && Fetch "), true);
+    notebook->AddPage(vis_page, wxT(" Visualization "));
+    notebook->AddPage(settings_page, wxT(" Settings "));
+
+    main_sizer->Add(notebook, 1, wxEXPAND | wxALL, 10);
     SetSizerAndFit(main_sizer);
 
-    wxFont section_font = files_sizer->GetStaticBox()->GetFont();
+    wxFont section_font = file_sizer->GetStaticBox()->GetFont();
     section_font.SetWeight(wxFONTWEIGHT_BOLD);
-    files_sizer->GetStaticBox()->SetFont(section_font);
+    file_sizer->GetStaticBox()->SetFont(section_font);
     api_sizer->GetStaticBox()->SetFont(section_font);
-    vis_sizer->GetStaticBox()->SetFont(section_font);
-    actions_sizer->GetStaticBox()->SetFont(section_font);
+    layers_sizer->GetStaticBox()->SetFont(section_font);
 
     // build choices for scalars and vectors based on selected APIs
     RebuildScalarChoices();
@@ -561,7 +589,7 @@ void MrControlDialog::OnTrackFetchCompleted(FetchError error)
             icon = wxICON_WARNING;
             break;
         case FetchError::ERR_CANCELLED:
-            err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Again' or chosen tracks can be changed again in \"Step 1\" section.");
+            err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Again' button.");
             icon = wxICON_INFORMATION;
             break;
         case FetchError::ERR_INTERNAL:

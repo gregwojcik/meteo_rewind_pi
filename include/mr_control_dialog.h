@@ -46,7 +46,7 @@ private:
     /*              UI Components               */
     /* **************************************** */
 
-    // Section 1 - Track Files
+    // Page 1 - Data & Fetch
     wxListCtrl*       m_file_list;
     wxButton*         m_btn_add_file;
     wxButton*         m_btn_remove_file;
@@ -54,27 +54,25 @@ private:
     wxDatePickerCtrl* m_date_from;
     wxDatePickerCtrl* m_date_to;
     wxButton*         m_btn_process;
+    wxCheckBox*       m_chk_api_basic;
+    wxCheckBox*       m_chk_api_marine;
+    wxButton*         m_btn_fetch;
+    wxButton*         m_btn_export;
 
-    // Section 2 - API
-    wxCheckBox*   m_chk_api_basic;
-    wxCheckBox*   m_chk_api_marine;
-    wxButton*     m_btn_fetch;
-
-    // Section 3 - Visualization
+    // Page 2 - Visualization
     wxChoice*   m_choice_scalar1;
     wxChoice*   m_choice_scalar2;
     wxChoice*   m_choice_vector;
     wxCheckBox* m_chk_weather_code;
 
-    // Section 4 - Actions
-    wxButton* m_btn_export;
+    // Page 3 - Settings
     wxButton* m_btn_info;
 
     /* **************************************** */
     /*            UI Event Handlers             */
     /* **************************************** */
 
-    // Handles dialog close event, calls plugin's cleanup and destroys dialog
+    // Handles dialog close event, calls plugin's cleanup and hides dialog
     void OnClose(wxCloseEvent& event);
 
     // Opens file dialog, passes new file to controller, handles warnings/errors

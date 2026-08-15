@@ -44,7 +44,8 @@ struct WeatherData {
     double temperature_2m          = std::numeric_limits<double>::quiet_NaN();
     double pressure_msl            = std::numeric_limits<double>::quiet_NaN();
     double cloud_cover             = std::numeric_limits<double>::quiet_NaN();
-    double precipitation           = std::numeric_limits<double>::quiet_NaN();
+    double rain                    = std::numeric_limits<double>::quiet_NaN();
+    double snowfall                = std::numeric_limits<double>::quiet_NaN();
 
     // Historical - weather code
     int    weather_code            = -1;
@@ -61,10 +62,14 @@ struct WeatherData {
     double wave_period             = std::numeric_limits<double>::quiet_NaN();
     double wind_wave_height        = std::numeric_limits<double>::quiet_NaN();
     double wind_wave_direction     = std::numeric_limits<double>::quiet_NaN();
+    double wind_wave_period        = std::numeric_limits<double>::quiet_NaN();
     double swell_wave_height       = std::numeric_limits<double>::quiet_NaN();
     double swell_wave_direction    = std::numeric_limits<double>::quiet_NaN();
+    double swell_wave_period       = std::numeric_limits<double>::quiet_NaN();
 
-    // Marine - currents
+    // Marine - ocean
+    double sea_surface_temperature = std::numeric_limits<double>::quiet_NaN();
+    double sea_level_height_msl    = std::numeric_limits<double>::quiet_NaN();
     double ocean_current_velocity  = std::numeric_limits<double>::quiet_NaN();
     double ocean_current_direction = std::numeric_limits<double>::quiet_NaN();
 };
@@ -321,11 +326,16 @@ enum class ScalarParam {
     WindGusts,
     SeaLevelPressure,
     CloudCover,
-    Precipitation,
+    Rain,
+    Snowfall,
     WaveHeight,
     WavePeriod,
     WindWaveHeight,
+    WindWavePeriod,
     SwellWaveHeight,
+    SwellWavePeriod,
+    SeaSurfaceTemperature,
+    SeaLevelHeightMSL,
     OceanCurrentVelocity,
 };
 
@@ -418,18 +428,23 @@ struct VisParamDef {
 
 // `SCALAR_PARAMS` - registry for scalar visualization parameters
 inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
-    { ScalarParam::None,                 wxT("(None)"),               ApiSource::Any    },
-    { ScalarParam::Temperature,          wxT("Temperature"),          ApiSource::Basic  },
-    { ScalarParam::WindSpeed,            wxT("Wind Speed"),           ApiSource::Basic  },
-    { ScalarParam::WindGusts,            wxT("Wind Gusts"),           ApiSource::Basic  },
-    { ScalarParam::SeaLevelPressure,     wxT("Pressure (Sea)"),       ApiSource::Basic  },
-    { ScalarParam::CloudCover,           wxT("Cloud Cover"),          ApiSource::Basic  },
-    { ScalarParam::Precipitation,        wxT("Precipitation"),        ApiSource::Basic  },
-    { ScalarParam::WaveHeight,           wxT("Wave Height (All)"),    ApiSource::Marine },
-    { ScalarParam::WavePeriod,           wxT("Wave Period (All)"),    ApiSource::Marine },
-    { ScalarParam::WindWaveHeight,       wxT("Wind Wave Height"),     ApiSource::Marine },
-    { ScalarParam::SwellWaveHeight,      wxT("Swell Wave Height"),    ApiSource::Marine },
-    { ScalarParam::OceanCurrentVelocity, wxT("Ocean Current (Vel.)"), ApiSource::Marine },
+    { ScalarParam::None,                  wxT("(None)"),               ApiSource::Any    },
+    { ScalarParam::Temperature,           wxT("Temperature"),          ApiSource::Basic  },
+    { ScalarParam::WindSpeed,             wxT("Wind Speed"),           ApiSource::Basic  },
+    { ScalarParam::WindGusts,             wxT("Wind Gusts"),           ApiSource::Basic  },
+    { ScalarParam::SeaLevelPressure,      wxT("Pressure (Sea)"),       ApiSource::Basic  },
+    { ScalarParam::CloudCover,            wxT("Cloud Cover"),          ApiSource::Basic  },
+    { ScalarParam::Rain,                  wxT("Rain"),                 ApiSource::Basic  },
+    { ScalarParam::Snowfall,              wxT("Snowfall"),             ApiSource::Basic  },
+    { ScalarParam::WaveHeight,            wxT("Wave Height (All)"),    ApiSource::Marine },
+    { ScalarParam::WavePeriod,            wxT("Wave Period (All)"),    ApiSource::Marine },
+    { ScalarParam::WindWaveHeight,        wxT("Wind Wave Height"),     ApiSource::Marine },
+    { ScalarParam::WindWavePeriod,        wxT("Wind Wave Period"),     ApiSource::Marine },
+    { ScalarParam::SwellWaveHeight,       wxT("Swell Wave Height"),    ApiSource::Marine },
+    { ScalarParam::SwellWavePeriod,       wxT("Swell Wave Period"),    ApiSource::Marine },
+    { ScalarParam::SeaSurfaceTemperature, wxT("Sea Surface Temp."),    ApiSource::Marine },
+    { ScalarParam::SeaLevelHeightMSL,     wxT("Sea Level (MSL)"),      ApiSource::Marine },
+    { ScalarParam::OceanCurrentVelocity,  wxT("Ocean Current (Vel.)"), ApiSource::Marine },
 };
 
 // `VECTOR_PARAMS` - registry for vector visualization parameters

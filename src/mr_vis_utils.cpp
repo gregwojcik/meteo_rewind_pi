@@ -59,8 +59,8 @@ constexpr VisGradient CLOUD_COVER_GRADIENT[] = {
     { 100.0, { 187, 187, 187, 255 } },
 };
 
-constexpr VisGradient PRECIPITATION_GRADIENT[] = {
-    {  0.0, { 128, 128, 128, 255 } },
+constexpr VisGradient RAIN_GRADIENT[] = {
+    {  0.0, { 196, 196, 196, 255 } },
     {  0.6, {  60, 116, 160, 255 } },
     {  6.0, {  59, 161, 161, 255 } },
     {  8.0, {  59, 161,  61, 255 } },
@@ -69,6 +69,17 @@ constexpr VisGradient PRECIPITATION_GRADIENT[] = {
     { 20.0, { 161,  59,  59, 255 } },
     { 31.0, { 161,  59, 161, 255 } },
     { 50.0, { 168, 168, 168, 255 } },
+};
+
+constexpr VisGradient SNOWFALL_GRADIENT[] = {
+    { 0.00, { 196, 196, 196, 255 } },
+    { 0.06, {  69,  82, 152, 255 } },
+    { 0.60, {  65, 165, 167, 255 } },
+    { 0.80, {  65, 141,  65, 255 } },
+    { 1.50, { 168, 168,  65, 255 } },
+    { 1.75, { 170, 126,  63, 255 } },
+    { 2.00, { 167,  65,  65, 255 } },
+    { 3.00, { 168,  65, 168, 255 } },
 };
 
 constexpr VisGradient WIND_GRADIENT[] = {
@@ -109,6 +120,19 @@ constexpr VisGradient WAVE_HEIGHT_GRADIENT[] = {
     { 12.0, { 154, 127, 155, 255 } },
 };
 
+constexpr VisGradient WAVE_PERIOD_GRADIENT[] = {
+    {  0.0, {  98, 113, 183, 255 } },
+    {  2.0, {  57,  97, 159, 255 } },
+    {  4.0, {  74, 148, 169, 255 } },
+    {  6.0, {  77, 141, 123, 255 } },
+    {  8.0, {  83, 165,  83, 255 } },
+    { 10.0, { 167, 157,  81, 255 } },
+    { 12.0, { 159, 127,  58, 255 } },
+    { 15.0, { 161, 108,  92, 255 } },
+    { 18.0, { 175,  80, 136, 255 } },
+    { 22.0, { 117,  74, 147, 255 } },
+};
+
 constexpr VisGradient OCEAN_CURRENT_GRADIENT[] = {
     { 0.0,  {  64,  77, 143, 255 } },
     { 0.02, {  50,  86, 142, 255 } },
@@ -127,6 +151,16 @@ constexpr VisGradient OCEAN_CURRENT_GRADIENT[] = {
     { 1.0,  {  73, 122, 131, 255 } },
     { 1.5,  { 143, 143, 143, 255 } },
     { 4.0,  { 143, 143, 143, 255 } },
+};
+
+constexpr VisGradient SEA_LEVEL_HEIGHT_GRADIENT[] = {
+    { -3.0, {  35,  58, 145, 255 } },
+    { -1.5, {  53, 105, 179, 255 } },
+    { -0.5, { 111, 174, 209, 255 } },
+    {  0.0, { 210, 210, 210, 255 } },
+    {  0.5, { 230, 190,  92, 255 } },
+    {  1.5, { 209, 111,  64, 255 } },
+    {  3.0, { 148,  45,  52, 255 } },
 };
 
 std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
@@ -165,6 +199,7 @@ const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
 {
     switch (param) {
         case ScalarParam::Temperature:
+        case ScalarParam::SeaSurfaceTemperature:
             out_steps = std::size(TEMPERATURE_GRADIENT);
             return TEMPERATURE_GRADIENT;
 
@@ -181,9 +216,13 @@ const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
             out_steps = std::size(CLOUD_COVER_GRADIENT);
             return CLOUD_COVER_GRADIENT;
 
-        case ScalarParam::Precipitation:
-            out_steps = std::size(PRECIPITATION_GRADIENT);
-            return PRECIPITATION_GRADIENT;
+        case ScalarParam::Rain:
+            out_steps = std::size(RAIN_GRADIENT);
+            return RAIN_GRADIENT;
+
+        case ScalarParam::Snowfall:
+            out_steps = std::size(SNOWFALL_GRADIENT);
+            return SNOWFALL_GRADIENT;
 
         case ScalarParam::WaveHeight:
         case ScalarParam::WindWaveHeight:
@@ -192,9 +231,14 @@ const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
             return WAVE_HEIGHT_GRADIENT;
 
         case ScalarParam::WavePeriod:
-            // temporary reused wave-height gradient, TODO: create dedicated one
-            out_steps = std::size(WAVE_HEIGHT_GRADIENT);
-            return WAVE_HEIGHT_GRADIENT;
+        case ScalarParam::WindWavePeriod:
+        case ScalarParam::SwellWavePeriod:
+            out_steps = std::size(WAVE_PERIOD_GRADIENT);
+            return WAVE_PERIOD_GRADIENT;
+
+        case ScalarParam::SeaLevelHeightMSL:
+            out_steps = std::size(SEA_LEVEL_HEIGHT_GRADIENT);
+            return SEA_LEVEL_HEIGHT_GRADIENT;
 
         case ScalarParam::OceanCurrentVelocity:
             out_steps = std::size(OCEAN_CURRENT_GRADIENT);
@@ -268,8 +312,12 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
             out_val = weather.cloud_cover;
             break;
 
-        case ScalarParam::Precipitation:
-            out_val = weather.precipitation;
+        case ScalarParam::Rain:
+            out_val = weather.rain;
+            break;
+
+        case ScalarParam::Snowfall:
+            out_val = weather.snowfall;
             break;
 
         case ScalarParam::WaveHeight:
@@ -284,8 +332,24 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
             out_val = weather.wind_wave_height;
             break;
 
+        case ScalarParam::WindWavePeriod:
+            out_val = weather.wind_wave_period;
+            break;
+
         case ScalarParam::SwellWaveHeight:
             out_val = weather.swell_wave_height;
+            break;
+
+        case ScalarParam::SwellWavePeriod:
+            out_val = weather.swell_wave_period;
+            break;
+
+        case ScalarParam::SeaSurfaceTemperature:
+            out_val = weather.sea_surface_temperature;
+            break;
+
+        case ScalarParam::SeaLevelHeightMSL:
+            out_val = weather.sea_level_height_msl;
             break;
 
         case ScalarParam::OceanCurrentVelocity:
@@ -367,6 +431,7 @@ wxString GetScalarUnit(ScalarParam param)
 {
     switch (param) {
         case ScalarParam::Temperature:
+        case ScalarParam::SeaSurfaceTemperature:
             return wxString::Format(wxT("%cC"), 0x00B0);
 
         case ScalarParam::WindSpeed:
@@ -380,15 +445,21 @@ wxString GetScalarUnit(ScalarParam param)
         case ScalarParam::CloudCover:
             return wxT("%");
 
-        case ScalarParam::Precipitation:
+        case ScalarParam::Rain:
             return wxT("mm");
+
+        case ScalarParam::Snowfall:
+            return wxT("cm");
 
         case ScalarParam::WaveHeight:
         case ScalarParam::WindWaveHeight:
         case ScalarParam::SwellWaveHeight:
+        case ScalarParam::SeaLevelHeightMSL:
             return wxT("m");
 
         case ScalarParam::WavePeriod:
+        case ScalarParam::WindWavePeriod:
+        case ScalarParam::SwellWavePeriod:
             return wxT("s");
 
         default:

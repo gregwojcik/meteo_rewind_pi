@@ -566,7 +566,7 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
 
 std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double lon, const char* hour_min, const char* hour_max)
 {
-    char buf[512];
+    char buf[1024];
 
     switch (source) {
         case ApiSource::Basic:
@@ -574,8 +574,12 @@ std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double l
                 "https://archive-api.open-meteo.com/v1/archive"
                 "?latitude=%f&longitude=%f"
                 "&start_hour=%s&end_hour=%s"
-                "&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,"
-                "wind_gusts_10m,pressure_msl,cloud_cover,precipitation,weather_code,is_day"
+                "&hourly=wind_speed_10m,rain,snowfall,temperature_2m,weather_code,"
+                "pressure_msl,cloud_cover,wind_direction_10m,wind_gusts_10m,is_day"
+                "&temperature_unit=celsius"
+                "&wind_speed_unit=kmh"
+                "&precipitation_unit=mm"
+                "&timezone=GMT"
                 "&cell_selection=sea"
                 "&models=best_match",
                 lat, lon, hour_min, hour_max);
@@ -587,10 +591,13 @@ std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double l
                 "https://marine-api.open-meteo.com/v1/marine"
                 "?latitude=%f&longitude=%f"
                 "&start_hour=%s&end_hour=%s"
-                "&hourly=wave_height,wave_direction,wave_period,"
-                "wind_wave_height,wind_wave_direction,"
-                "swell_wave_height,swell_wave_direction,"
-                "ocean_current_velocity,ocean_current_direction"
+                "&hourly=wave_height,wind_wave_height,swell_wave_height,"
+                "swell_wave_direction,wind_wave_direction,wave_direction,wave_period,"
+                "sea_surface_temperature,ocean_current_velocity,ocean_current_direction,"
+                "wind_wave_period,swell_wave_period,sea_level_height_msl"
+                "&length_unit=metric"
+                "&wind_speed_unit=kmh"
+                "&timezone=GMT"
                 "&cell_selection=sea"
                 "&models=best_match",
                 lat, lon, hour_min, hour_max);
@@ -615,7 +622,8 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                 auto temperatures    = GetParsedVectorDouble(hourly, "temperature_2m");
                 auto pressures       = GetParsedVectorDouble(hourly, "pressure_msl");
                 auto cloud_covers    = GetParsedVectorDouble(hourly, "cloud_cover");
-                auto precipitations  = GetParsedVectorDouble(hourly, "precipitation");
+                auto rains           = GetParsedVectorDouble(hourly, "rain");
+                auto snowfalls       = GetParsedVectorDouble(hourly, "snowfall");
                 auto wind_speeds     = GetParsedVectorDouble(hourly, "wind_speed_10m");
                 auto wind_directions = GetParsedVectorDouble(hourly, "wind_direction_10m");
                 auto wind_gusts      = GetParsedVectorDouble(hourly, "wind_gusts_10m");
@@ -626,7 +634,8 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
 
                 if ((pressures.size() != count)
                     || (cloud_covers.size() != count)
-                    || (precipitations.size() != count)
+                    || (rains.size() != count)
+                    || (snowfalls.size() != count)
                     || (wind_speeds.size() != count)
                     || (wind_directions.size() != count)
                     || (wind_gusts.size() != count)
@@ -644,7 +653,8 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                     wd.temperature_2m     = temperatures[i];
                     wd.pressure_msl       = pressures[i];
                     wd.cloud_cover        = cloud_covers[i];
-                    wd.precipitation      = precipitations[i];
+                    wd.rain               = rains[i];
+                    wd.snowfall           = snowfalls[i];
                     wd.wind_speed_10m     = wind_speeds[i];
                     wd.wind_direction_10m = wind_directions[i];
                     wd.wind_gusts_10m     = wind_gusts[i];
@@ -663,8 +673,12 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                 auto wave_periods             = GetParsedVectorDouble(hourly, "wave_period");
                 auto wind_wave_heights        = GetParsedVectorDouble(hourly, "wind_wave_height");
                 auto wind_wave_directions     = GetParsedVectorDouble(hourly, "wind_wave_direction");
+                auto wind_wave_periods        = GetParsedVectorDouble(hourly, "wind_wave_period");
                 auto swell_wave_heights       = GetParsedVectorDouble(hourly, "swell_wave_height");
                 auto swell_wave_directions    = GetParsedVectorDouble(hourly, "swell_wave_direction");
+                auto swell_wave_periods       = GetParsedVectorDouble(hourly, "swell_wave_period");
+                auto sea_surface_temperatures = GetParsedVectorDouble(hourly, "sea_surface_temperature");
+                auto sea_level_heights        = GetParsedVectorDouble(hourly, "sea_level_height_msl");
                 auto ocean_current_velocities = GetParsedVectorDouble(hourly, "ocean_current_velocity");
                 auto ocean_current_directions = GetParsedVectorDouble(hourly, "ocean_current_direction");
 
@@ -674,8 +688,12 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                     || (wave_periods.size() != count)
                     || (wind_wave_heights.size() != count)
                     || (wind_wave_directions.size() != count)
+                    || (wind_wave_periods.size() != count)
                     || (swell_wave_heights.size() != count)
                     || (swell_wave_directions.size() != count)
+                    || (swell_wave_periods.size() != count)
+                    || (sea_surface_temperatures.size() != count)
+                    || (sea_level_heights.size() != count)
                     || (ocean_current_velocities.size() != count)
                     || (ocean_current_directions.size() != count)) {
                     wxLogMessage("MeteoRewind: [API] ERROR: Marine API returned inconsistent series sizes");
@@ -692,8 +710,12 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
                     wd.wave_period             = wave_periods[i];
                     wd.wind_wave_height        = wind_wave_heights[i];
                     wd.wind_wave_direction     = wind_wave_directions[i];
+                    wd.wind_wave_period        = wind_wave_periods[i];
                     wd.swell_wave_height       = swell_wave_heights[i];
                     wd.swell_wave_direction    = swell_wave_directions[i];
+                    wd.swell_wave_period       = swell_wave_periods[i];
+                    wd.sea_surface_temperature = sea_surface_temperatures[i];
+                    wd.sea_level_height_msl    = sea_level_heights[i];
                     wd.ocean_current_velocity  = ocean_current_velocities[i];
                     wd.ocean_current_direction = ocean_current_directions[i];
                 }
@@ -718,12 +740,17 @@ WeatherData MrWeatherFetcher::InterpolateWeatherData(const std::vector<WeatherDa
     const WeatherData& b = in_series.at(1);
 
     // scalar parameters — linear interpolation
-    out_data.temperature_2m = InterpolateLinear(a.temperature_2m, b.temperature_2m, fraction);
-    out_data.pressure_msl   = InterpolateLinear(a.pressure_msl,   b.pressure_msl,   fraction);
-    out_data.cloud_cover    = InterpolateLinear(a.cloud_cover,    b.cloud_cover,    fraction);
-    out_data.precipitation  = InterpolateLinear(a.precipitation,  b.precipitation,  fraction);
-    out_data.wind_gusts_10m = InterpolateLinear(a.wind_gusts_10m, b.wind_gusts_10m, fraction);
-    out_data.wave_period    = InterpolateLinear(a.wave_period,    b.wave_period,    fraction);
+    out_data.temperature_2m          = InterpolateLinear(a.temperature_2m,          b.temperature_2m,          fraction);
+    out_data.pressure_msl            = InterpolateLinear(a.pressure_msl,            b.pressure_msl,            fraction);
+    out_data.cloud_cover             = InterpolateLinear(a.cloud_cover,             b.cloud_cover,             fraction);
+    out_data.rain                    = InterpolateLinear(a.rain,                    b.rain,                    fraction);
+    out_data.snowfall                = InterpolateLinear(a.snowfall,                b.snowfall,                fraction);
+    out_data.wind_gusts_10m          = InterpolateLinear(a.wind_gusts_10m,          b.wind_gusts_10m,          fraction);
+    out_data.wave_period             = InterpolateLinear(a.wave_period,             b.wave_period,             fraction);
+    out_data.wind_wave_period        = InterpolateLinear(a.wind_wave_period,        b.wind_wave_period,        fraction);
+    out_data.swell_wave_period       = InterpolateLinear(a.swell_wave_period,       b.swell_wave_period,       fraction);
+    out_data.sea_surface_temperature = InterpolateLinear(a.sea_surface_temperature, b.sea_surface_temperature, fraction);
+    out_data.sea_level_height_msl    = InterpolateLinear(a.sea_level_height_msl,    b.sea_level_height_msl,    fraction);
 
     // discrete parameters — nearest neighbor
     out_data.weather_code = InterpolateNearest(a.weather_code, b.weather_code, fraction);
@@ -772,7 +799,8 @@ void MrWeatherFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_
             out_data.temperature_2m     = in_data.temperature_2m;
             out_data.pressure_msl       = in_data.pressure_msl;
             out_data.cloud_cover        = in_data.cloud_cover;
-            out_data.precipitation      = in_data.precipitation;
+            out_data.rain               = in_data.rain;
+            out_data.snowfall           = in_data.snowfall;
             out_data.weather_code       = in_data.weather_code;
             out_data.is_day             = in_data.is_day;
             out_data.wind_speed_10m     = in_data.wind_speed_10m;
@@ -786,8 +814,12 @@ void MrWeatherFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_
             out_data.wave_period             = in_data.wave_period;
             out_data.wind_wave_height        = in_data.wind_wave_height;
             out_data.wind_wave_direction     = in_data.wind_wave_direction;
+            out_data.wind_wave_period        = in_data.wind_wave_period;
             out_data.swell_wave_height       = in_data.swell_wave_height;
             out_data.swell_wave_direction    = in_data.swell_wave_direction;
+            out_data.swell_wave_period       = in_data.swell_wave_period;
+            out_data.sea_surface_temperature = in_data.sea_surface_temperature;
+            out_data.sea_level_height_msl    = in_data.sea_level_height_msl;
             out_data.ocean_current_velocity  = in_data.ocean_current_velocity;
             out_data.ocean_current_direction = in_data.ocean_current_direction;
             break;

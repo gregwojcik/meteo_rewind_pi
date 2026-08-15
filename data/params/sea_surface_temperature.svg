@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="24"
+   height="24"
+   viewBox="0 0 24 24"
+   fill="none"
+   stroke="currentColor"
+   stroke-width="2"
+   stroke-linecap="round"
+   stroke-linejoin="round"
+   class="icon icon-tabler icons-tabler-outline icon-tabler-temperature"
+   version="1.1"
+   id="svg3"
+   sodipodi:docname="sea_surface_temperature.svg"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs3" />
+  <sodipodi:namedview
+     id="namedview3"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="17.869178"
+     inkscape:cx="-4.9526622"
+     inkscape:cy="10.884664"
+     inkscape:window-width="2560"
+     inkscape:window-height="1494"
+     inkscape:window-x="-11"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg3" />
+  <path
+     stroke="none"
+     d="M0 0h24v24H0z"
+     fill="none"
+     id="path1" />
+  <path
+     d="m 4.9997137,13.5 a 4,4 0 1 0 4.0000002,0 V 5 A 2.0000001,2.0000001 0 0 0 4.9997137,5 v 8.5"
+     id="path2" />
+  <path
+     d="M 4.9997137,9 H 8.9997139"
+     id="path3" />
+  <path
+     d="m 13.5,19.000526 c 0.461176,-0.642508 1.209288,-1.016564 2,-1 0.790712,-0.01656 1.538824,0.357492 2,1 0.461176,0.642508 1.209288,1.016564 2,1 0.790712,0.01656 1.538824,-0.357492 2,-1"
+     id="path2-0"
+     sodipodi:nodetypes="ccscc" />
+  <path
+     d="m 13.5,15.000526 c 0.461176,-0.642508 1.209288,-1.016564 2,-1 0.790712,-0.01656 1.538824,0.357492 2,1 0.461176,0.642508 1.209288,1.016564 2,1 0.790712,0.01656 1.538824,-0.357492 2,-1"
+     id="path3-9"
+     sodipodi:nodetypes="ccscc" />
+</svg>

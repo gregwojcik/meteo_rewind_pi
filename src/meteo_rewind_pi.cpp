@@ -162,6 +162,9 @@ int meteo_rewind_pi::Init(void)
 
     LoadConfig();
 
+    // initialize image engine
+    m_image_engine.Init(GetPluginDataDir("meteo_rewind_pi"));
+
     // create worker handler and bind its events
     m_worker_handler = new wxEvtHandler();
     m_worker_handler->Bind(EVT_FILE_OP_COMPLETE, &meteo_rewind_pi::FileOpCompleted, this);
@@ -477,8 +480,8 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
     // update point selection and backend resources after chart object scale change
     if (obj_scale_changed) {
         m_vis.InvalidateSelection();
-        m_vis.InvalidateTextures();
-        m_vis.InvalidateBitmaps();
+        m_image_engine.InvalidateTextures();
+        m_image_engine.InvalidateBitmaps();
     }
 
     // delay point selection while zoom change detected; start timer to trigger update after it stops
@@ -497,7 +500,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams(), m_obj_scale, m_gui_scale);
+    m_vis.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams(), m_image_engine, m_obj_scale, m_gui_scale);
 
     return true;
 }
@@ -509,7 +512,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams(), m_obj_scale, m_gui_scale);
+    m_vis.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams(), m_image_engine, m_obj_scale, m_gui_scale);
 
     return true;
 }

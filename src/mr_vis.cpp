@@ -1,24 +1,20 @@
 #include "mr_vis.h"
 
 #include "mr_globals.h"
+#include "mr_image_engine.h"
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
 #include "ocpn_plugin.h"
 
 #include <cmath>
 #include <cstddef>
-#include <iterator>
 #include <limits>
 
-#include <wx/bitmap.h>
 #include <wx/brush.h>
 #include <wx/colour.h>
 #include <wx/dc.h>
-#include <wx/filename.h>
 #include <wx/geometry.h>
 #include <wx/font.h>
-#include <wx/image.h>
-#include <wx/log.h>
 #include <wx/pen.h>
 #include <wx/settings.h>
 #include <wx/string.h>
@@ -65,87 +61,6 @@ constexpr int VIS_ICON_SIZE = 40;
 constexpr int VIS_ICON_GAP = 3;
 constexpr int VIS_FALLBACK_ARROW_LENGTH = 32;
 constexpr int VIS_FALLBACK_ARROW_WIDTH = 24;
-
-
-/* **************************************** */
-/*               File Paths                 */
-/* **************************************** */
-
-constexpr const char* WIND_ARROW_FILES[] = {
-    "wind_0.svg",
-    "wind_2.svg",
-    "wind_5.svg",
-    "wind_10.svg",
-    "wind_15.svg",
-    "wind_20.svg",
-    "wind_25.svg",
-    "wind_30.svg",
-    "wind_35.svg",
-    "wind_40.svg",
-    "wind_45.svg",
-    "wind_50.svg",
-    "wind_55.svg",
-    "wind_60.svg",
-    "wind_65.svg",
-    "wind_70.svg",
-    "wind_75.svg",
-    "wind_80.svg",
-    "wind_85.svg",
-    "wind_90.svg",
-    "wind_95.svg",
-    "wind_100.svg",
-    "wind_inf.svg",
-};
-
-constexpr const char* WAVE_ARROW_FILES[] = {
-    "wave_0.svg",
-    "wave_1.svg",
-    "wave_2.svg",
-    "wave_3.svg",
-    "wave_4.svg",
-    "wave_6.svg",
-    "wave_8.svg",
-    "wave_inf.svg",
-};
-
-constexpr const char* CURR_ARROW_FILES[] = {
-    "curr_0.svg",
-    "curr_02.svg",
-    "curr_1.svg",
-    "curr_2.svg",
-    "curr_3.svg",
-    "curr_inf.svg",
-};
-
-/* Icons for weather code; when paired, first icon is night, then day */
-constexpr const char* WEATHER_CODE_FILES[] = {
-    "wi-night-clear.svg",
-    "wi-day-sunny.svg",
-    "wi-night-alt-partly-cloudy.svg",
-    "wi-day-sunny-overcast.svg",
-    "wi-night-alt-cloudy.svg",
-    "wi-day-cloudy.svg",
-    "wi-cloudy.svg",
-    "wi-night-fog.svg",
-    "wi-day-fog.svg",
-    "wi-night-alt-sprinkle.svg",
-    "wi-day-sprinkle.svg",
-    "wi-night-alt-sleet.svg",
-    "wi-day-sleet.svg",
-    "wi-night-alt-rain.svg",
-    "wi-day-rain.svg",
-    "wi-night-alt-rain-mix.svg",
-    "wi-day-rain-mix.svg",
-    "wi-night-alt-snow.svg",
-    "wi-day-snow.svg",
-    "wi-snowflake-cold.svg",
-    "wi-night-alt-showers.svg",
-    "wi-day-showers.svg",
-    "wi-night-alt-thunderstorm.svg",
-    "wi-day-thunderstorm.svg",
-    "wi-night-alt-sleet-storm.svg",
-    "wi-day-sleet-storm.svg",
-};
 
 
 /* **************************************** */
@@ -213,134 +128,7 @@ void DrawTrackMarkersDC(wxDC& dc, const VisData& vis_data, int track_width)
 
 
 /* **************************************** */
-/*                Vector Vis                */
-/* **************************************** */
-
-/* Returns index of wind arrow texture (0 - 22) to use based on speed (kt). */
-size_t GetWindArrowIndex(double speed_kt)
-{
-    if (speed_kt < 0.5) return 0;
-    if (speed_kt < 2.5) return 1;
-    if (speed_kt < 7.5) return 2;
-    if (speed_kt < 12.5) return 3;
-    if (speed_kt < 17.5) return 4;
-    if (speed_kt < 22.5) return 5;
-    if (speed_kt < 27.5) return 6;
-    if (speed_kt < 32.5) return 7;
-    if (speed_kt < 37.5) return 8;
-    if (speed_kt < 42.5) return 9;
-    if (speed_kt < 47.5) return 10;
-    if (speed_kt < 52.5) return 11;
-    if (speed_kt < 57.5) return 12;
-    if (speed_kt < 62.5) return 13;
-    if (speed_kt < 67.5) return 14;
-    if (speed_kt < 72.5) return 15;
-    if (speed_kt < 77.5) return 16;
-    if (speed_kt < 82.5) return 17;
-    if (speed_kt < 87.5) return 18;
-    if (speed_kt < 92.5) return 19;
-    if (speed_kt < 97.5) return 20;
-    if (speed_kt < 102.5) return 21;
-
-    return 22;
-}
-
-/* Returns index of wave arrow texture (0 - 7) to use based on wave height (m). */
-size_t GetWaveArrowIndex(double height_m)
-{
-    if (height_m < 0.5) return 0;
-    if (height_m < 1.5) return 1;
-    if (height_m < 2.5) return 2;
-    if (height_m < 3.5) return 3;
-    if (height_m < 5.0) return 4;
-    if (height_m < 7.0) return 5;
-    if (height_m < 9.0) return 6;
-
-    return 7;
-}
-
-/* Returns index of sea current arrow texture (0 - 5) to use based on current speed (kt). */
-size_t GetCurrArrowIndex(double speed_kt)
-{
-    if (speed_kt < 0.1) return 0;
-    if (speed_kt < 0.7) return 1;
-    if (speed_kt < 1.5) return 2;
-    if (speed_kt < 2.5) return 3;
-    if (speed_kt < 3.5) return 4;
-
-    return 5;
-}
-
-/* Returns index of vector arrow texture to use based on vector parameter and value. */
-size_t GetVectorArrowIndex(VectorParam param, double value)
-{
-    switch (param) {
-        case VectorParam::Wind:
-            return GetWindArrowIndex(value);
-
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
-            return GetWaveArrowIndex(value);
-
-        case VectorParam::OceanCurrent:
-            return GetCurrArrowIndex(value);
-
-        default:
-            return 0;
-    }
-}
-
-
-/* **************************************** */
-/*            Weather Code Vis              */
-/* **************************************** */
-
-/* Maps Open-Meteo weather code and daylight state to a weather icon index. */
-bool TryGetWeatherCodeIconIndex(int weather_code, int is_day, int& out_idx)
-{
-    out_idx = -1;
-    if ((is_day != 0) && (is_day != 1)) return false;
-
-    switch (weather_code) {
-        case 0: out_idx = 0 + is_day; break;
-        case 1: out_idx = 2 + is_day; break;
-        case 2: out_idx = 4 + is_day; break;
-        case 3: out_idx = 6; break;
-        case 45:
-        case 48: out_idx = 7 + is_day; break;
-        case 51:
-        case 53:
-        case 55: out_idx = 9 + is_day; break;
-        case 56:
-        case 57: out_idx = 11 + is_day; break;
-        case 61:
-        case 63:
-        case 65: out_idx = 13 + is_day; break;
-        case 66:
-        case 67: out_idx = 15 + is_day; break;
-        case 71:
-        case 73:
-        case 75: out_idx = 17 + is_day; break;
-        case 77: out_idx = 19; break;
-        case 80:
-        case 81:
-        case 82: out_idx = 20 + is_day; break;
-        case 85:
-        case 86: out_idx = 17 + is_day; break;
-        case 95: out_idx = 22 + is_day; break;
-        case 96:
-        case 99: out_idx = 24 + is_day; break;
-        default:
-            return false;
-    }
-
-    return true;
-}
-
-
-/* **************************************** */
-/*                 Geometry                 */
+/*            Geometry & Textures           */
 /* **************************************** */
 
 /* Returns the points for rendering a vector fallback arrow on screen.
@@ -439,11 +227,6 @@ std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double trac
     return rotated;
 }
 
-
-/* **************************************** */
-/*              OpenGL Textures             */
-/* **************************************** */
-
 /* Draws a texture on screen using OpenGL.
 
 Takes:
@@ -466,107 +249,6 @@ void DrawTextureGL(unsigned int texture, const std::array<wxPoint2DDouble, 4>& c
 
     glEnd();
 }
-
-/* Loads an SVG file and creates an OpenGL texture.
-
-Takes:
-    - `file_path` - path to the SVG file
-    - `size` - size of the texture in pixels (width and height)
-
-Returns:
-    - `texture` - OpenGL texture ID
-*/
-unsigned int CreateGLTextureFromSVG(const wxString& file_path, int size)
-{
-    // rasterize SVG from file
-    const wxBitmap bitmap = GetBitmapFromSVGFile(file_path, size, size);
-    if (!bitmap.IsOk()) {
-        wxLogError(wxT("Meteo Rewind: cannot load SVG texture %s"), file_path);
-        return 0;
-    }
-
-    // check image transparency
-    const wxImage image = bitmap.ConvertToImage();
-    if ((!image.IsOk()) || (!image.HasAlpha())) {
-        wxLogError(wxT("Meteo Rewind: SVG texture has no transparency %s"), file_path);
-        return 0;
-    }
-
-    // get opacity mask from image
-    const unsigned char* opacity = image.GetAlpha();
-
-    // create OpenGL texture
-    unsigned int texture = 0;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-    GLint unpack_alignment = 4;
-    glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpack_alignment);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, size, size, 0, GL_ALPHA, GL_UNSIGNED_BYTE, opacity);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, unpack_alignment);
-
-    return texture;
-}
-
-/* Deletes OpenGL textures.
-
-Takes:
-    - `textures` - vector of OpenGL texture IDs to delete
-*/
-void DeleteGLTextures(std::vector<unsigned int>& textures)
-{
-    if (textures.empty()) return;
-
-    glDeleteTextures(static_cast<GLsizei>(textures.size()), textures.data());
-    textures.clear();
-}
-
-/* Loads SVG files and creates OpenGL textures.
-
-    Takes:
-    - `files` - array of SVG file names
-    - `file_count` - number of files in array
-    - `dir_name` - name of the directory of SVG files
-    - `texture_size` - size used to rasterize SVG files
-    - `textures` - vector to store the created OpenGL texture IDs
-
-    Updates:
-    - `textures` - vector for OpenGL texture IDs
-*/
-void CreateGLTextures(const char* const files[], size_t file_count, const wxString& dir_name, int texture_size, std::vector<unsigned int>& textures)
-{
-    // skip if textures already fully loaded
-    if (textures.size() == file_count) return;
-
-    // prepare for loading new textures
-    DeleteGLTextures(textures);
-    textures.reserve(file_count);
-
-    // locate directory of SVG set
-    wxFileName texture_dir(GetPluginDataDir("meteo_rewind_pi"), wxEmptyString);
-    texture_dir.AppendDir(wxT("data"));
-    texture_dir.AppendDir(dir_name);
-
-    // create OpenGL textures for all SVGs 
-    for (size_t i = 0; i < file_count; i++) {
-        wxFileName file_path = texture_dir;
-        file_path.SetFullName(wxString::FromUTF8(files[i]));
-
-        const unsigned int texture = CreateGLTextureFromSVG(file_path.GetFullPath(), texture_size);
-        if (texture == 0) {
-            DeleteGLTextures(textures);
-            return;
-        }
-
-        textures.push_back(texture);
-    }
-}
-
 
 /* **************************************** */
 /*              Render Setup                */
@@ -625,10 +307,6 @@ MrVis::MrVis()
 
 MrVis::~MrVis()
 {
-    DeleteGLTextures(m_wind_arrow_textures);
-    DeleteGLTextures(m_wave_arrow_textures);
-    DeleteGLTextures(m_curr_arrow_textures);
-    DeleteGLTextures(m_weather_code_textures);
 }
 
 
@@ -698,16 +376,6 @@ void MrVis::InvalidateViewport()
 void MrVis::InvalidateSelection()
 {
     m_is_selection_valid = false;
-}
-
-void MrVis::InvalidateTextures()
-{
-    m_are_textures_valid = false;
-}
-
-void MrVis::InvalidateBitmaps()
-{
-    m_are_bitmaps_valid = false;
 }
 
 bool MrVis::ScaleLevelChanged(float prev_scale, float curr_scale) const
@@ -914,7 +582,10 @@ void MrVis::PrepareVectorData(const Track& track, const VisParams& params)
                 continue;
             }
 
-            vis_pt.vector_icon_idx = static_cast<int>(GetVectorArrowIndex(params.vector, vis_pt.vector_val));
+            if (!MrImageEngine::TryGetVectorIconIndex(params.vector, vis_pt.vector_val, vis_pt.vector_icon_idx)) {
+                vis_pt.vector_val = nan;
+                vis_pt.vector_dir = nan;
+            }
         }
     }
 
@@ -946,7 +617,7 @@ void MrVis::PrepareSymbolData(const Track& track, const VisParams& params)
             if ((!use_weather_code) || (!pts[i].is_relevant) || (!pts[i].weather.has_value())) continue;
 
             const auto& weather = pts[i].weather.value();
-            TryGetWeatherCodeIconIndex(weather.weather_code, weather.is_day, vis_pt.symbol_icon_idx);
+            MrImageEngine::TryGetWeatherCodeIconIndex(weather.weather_code, weather.is_day, vis_pt.symbol_icon_idx);
         }
     }
 
@@ -1106,59 +777,6 @@ void MrVis::PrepareSelection(const VisParams& params, float chart_scale, float o
 
     m_is_selection_valid = true;
 }
-
-/* Prepares all textures for the current chart object scale. */
-void MrVis::PrepareTextures(float obj_scale)
-{
-    DeleteGLTextures(m_wind_arrow_textures);
-    DeleteGLTextures(m_wave_arrow_textures);
-    DeleteGLTextures(m_curr_arrow_textures);
-    DeleteGLTextures(m_weather_code_textures);
-
-    const int texture_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
-
-    CreateGLTextures(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), texture_size, m_wind_arrow_textures);
-    CreateGLTextures(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), texture_size, m_wave_arrow_textures);
-    CreateGLTextures(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), texture_size, m_curr_arrow_textures);
-    CreateGLTextures(WEATHER_CODE_FILES, std::size(WEATHER_CODE_FILES), wxT("weather_code"), texture_size, m_weather_code_textures);
-
-    m_are_textures_valid = true;
-}
-
-/* Prepares all weather code bitmaps for the current chart object scale. */
-void MrVis::PrepareBitmaps(float obj_scale)
-{
-    const size_t bitmap_count = std::size(WEATHER_CODE_FILES);
-    const int bitmap_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
-
-    wxFileName bitmap_dir(GetPluginDataDir("meteo_rewind_pi"), wxEmptyString);
-    bitmap_dir.AppendDir(wxT("data"));
-    bitmap_dir.AppendDir(wxT("weather_code"));
-
-    std::vector<wxBitmap> loaded;
-    loaded.reserve(bitmap_count);
-
-    for (size_t i = 0; i < bitmap_count; i++) {
-        wxFileName file_path = bitmap_dir;
-        file_path.SetFullName(wxString::FromUTF8(WEATHER_CODE_FILES[i]));
-
-        const wxBitmap bitmap = GetBitmapFromSVGFile(file_path.GetFullPath(), bitmap_size, bitmap_size);
-        if (!bitmap.IsOk()) {
-            wxLogError(wxT("MeteoRewind [VIS] ERROR: cannot load SVG bitmap %s"), file_path.GetFullPath());
-
-            // preserve the failed preparation state to avoid retrying every frame
-            m_weather_code_bitmaps.clear();
-            m_are_bitmaps_valid = true;
-            return;
-        }
-
-        loaded.push_back(bitmap);
-    }
-
-    m_weather_code_bitmaps.swap(loaded);
-    m_are_bitmaps_valid = true;
-}
-
 
 /* **************************************** */
 /*                Rendering                 */
@@ -1457,40 +1075,19 @@ void MrVis::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars,
 
 /* Selects the vector renderer for the active parameter.
 
- Takes:
+Takes:
+   - `textures` - selected vector arrow textures
    - `VectorParam param`
    - `double track_half_width`
    - `float obj_scale`
 
  Uses vector arrow textures when available; otherwise uses the triangle fallback.
 */
-void MrVis::RenderVectorsGL(VectorParam param, double track_half_width, float obj_scale)
+void MrVis::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale)
 {
     if (param == VectorParam::None) return;
 
-    const std::vector<unsigned int>* textures = nullptr;
-
-    // select correct texture set for given vector param
-    switch (param) {
-        case VectorParam::Wind:
-            textures = &m_wind_arrow_textures;
-            break;
-
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
-            textures = &m_wave_arrow_textures;
-            break;
-
-        case VectorParam::OceanCurrent:
-            textures = &m_curr_arrow_textures;
-            break;
-
-        default:
-            return;
-    }
-
-    if (textures->empty()) {
+    if (textures.empty()) {
         RenderVectorFallbackGL(param, track_half_width, obj_scale);
         return;
     }
@@ -1505,12 +1102,12 @@ void MrVis::RenderVectorsGL(VectorParam param, double track_half_width, float ob
             if ((pt.vector_icon_idx < 0) || (!std::isfinite(pt.vector_dir))) continue;
 
             const size_t arrow_idx = static_cast<size_t>(pt.vector_icon_idx);
-            if (arrow_idx >= textures->size()) continue;
+            if (arrow_idx >= textures.size()) continue;
 
             const double direction = GetVectorDrawDirection(param, pt.vector_dir);
             const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, direction, 1.0, obj_scale);
 
-            DrawTextureGL((*textures)[arrow_idx], corners);
+            DrawTextureGL(textures[arrow_idx], corners);
         }
     }
 
@@ -1583,9 +1180,9 @@ void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_hal
 }
 
 /* Renders weather code textures in OpenGL. */
-void MrVis::RenderSymbolGL(double track_half_width, double normal_sign, float obj_scale) const
+void MrVis::RenderSymbolGL(const std::vector<unsigned int>& textures, double track_half_width, double normal_sign, float obj_scale) const
 {
-    if (m_weather_code_textures.empty()) return;
+    if (textures.empty()) return;
 
     glEnable(GL_TEXTURE_2D);
     glColor4ub(0, 0, 0, 255);
@@ -1595,10 +1192,10 @@ void MrVis::RenderSymbolGL(double track_half_width, double normal_sign, float ob
             if ((!pt.is_selected) || (pt.symbol_icon_idx < 0)) continue;
 
             const size_t icon_idx = static_cast<size_t>(pt.symbol_icon_idx);
-            if (icon_idx >= m_weather_code_textures.size()) continue;
+            if (icon_idx >= textures.size()) continue;
 
             const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, 0.0, normal_sign, obj_scale);
-            DrawTextureGL(m_weather_code_textures[icon_idx], corners);
+            DrawTextureGL(textures[icon_idx], corners);
         }
     }
 
@@ -1606,16 +1203,16 @@ void MrVis::RenderSymbolGL(double track_half_width, double normal_sign, float ob
 }
 
 /* Renders weather code bitmaps in device context. */
-void MrVis::RenderSymbolDC(wxDC& dc, double track_half_width, double normal_sign, float obj_scale) const
+void MrVis::RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps, double track_half_width, double normal_sign, float obj_scale) const
 {
     for (const auto& segment : m_vis_data.segments) {
         for (const auto& pt : segment.points) {
             if ((!pt.is_selected) || (pt.symbol_icon_idx < 0)) continue;
 
             const size_t icon_idx = static_cast<size_t>(pt.symbol_icon_idx);
-            if (icon_idx >= m_weather_code_bitmaps.size()) continue;
+            if (icon_idx >= bitmaps.size()) continue;
 
-            const auto& bitmap = m_weather_code_bitmaps[icon_idx];
+            const auto& bitmap = bitmaps[icon_idx];
             if (!bitmap.IsOk()) continue;
 
             const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, 0.0, normal_sign, obj_scale);
@@ -1811,7 +1408,7 @@ void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array
 /*              Main Renderers              */
 /* **************************************** */
 
-void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale)
+void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImageEngine& image_engine, float obj_scale, double gui_scale)
 {
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
@@ -1823,8 +1420,9 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
 
     /* Data Preparation */
     UpdateVisData(vp, track, params, obj_scale);
-    if (((vector_count > 0) || (symbol_count > 0)) && (!m_are_textures_valid)) {
-        PrepareTextures(obj_scale);
+    if (((vector_count > 0) || (symbol_count > 0)) && (!image_engine.AreTexturesValid())) {
+        const int image_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
+        image_engine.PrepareTextures(image_size);
     }
 
     /* OpenGL Setup */
@@ -1866,12 +1464,14 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
     RenderHoveredPointGL(obj_scale);
 
     if (vector_count > 0) {
-        RenderVectorsGL(params.vector, track_half_width, obj_scale);
+        const auto& textures = image_engine.GetVectorTextures(params.vector);
+        RenderVectorsGL(params.vector, textures, track_half_width, obj_scale);
     }
 
     if (symbol_count > 0) {
         const double normal_sign = (vector_count > 0) ? -1.0 : 1.0;
-        RenderSymbolGL(track_half_width, normal_sign, obj_scale);
+        const auto& textures = image_engine.GetWeatherCodeTextures();
+        RenderSymbolGL(textures, track_half_width, normal_sign, obj_scale);
     }
 
     if (scalar_count > 0) {
@@ -1881,7 +1481,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
     glPopAttrib();
 }
 
-void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale)
+void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImageEngine& image_engine, float obj_scale, double gui_scale)
 {
     /* Vis Mode */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
@@ -1891,8 +1491,9 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
 
     /* Data Preparation */
     UpdateVisData(vp, track, params, obj_scale);
-    if ((symbol_count > 0) && (!m_are_bitmaps_valid)) {
-        PrepareBitmaps(obj_scale);
+    if ((symbol_count > 0) && (!image_engine.AreBitmapsValid())) {
+        const int image_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
+        image_engine.PrepareBitmaps(image_size);
     }
 
     /* Rendering Setup */
@@ -1934,7 +1535,8 @@ void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, con
 
     if (symbol_count > 0) {
         const double normal_sign = (vector_count > 0) ? -1.0 : 1.0;
-        RenderSymbolDC(dc, track_half_width, normal_sign, obj_scale);
+        const auto& bitmaps = image_engine.GetWeatherCodeBitmaps();
+        RenderSymbolDC(dc, bitmaps, track_half_width, normal_sign, obj_scale);
     }
 
     if (scalar_count > 0) {

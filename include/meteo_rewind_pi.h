@@ -25,8 +25,9 @@
  *   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301,  USA.         *
  ***************************************************************************
  */
-#ifndef _METEO_REWINDPI_H_
-#define _METEO_REWINDPI_H_
+
+#ifndef METEO_REWINDPI_H
+#define METEO_REWINDPI_H
 
 #ifdef __WXMSW__
 #ifdef _DEBUG

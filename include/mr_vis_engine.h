@@ -1,5 +1,5 @@
-#ifndef MR_VIS_H
-#define MR_VIS_H
+#ifndef MR_VIS_ENGINE_H
+#define MR_VIS_ENGINE_H
 
 #include "mr_types.h"
 #include "TexFont.h"
@@ -97,4 +97,4 @@ private:
     TexFontPI m_gl_font;
 };
 
-#endif  // MR_VIS_H
+#endif  // MR_VIS_ENGINE_H

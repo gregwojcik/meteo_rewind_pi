@@ -1,5 +1,5 @@
-#ifndef MR_IMAGE_ENGINE_H
-#define MR_IMAGE_ENGINE_H
+#ifndef MR_IMG_ENGINE_H
+#define MR_IMG_ENGINE_H
 
 #include "mr_types.h"
 
@@ -61,4 +61,4 @@ private:
     std::vector<wxBitmap> m_weather_code_bitmaps;
 };
 
-#endif // MR_IMAGE_ENGINE_H
+#endif // MR_IMG_ENGINE_H

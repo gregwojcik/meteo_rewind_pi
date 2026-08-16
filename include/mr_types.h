@@ -429,20 +429,20 @@ struct VisParamDef {
 // `SCALAR_PARAMS` - registry for scalar visualization parameters
 inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
     { ScalarParam::None,                  wxT("(None)"),               ApiSource::Any    },
-    { ScalarParam::Temperature,           wxT("Temperature"),          ApiSource::Basic  },
+    { ScalarParam::Temperature,           wxT("Temperature (Air)"),    ApiSource::Basic  },
+    { ScalarParam::SeaSurfaceTemperature, wxT("Temperature (Sea)"),    ApiSource::Marine },
     { ScalarParam::WindSpeed,             wxT("Wind Speed"),           ApiSource::Basic  },
     { ScalarParam::WindGusts,             wxT("Wind Gusts"),           ApiSource::Basic  },
     { ScalarParam::SeaLevelPressure,      wxT("Pressure (Sea)"),       ApiSource::Basic  },
     { ScalarParam::CloudCover,            wxT("Cloud Cover"),          ApiSource::Basic  },
     { ScalarParam::Rain,                  wxT("Rain"),                 ApiSource::Basic  },
-    { ScalarParam::Snowfall,              wxT("Snowfall"),             ApiSource::Basic  },
+    { ScalarParam::Snowfall,              wxT("Snow"),                 ApiSource::Basic  },
     { ScalarParam::WaveHeight,            wxT("Wave Height (All)"),    ApiSource::Marine },
     { ScalarParam::WavePeriod,            wxT("Wave Period (All)"),    ApiSource::Marine },
     { ScalarParam::WindWaveHeight,        wxT("Wind Wave Height"),     ApiSource::Marine },
     { ScalarParam::WindWavePeriod,        wxT("Wind Wave Period"),     ApiSource::Marine },
     { ScalarParam::SwellWaveHeight,       wxT("Swell Wave Height"),    ApiSource::Marine },
     { ScalarParam::SwellWavePeriod,       wxT("Swell Wave Period"),    ApiSource::Marine },
-    { ScalarParam::SeaSurfaceTemperature, wxT("Sea Surface Temp."),    ApiSource::Marine },
     { ScalarParam::SeaLevelHeightMSL,     wxT("Sea Level (MSL)"),      ApiSource::Marine },
     { ScalarParam::OceanCurrentVelocity,  wxT("Ocean Current (Vel.)"), ApiSource::Marine },
 };

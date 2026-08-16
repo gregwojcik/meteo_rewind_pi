@@ -63,6 +63,7 @@ private:
 
     void RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale);
     void RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale);
+    void RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, float obj_scale) const;
     void RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const;
 
     void RenderSymbolGL(const std::vector<unsigned int>& textures, double track_half_width, double normal_sign, float obj_scale) const;

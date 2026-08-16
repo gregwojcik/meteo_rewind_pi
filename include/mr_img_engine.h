@@ -41,23 +41,31 @@ public:
     /* **************************************** */
     const std::vector<unsigned int>& GetVectorTextures(VectorParam param) const;
     const std::vector<unsigned int>& GetWeatherCodeTextures() const;
+    const std::vector<wxBitmap>& GetVectorBitmaps(VectorParam param) const;
     const std::vector<wxBitmap>& GetWeatherCodeBitmaps() const;
 
 private:
     unsigned int CreateGLTextureFromSVG(const wxString& file_path, int size);
     void DeleteGLTextures(std::vector<unsigned int>& textures);
     void CreateGLTextures(const char* const files[], size_t file_count, const wxString& dir_name, int texture_size, std::vector<unsigned int>& textures);
+    void CreateDCBitmaps(const char* const files[], size_t file_count, const wxString& dir_name, int image_size, std::vector<wxBitmap>& bitmaps);
 
     wxString m_plugin_data_dir;
 
+    // data validity flags
     bool m_are_textures_valid = false;
     bool m_are_bitmaps_valid = false;
 
+    // containers for OpenGL textures
     std::vector<unsigned int> m_wind_arrow_textures;
     std::vector<unsigned int> m_wave_arrow_textures;
     std::vector<unsigned int> m_curr_arrow_textures;
     std::vector<unsigned int> m_weather_code_textures;
 
+    // containers for device context bitmaps
+    std::vector<wxBitmap> m_wind_arrow_bitmaps;
+    std::vector<wxBitmap> m_wave_arrow_bitmaps;
+    std::vector<wxBitmap> m_curr_arrow_bitmaps;
     std::vector<wxBitmap> m_weather_code_bitmaps;
 };
 

@@ -398,36 +398,41 @@ void MrImgEngine::InvalidateBitmaps()
     m_are_bitmaps_valid = false;
 }
 
-/* Prepares all weather code bitmaps for the requested image size. */
-void MrImgEngine::PrepareBitmaps(int image_size)
+/* Loads SVG files and creates device context bitmaps. */
+void MrImgEngine::CreateDCBitmaps(const char* const files[], size_t file_count, const wxString& dir_name, int image_size, std::vector<wxBitmap>& bitmaps)
 {
-    const size_t bitmap_count = std::size(WEATHER_CODE_FILES);
-
     wxFileName bitmap_dir(m_plugin_data_dir, wxEmptyString);
     bitmap_dir.AppendDir(wxT("data"));
-    bitmap_dir.AppendDir(wxT("weather_code"));
+    bitmap_dir.AppendDir(dir_name);
 
     std::vector<wxBitmap> loaded;
-    loaded.reserve(bitmap_count);
+    loaded.reserve(file_count);
 
-    for (size_t i = 0; i < bitmap_count; i++) {
+    for (size_t i = 0; i < file_count; i++) {
         wxFileName file_path = bitmap_dir;
-        file_path.SetFullName(wxString::FromUTF8(WEATHER_CODE_FILES[i]));
+        file_path.SetFullName(wxString::FromUTF8(files[i]));
 
         const wxBitmap bitmap = GetBitmapFromSVGFile(file_path.GetFullPath(), image_size, image_size);
         if (!bitmap.IsOk()) {
             wxLogError(wxT("MeteoRewind [VIS] ERROR: cannot load SVG bitmap %s"), file_path.GetFullPath());
-
-            // preserve the failed preparation state to avoid retrying every frame
-            m_weather_code_bitmaps.clear();
-            m_are_bitmaps_valid = true;
+            bitmaps.clear();
             return;
         }
 
         loaded.push_back(bitmap);
     }
 
-    m_weather_code_bitmaps.swap(loaded);
+    bitmaps.swap(loaded);
+}
+
+/* Prepares all device context bitmaps for the requested image size. */
+void MrImgEngine::PrepareBitmaps(int image_size)
+{
+    CreateDCBitmaps(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), image_size, m_wind_arrow_bitmaps);
+    CreateDCBitmaps(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), image_size, m_wave_arrow_bitmaps);
+    CreateDCBitmaps(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), image_size, m_curr_arrow_bitmaps);
+    CreateDCBitmaps(WEATHER_CODE_FILES, std::size(WEATHER_CODE_FILES), wxT("weather_code"), image_size, m_weather_code_bitmaps);
+
     m_are_bitmaps_valid = true;
 }
 
@@ -460,6 +465,27 @@ const std::vector<unsigned int>& MrImgEngine::GetVectorTextures(VectorParam para
 const std::vector<unsigned int>& MrImgEngine::GetWeatherCodeTextures() const
 {
     return m_weather_code_textures;
+}
+
+const std::vector<wxBitmap>& MrImgEngine::GetVectorBitmaps(VectorParam param) const
+{
+    switch (param) {
+        case VectorParam::Wind:
+            return m_wind_arrow_bitmaps;
+
+        case VectorParam::Wave:
+        case VectorParam::WindWave:
+        case VectorParam::Swell:
+            return m_wave_arrow_bitmaps;
+
+        case VectorParam::OceanCurrent:
+            return m_curr_arrow_bitmaps;
+
+        default: {
+            static const std::vector<wxBitmap> empty;
+            return empty;
+        }
+    }
 }
 
 const std::vector<wxBitmap>& MrImgEngine::GetWeatherCodeBitmaps() const

@@ -9,12 +9,14 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <memory>
 
 #include <wx/brush.h>
 #include <wx/colour.h>
 #include <wx/dc.h>
 #include <wx/geometry.h>
 #include <wx/font.h>
+#include <wx/graphics.h>
 #include <wx/pen.h>
 #include <wx/settings.h>
 #include <wx/string.h>
@@ -1145,6 +1147,49 @@ void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_wi
     glEnd();
 }
 
+/* Renders vector bitmaps in device context; falls back to triangles when unavailable. */
+void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, float obj_scale) const
+{
+    if (param == VectorParam::None) return;
+
+    if (bitmaps.empty()) {
+        RenderVectorFallbackDC(dc, param, track_half_width, obj_scale);
+        return;
+    }
+
+    // create graphics context from dc for bitmap rotation
+    std::unique_ptr<wxGraphicsContext> graphics(wxGraphicsContext::CreateFromUnknownDC(dc));
+    if (!graphics) {
+        RenderVectorFallbackDC(dc, param, track_half_width, obj_scale);
+        return;
+    }
+
+    // draw bitmaps for each selected track point
+    for (const auto& segment : m_vis_data.segments) {
+        for (const auto& pt : segment.points) {
+            if (!pt.is_selected) continue;
+            if ((pt.vector_icon_idx < 0) || (!std::isfinite(pt.vector_dir))) continue;
+
+            const size_t arrow_idx = static_cast<size_t>(pt.vector_icon_idx);
+            if (arrow_idx >= bitmaps.size()) continue;
+
+            const auto& bitmap = bitmaps[arrow_idx];
+            if (!bitmap.IsOk()) continue;
+
+            const double direction = GetVectorDrawDirection(param, pt.vector_dir);
+            const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, direction, 1.0, obj_scale);
+            const double center_x = (corners[0].m_x + corners[2].m_x) / 2.0;
+            const double center_y = (corners[0].m_y + corners[2].m_y) / 2.0;
+
+            graphics->PushState();
+            graphics->Translate(center_x, center_y);
+            graphics->Rotate(direction * DEG_TO_RAD);
+            graphics->DrawBitmap(bitmap, -bitmap.GetWidth() / 2.0, -bitmap.GetHeight() / 2.0, bitmap.GetWidth(), bitmap.GetHeight());
+            graphics->PopState();
+        }
+    }
+}
+
 /* Renders fallback vectors in device context.
 
  Takes:
@@ -1491,7 +1536,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& trac
 
     /* Data Preparation */
     UpdateVisData(vp, track, params, obj_scale);
-    if ((symbol_count > 0) && (!image_engine.AreBitmapsValid())) {
+    if (((vector_count > 0) || (symbol_count > 0)) && (!image_engine.AreBitmapsValid())) {
         const int image_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
         image_engine.PrepareBitmaps(image_size);
     }
@@ -1530,7 +1575,8 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& trac
     RenderHoveredPointDC(dc, obj_scale);
 
     if (vector_count > 0) {
-        RenderVectorFallbackDC(dc, params.vector, track_half_width, obj_scale);
+        const auto& bitmaps = image_engine.GetVectorBitmaps(params.vector);
+        RenderVectorsDC(dc, params.vector, bitmaps, track_half_width, obj_scale);
     }
 
     if (symbol_count > 0) {

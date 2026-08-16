@@ -144,7 +144,7 @@ std::cout << x  << std::endl ; } while (0)
 #include "mr_control_dialog.h"
 #include "mr_point_tooltip.h"
 #include "mr_file_parser.h"
-#include "mr_weather_fetcher.h"
+#include "mr_api_fetcher.h"
 
 class meteo_rewind_pi : public opencpn_plugin_118, public wxEvtHandler
 {
@@ -261,7 +261,7 @@ private:
     MrModel          m_model;
 
     MrFileParser     m_file_parser;
-    MrWeatherFetcher m_fetcher;
+    MrApiFetcher     m_api_fetcher;
     wxEvtHandler*    m_worker_handler = nullptr;
 
     wxTimer          m_zoom_timer;

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <nlohmann/json.hpp>
 
-#include "mr_weather_fetcher.h"
+#include "mr_api_fetcher.h"
 #include "mr_utils.h"
 #include "mr_globals.h"
 
@@ -37,7 +37,7 @@ static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, c
 }
 
 // internal state for one point processed by curl_multi in `Track` mode
-struct MrWeatherFetcher::FetchJob {
+struct MrApiFetcher::FetchJob {
 
     FetchPoint  fetch_pt;
 
@@ -57,16 +57,16 @@ struct MrWeatherFetcher::FetchJob {
     WeatherData weather;
 };
 
-MrWeatherFetcher::MrWeatherFetcher()
+MrApiFetcher::MrApiFetcher()
 {
 }
 
-MrWeatherFetcher::~MrWeatherFetcher()
+MrApiFetcher::~MrApiFetcher()
 {
     Shutdown();
 }
 
-bool MrWeatherFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
+bool MrApiFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
 {
     if ((!owner) || (m_shutdown_req)) return false;
 
@@ -86,7 +86,7 @@ bool MrWeatherFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
     wxLogMessage("MeteoRewind: [NET] Starting API call...");
 
     try {
-        m_worker = std::thread(&MrWeatherFetcher::WorkerThread, this, owner, std::move(request));
+        m_worker = std::thread(&MrApiFetcher::WorkerThread, this, owner, std::move(request));
     }
     catch (const std::exception& e) {
         wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start worker thread: %s", e.what());
@@ -97,13 +97,13 @@ bool MrWeatherFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
     return true;
 }
 
-void MrWeatherFetcher::FinishFetch()
+void MrApiFetcher::FinishFetch()
 {
     m_cancel_req = false;
     m_is_fetching = false;
 }
 
-void MrWeatherFetcher::Shutdown()
+void MrApiFetcher::Shutdown()
 {
     if (m_shutdown_req.exchange(true)) return;
 
@@ -118,7 +118,7 @@ void MrWeatherFetcher::Shutdown()
     m_shutdown_req = false;
 }
 
-void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
+void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
 {
     DataFetchStats out_stats;
     FetchError error = FetchError::OK;
@@ -205,7 +205,7 @@ void MrWeatherFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
     }
 }
 
-void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
+void MrApiFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
 {
     out_stats.pt_total = static_cast<int>(request.points.size());
 
@@ -429,7 +429,7 @@ void MrWeatherFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& r
     curl_multi_cleanup(multi);
 }
 
-void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
+void MrApiFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
 {
     out_stats.pt_total = 1;
 
@@ -564,7 +564,7 @@ void MrWeatherFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchReques
     wxQueueEvent(owner, evt.release());
 }
 
-std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double lon, const char* hour_min, const char* hour_max)
+std::string MrApiFetcher::BuildApiUrl(ApiSource source, double lat, double lon, const char* hour_min, const char* hour_max)
 {
     char buf[1024];
 
@@ -609,7 +609,7 @@ std::string MrWeatherFetcher::BuildApiUrl(ApiSource source, double lat, double l
     }
 }
 
-bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res_json, std::vector<WeatherData>& out_series)
+bool MrApiFetcher::ParseApiResponse(ApiSource source, const std::string& res_json, std::vector<WeatherData>& out_series)
 {
     try {
         nlohmann::json parsed = nlohmann::json::parse(res_json);
@@ -733,7 +733,7 @@ bool MrWeatherFetcher::ParseApiResponse(ApiSource source, const std::string& res
     }
 }
 
-WeatherData MrWeatherFetcher::InterpolateWeatherData(const std::vector<WeatherData>& in_series, double fraction)
+WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>& in_series, double fraction)
 {
     WeatherData out_data;
     const WeatherData& a = in_series.at(0);
@@ -791,7 +791,7 @@ WeatherData MrWeatherFetcher::InterpolateWeatherData(const std::vector<WeatherDa
 }
 
 // merge fields returned by one API into the combined weather data
-void MrWeatherFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_data, WeatherData& out_data)
+void MrApiFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_data, WeatherData& out_data)
 {
     switch (source) {
 
@@ -829,7 +829,7 @@ void MrWeatherFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_
     }
 }
 
-bool MrWeatherFetcher::CheckMultiResult(CURLMcode res, const char* operation, DataFetchStats& out_stats)
+bool MrApiFetcher::CheckMultiResult(CURLMcode res, const char* operation, DataFetchStats& out_stats)
 {
     if (res == CURLM_OK) {
         return true;
@@ -840,7 +840,7 @@ bool MrWeatherFetcher::CheckMultiResult(CURLMcode res, const char* operation, Da
     return false;
 }
 
-bool MrWeatherFetcher::StartTrackTransfer(CURLM* multi, CURL* curl, FetchJob& job, ApiSource source, DataFetchStats& out_stats)
+bool MrApiFetcher::StartTrackTransfer(CURLM* multi, CURL* curl, FetchJob& job, ApiSource source, DataFetchStats& out_stats)
 {
     if (source == ApiSource::Any) {
         return false;
@@ -876,7 +876,7 @@ bool MrWeatherFetcher::StartTrackTransfer(CURLM* multi, CURL* curl, FetchJob& jo
 
     return true;
 }
-bool MrWeatherFetcher::ProcessTrackResponse(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats)
+bool MrApiFetcher::ProcessTrackResponse(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats)
 {
     // check for cancellation
     if ((res == CURLE_ABORTED_BY_CALLBACK) && (m_cancel_req)) {

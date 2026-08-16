@@ -133,7 +133,7 @@ meteo_rewind_pi::~meteo_rewind_pi()
     Unbind(wxEVT_TIMER, &meteo_rewind_pi::OnZoomTimer, this, m_zoom_timer.GetId());
 
     m_file_parser.Shutdown();
-    m_fetcher.Shutdown();
+    m_api_fetcher.Shutdown();
 
     delete m_worker_handler;
     m_worker_handler = nullptr;
@@ -222,7 +222,7 @@ bool meteo_rewind_pi::DeInit(void)
 
     // shutdown worker threads; stop the fetcher, wait for parser (no cancel mechanism yet)
     m_file_parser.Shutdown();
-    m_fetcher.Shutdown();
+    m_api_fetcher.Shutdown();
 
     // flush pending log records from workers
     wxLog::FlushActive();
@@ -519,7 +519,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
 
 FileError meteo_rewind_pi::AddFile(const wxString& filepath)
 {
-    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+    if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
         return FileError::ERR_OPERATION_IN_PROGRESS;
     }
 
@@ -549,7 +549,7 @@ FileError meteo_rewind_pi::AddFile(const wxString& filepath)
 
 void meteo_rewind_pi::RemoveFile(int file_id)
 {
-    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+    if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
         wxLogMessage("MeteoRewind: [GPX] INFO: RemoveFile ignored, worker operation is active");
         return;
     }
@@ -563,7 +563,7 @@ void meteo_rewind_pi::RemoveFile(int file_id)
 
 void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
 {
-    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+    if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
         wxLogMessage("MeteoRewind: [GPX] INFO: FileCheckToggle ignored, worker operation is active");
         return;
     }
@@ -573,7 +573,7 @@ void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
 
 FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_max)
 {
-    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+    if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
         return FileError::ERR_OPERATION_IN_PROGRESS;
     }
 
@@ -589,7 +589,7 @@ FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_m
 
 FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
 {
-    if ((m_file_parser.IsWorking()) || (m_fetcher.IsFetching())) {
+    if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
         return FileError::ERR_OPERATION_IN_PROGRESS;
     }
 
@@ -608,16 +608,16 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
 
 bool meteo_rewind_pi::IsFetching() const
 {
-    return m_fetcher.IsFetching();
+    return m_api_fetcher.IsFetching();
 }
 
 void meteo_rewind_pi::CancelFetch()
 {
-    if (!m_fetcher.IsFetching()) return;
+    if (!m_api_fetcher.IsFetching()) return;
 
     wxLogMessage("MeteoRewind: [NET] Cancelling fetch request...");
 
-    m_fetcher.CancelFetch();
+    m_api_fetcher.CancelFetch();
 }
 
 bool meteo_rewind_pi::FetchTrack(std::vector<ApiSource> sources)
@@ -666,7 +666,7 @@ bool meteo_rewind_pi::StartFetch(FetchRequest request)
 {
     if (m_file_parser.IsWorking()) return false;
 
-    return m_fetcher.TryFetch(m_worker_handler, std::move(request));
+    return m_api_fetcher.TryFetch(m_worker_handler, std::move(request));
 }
 
 void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
@@ -698,7 +698,7 @@ void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
     if (mode == FetchMode::Track) m_model.SetFetchStats(result.stats);
 
     // release the logical fetch slot only after all preceding point payloads were handled
-    m_fetcher.FinishFetch();
+    m_api_fetcher.FinishFetch();
 
     RequestRefresh(m_parent_window);
 

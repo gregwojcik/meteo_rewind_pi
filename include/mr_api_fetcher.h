@@ -1,5 +1,5 @@
-#ifndef MR_WEATHER_FETCHER_H
-#define MR_WEATHER_FETCHER_H
+#ifndef MR_API_FETCHER_H
+#define MR_API_FETCHER_H
 
 #include <wx/event.h>
 #include <curl/curl.h>
@@ -23,10 +23,10 @@ wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
  * For each successfully fetched point fires EVT_FETCH_READY with a prepared FetchPayload.
  * When done, fires EVT_FETCH_COMPLETE to the main thread.
  */
-class MrWeatherFetcher {
+class MrApiFetcher {
 public:
-    MrWeatherFetcher();
-    ~MrWeatherFetcher();
+    MrApiFetcher();
+    ~MrApiFetcher();
 
     // Tries to start data fetching in a worker thread; returns false when another fetch is in progress
     bool TryFetch(wxEvtHandler* owner, FetchRequest request);
@@ -92,4 +92,4 @@ private:
     bool ProcessTrackResponse(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats);
 };
 
-#endif // MR_WEATHER_FETCHER_H
+#endif // MR_API_FETCHER_H

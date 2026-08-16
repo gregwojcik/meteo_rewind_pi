@@ -1,4 +1,4 @@
-#include "mr_image_engine.h"
+#include "mr_img_engine.h"
 
 #include "ocpn_plugin.h"
 
@@ -160,11 +160,11 @@ size_t GetCurrentIconIndex(double speed_kt)
 } // namespace
 
 
-MrImageEngine::MrImageEngine()
+MrImgEngine::MrImgEngine()
 {
 }
 
-MrImageEngine::~MrImageEngine()
+MrImgEngine::~MrImgEngine()
 {
     DeleteGLTextures(m_wind_arrow_textures);
     DeleteGLTextures(m_wave_arrow_textures);
@@ -172,7 +172,7 @@ MrImageEngine::~MrImageEngine()
     DeleteGLTextures(m_weather_code_textures);
 }
 
-void MrImageEngine::Init(const wxString& plugin_data_dir)
+void MrImgEngine::Init(const wxString& plugin_data_dir)
 {
     m_plugin_data_dir = plugin_data_dir;
 }
@@ -183,7 +183,7 @@ void MrImageEngine::Init(const wxString& plugin_data_dir)
 /* **************************************** */
 
 /* Maps vector parameter and value to an icon index. */
-bool MrImageEngine::TryGetVectorIconIndex(VectorParam param, double value, int& out_idx)
+bool MrImgEngine::TryGetVectorIconIndex(VectorParam param, double value, int& out_idx)
 {
     out_idx = -1;
     if (!std::isfinite(value)) return false;
@@ -211,7 +211,7 @@ bool MrImageEngine::TryGetVectorIconIndex(VectorParam param, double value, int& 
 }
 
 /* Maps Open-Meteo weather code and daylight state to a weather icon index. */
-bool MrImageEngine::TryGetWeatherCodeIconIndex(int weather_code, int is_day, int& out_idx)
+bool MrImgEngine::TryGetWeatherCodeIconIndex(int weather_code, int is_day, int& out_idx)
 {
     out_idx = -1;
     if ((is_day != 0) && (is_day != 1)) return false;
@@ -257,12 +257,12 @@ bool MrImageEngine::TryGetWeatherCodeIconIndex(int weather_code, int is_day, int
 /*            OpenGL Textures               */
 /* **************************************** */
 
-bool MrImageEngine::AreTexturesValid() const
+bool MrImgEngine::AreTexturesValid() const
 {
     return m_are_textures_valid;
 }
 
-void MrImageEngine::InvalidateTextures()
+void MrImgEngine::InvalidateTextures()
 {
     m_are_textures_valid = false;
 }
@@ -276,7 +276,7 @@ Takes:
 Returns:
     - `texture` - OpenGL texture ID
 */
-unsigned int MrImageEngine::CreateGLTextureFromSVG(const wxString& file_path, int size)
+unsigned int MrImgEngine::CreateGLTextureFromSVG(const wxString& file_path, int size)
 {
     // rasterize SVG from file
     const wxBitmap bitmap = GetBitmapFromSVGFile(file_path, size, size);
@@ -318,7 +318,7 @@ unsigned int MrImageEngine::CreateGLTextureFromSVG(const wxString& file_path, in
 Takes:
     - `textures` - vector of OpenGL texture IDs to delete
 */
-void MrImageEngine::DeleteGLTextures(std::vector<unsigned int>& textures)
+void MrImgEngine::DeleteGLTextures(std::vector<unsigned int>& textures)
 {
     if (textures.empty()) return;
 
@@ -338,7 +338,7 @@ void MrImageEngine::DeleteGLTextures(std::vector<unsigned int>& textures)
     Updates:
     - `textures` - vector for OpenGL texture IDs
 */
-void MrImageEngine::CreateGLTextures(const char* const files[], size_t file_count, const wxString& dir_name, int texture_size, std::vector<unsigned int>& textures)
+void MrImgEngine::CreateGLTextures(const char* const files[], size_t file_count, const wxString& dir_name, int texture_size, std::vector<unsigned int>& textures)
 {
     // skip if textures already fully loaded
     if (textures.size() == file_count) return;
@@ -368,7 +368,7 @@ void MrImageEngine::CreateGLTextures(const char* const files[], size_t file_coun
 }
 
 /* Prepares all textures for the requested image size. */
-void MrImageEngine::PrepareTextures(int image_size)
+void MrImgEngine::PrepareTextures(int image_size)
 {
     DeleteGLTextures(m_wind_arrow_textures);
     DeleteGLTextures(m_wave_arrow_textures);
@@ -388,18 +388,18 @@ void MrImageEngine::PrepareTextures(int image_size)
 /*         Device Context Bitmaps           */
 /* **************************************** */
 
-bool MrImageEngine::AreBitmapsValid() const
+bool MrImgEngine::AreBitmapsValid() const
 {
     return m_are_bitmaps_valid;
 }
 
-void MrImageEngine::InvalidateBitmaps()
+void MrImgEngine::InvalidateBitmaps()
 {
     m_are_bitmaps_valid = false;
 }
 
 /* Prepares all weather code bitmaps for the requested image size. */
-void MrImageEngine::PrepareBitmaps(int image_size)
+void MrImgEngine::PrepareBitmaps(int image_size)
 {
     const size_t bitmap_count = std::size(WEATHER_CODE_FILES);
 
@@ -436,7 +436,7 @@ void MrImageEngine::PrepareBitmaps(int image_size)
 /*             Prepared Images              */
 /* **************************************** */
 
-const std::vector<unsigned int>& MrImageEngine::GetVectorTextures(VectorParam param) const
+const std::vector<unsigned int>& MrImgEngine::GetVectorTextures(VectorParam param) const
 {
     switch (param) {
         case VectorParam::Wind:
@@ -457,12 +457,12 @@ const std::vector<unsigned int>& MrImageEngine::GetVectorTextures(VectorParam pa
     }
 }
 
-const std::vector<unsigned int>& MrImageEngine::GetWeatherCodeTextures() const
+const std::vector<unsigned int>& MrImgEngine::GetWeatherCodeTextures() const
 {
     return m_weather_code_textures;
 }
 
-const std::vector<wxBitmap>& MrImageEngine::GetWeatherCodeBitmaps() const
+const std::vector<wxBitmap>& MrImgEngine::GetWeatherCodeBitmaps() const
 {
     return m_weather_code_bitmaps;
 }

@@ -8,14 +8,14 @@
 #include <wx/bitmap.h>
 #include <wx/gdicmn.h>
 
-class MrImageEngine;
+class MrImgEngine;
 class PlugIn_ViewPort;
 class wxDC;
 
-class MrVis {
+class MrVisEngine {
 public:
-    MrVis();
-    ~MrVis();
+    MrVisEngine();
+    ~MrVisEngine();
 
     /* **************************************** */
     /*              Data Lifecycle              */
@@ -76,8 +76,8 @@ public:
     /* **************************************** */
     /*              Main Renderers              */
     /* **************************************** */
-    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImageEngine& image_engine, float obj_scale, double gui_scale);
-    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImageEngine& image_engine, float obj_scale, double gui_scale);
+    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& image_engine, float obj_scale, double gui_scale);
+    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& image_engine, float obj_scale, double gui_scale);
 
 private:
     // Main vis data structure for rendering

@@ -137,9 +137,9 @@ std::cout << x  << std::endl ; } while (0)
 
 #include <vector>
 
-#include "mr_image_engine.h"
+#include "mr_img_engine.h"
 #include "mr_model.h"
-#include "mr_vis.h"
+#include "mr_vis_engine.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
 #include "mr_point_tooltip.h"
@@ -266,8 +266,8 @@ private:
 
     wxTimer          m_zoom_timer;
 
-    MrImageEngine    m_image_engine;
-    MrVis            m_vis;
+    MrImgEngine      m_img_engine;
+    MrVisEngine      m_vis_engine;
 
     double  m_cursor_lat;
     double  m_cursor_lon;

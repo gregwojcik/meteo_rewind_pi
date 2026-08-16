@@ -9,10 +9,10 @@
 
 #include <vector>
 
-class MrImageEngine {
+class MrImgEngine {
 public:
-    MrImageEngine();
-    ~MrImageEngine();
+    MrImgEngine();
+    ~MrImgEngine();
 
     void Init(const wxString& plugin_data_dir);
 

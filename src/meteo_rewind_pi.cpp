@@ -163,7 +163,7 @@ int meteo_rewind_pi::Init(void)
     LoadConfig();
 
     // initialize image engine
-    m_image_engine.Init(GetPluginDataDir("meteo_rewind_pi"));
+    m_img_engine.Init(GetPluginDataDir("meteo_rewind_pi"));
 
     // create worker handler and bind its events
     m_worker_handler = new wxEvtHandler();
@@ -328,7 +328,7 @@ bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
 {
     if ((event.Leaving()) || (event.Dragging())) {
         m_point_tooltip->Hide();
-        if (m_vis.SetHoveredPoint(std::nullopt)) RequestRefresh(m_parent_window);
+        if (m_vis_engine.SetHoveredPoint(std::nullopt)) RequestRefresh(m_parent_window);
         return false;
     }
 
@@ -352,10 +352,10 @@ bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
 
     std::optional<TrackPointIndex> hovered_point;
     if (can_hit_test) {
-        hovered_point = m_vis.HitTestPoint(event.GetPosition(), m_gui_scale);
+        hovered_point = m_vis_engine.HitTestPoint(event.GetPosition(), m_gui_scale);
     }
 
-    const bool hover_changed = m_vis.SetHoveredPoint(hovered_point);
+    const bool hover_changed = m_vis_engine.SetHoveredPoint(hovered_point);
 
     if (!hovered_point.has_value()) {
         m_point_tooltip->Hide();
@@ -413,7 +413,7 @@ void meteo_rewind_pi::ToggleToolbarIcon( void )
 
 void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
 {
-    m_vis.InvalidateSelection();
+    m_vis_engine.InvalidateSelection();
     RequestRefresh(m_parent_window);
 }
 
@@ -455,7 +455,7 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
 
     const bool scale_level_changed =
         (!m_viewport_valid)
-        || m_vis.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
+        || m_vis_engine.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
 
     const float obj_scale = GetOCPNChartScaleFactor_Plugin();
     const double gui_scale = GetOCPNGUIToolScaleFactor_PlugIn();
@@ -467,21 +467,21 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
 
     // request viewport update and remove hovered point
     if ((viewport_changed) || (projection_changed)) {
-        m_vis.InvalidateViewport();
-        m_vis.SetHoveredPoint(std::nullopt);
+        m_vis_engine.InvalidateViewport();
+        m_vis_engine.SetHoveredPoint(std::nullopt);
         m_point_tooltip->Hide();
     }
 
     // update point selection after chart scale level change
     if ((projection_changed) || ((scale_level_changed) && (!zoom_changed))) {
-        m_vis.InvalidateSelection();
+        m_vis_engine.InvalidateSelection();
     }
 
     // update point selection and backend resources after chart object scale change
     if (obj_scale_changed) {
-        m_vis.InvalidateSelection();
-        m_image_engine.InvalidateTextures();
-        m_image_engine.InvalidateBitmaps();
+        m_vis_engine.InvalidateSelection();
+        m_img_engine.InvalidateTextures();
+        m_img_engine.InvalidateBitmaps();
     }
 
     // delay point selection while zoom change detected; start timer to trigger update after it stops
@@ -500,7 +500,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams(), m_image_engine, m_obj_scale, m_gui_scale);
+    m_vis_engine.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams(), m_img_engine, m_obj_scale, m_gui_scale);
 
     return true;
 }
@@ -512,7 +512,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams(), m_image_engine, m_obj_scale, m_gui_scale);
+    m_vis_engine.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams(), m_img_engine, m_obj_scale, m_gui_scale);
 
     return true;
 }
@@ -728,7 +728,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
                     m_model.SetVisParams(VisParams());
-                    m_vis.ResetData(m_model.GetTrack());
+                    m_vis_engine.ResetData(m_model.GetTrack());
                     break;
             }
         }
@@ -736,7 +736,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
             if (result->mode == FileOpMode::Process) {
                 m_model.SetTrack(Track());
                 m_model.SetVisParams(VisParams());
-                m_vis.ResetData(m_model.GetTrack());
+                m_vis_engine.ResetData(m_model.GetTrack());
             }
 
             error = FileError::ERR_OUT_OF_MEMORY;
@@ -766,21 +766,21 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
 
     // recalculate scalar data if either scalar param was changed
     if ((prev.scalar1 != params.scalar1) || (prev.scalar2 != params.scalar2)) {
-        m_vis.InvalidateScalar();
+        m_vis_engine.InvalidateScalar();
     }
 
     const bool vector_changed = prev.vector != params.vector;
     const bool symbol_changed = prev.weather_code != params.weather_code;
 
-    if (vector_changed) m_vis.InvalidateVector();
-    if (symbol_changed) m_vis.InvalidateSymbol();
+    if (vector_changed) m_vis_engine.InvalidateVector();
+    if (symbol_changed) m_vis_engine.InvalidateSymbol();
 
     // both data types use one sequence of deduplicated points
-    if ((vector_changed) || (symbol_changed)) m_vis.InvalidateSelection();
+    if ((vector_changed) || (symbol_changed)) m_vis_engine.InvalidateSelection();
 
     // recalculate viewport data if the need for normals changed
     if (prev_needs_normals != curr_needs_normals) {
-        m_vis.InvalidateViewport();
+        m_vis_engine.InvalidateViewport();
     }
 
     m_model.SetVisParams(params);

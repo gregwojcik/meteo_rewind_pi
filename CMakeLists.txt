@@ -188,8 +188,8 @@ set(SRCS
 	src/mr_point_tooltip.cpp
 	src/mr_weather_fetcher.cpp
 	src/mr_vis_utils.cpp
-	src/mr_image_engine.cpp
-	src/mr_vis.cpp
+	src/mr_img_engine.cpp
+	src/mr_vis_engine.cpp
 )
 
 set(HDRS
@@ -204,8 +204,8 @@ set(HDRS
 	include/mr_point_tooltip.h
 	include/mr_weather_fetcher.h
 	include/mr_vis_utils.h
-	include/mr_image_engine.h
-	include/mr_vis.h
+	include/mr_img_engine.h
+	include/mr_vis_engine.h
 )
 
 add_definitions(-DPLUGIN_USE_SVG)

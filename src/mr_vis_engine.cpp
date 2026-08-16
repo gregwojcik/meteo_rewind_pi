@@ -1,7 +1,7 @@
-#include "mr_vis.h"
+#include "mr_vis_engine.h"
 
 #include "mr_globals.h"
-#include "mr_image_engine.h"
+#include "mr_img_engine.h"
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
 #include "ocpn_plugin.h"
@@ -301,11 +301,11 @@ wxPen CreateVisPen(const wxColour& color, int width)
 } // namespace
 
 
-MrVis::MrVis()
+MrVisEngine::MrVisEngine()
 {
 }
 
-MrVis::~MrVis()
+MrVisEngine::~MrVisEngine()
 {
 }
 
@@ -324,7 +324,7 @@ MrVis::~MrVis()
    - `m_hovered_point` to nullopt
    - all visualization data flags to false
 */
-void MrVis::ResetData(const Track& track)
+void MrVisEngine::ResetData(const Track& track)
 {
     m_vis_data = VisData();
     m_vis_data.segments.resize(track.segments.size());
@@ -353,32 +353,32 @@ void MrVis::ResetData(const Track& track)
     m_is_selection_valid = false;
 }
 
-void MrVis::InvalidateScalar()
+void MrVisEngine::InvalidateScalar()
 {
     m_is_scalar_valid = false;
 }
 
-void MrVis::InvalidateVector()
+void MrVisEngine::InvalidateVector()
 {
     m_is_vector_valid = false;
 }
 
-void MrVis::InvalidateSymbol()
+void MrVisEngine::InvalidateSymbol()
 {
     m_is_symbol_valid = false;
 }
 
-void MrVis::InvalidateViewport()
+void MrVisEngine::InvalidateViewport()
 {
     m_is_viewport_valid = false;
 }
 
-void MrVis::InvalidateSelection()
+void MrVisEngine::InvalidateSelection()
 {
     m_is_selection_valid = false;
 }
 
-bool MrVis::ScaleLevelChanged(float prev_scale, float curr_scale) const
+bool MrVisEngine::ScaleLevelChanged(float prev_scale, float curr_scale) const
 {
     return GetChartScaleLevel(prev_scale) != GetChartScaleLevel(curr_scale);
 }
@@ -389,7 +389,7 @@ bool MrVis::ScaleLevelChanged(float prev_scale, float curr_scale) const
 /* **************************************** */
 
 /* Returns the nearest relevant track point within the GUI-scaled hit radius. */
-std::optional<TrackPointIndex> MrVis::HitTestPoint(const wxPoint& cursor, double gui_scale) const
+std::optional<TrackPointIndex> MrVisEngine::HitTestPoint(const wxPoint& cursor, double gui_scale) const
 {
     if (!m_is_viewport_valid) return std::nullopt;
 
@@ -417,7 +417,7 @@ std::optional<TrackPointIndex> MrVis::HitTestPoint(const wxPoint& cursor, double
 }
 
 /* Updates the current hover point; returns true only when the state changed. */
-bool MrVis::SetHoveredPoint(const std::optional<TrackPointIndex>& point)
+bool MrVisEngine::SetHoveredPoint(const std::optional<TrackPointIndex>& point)
 {
     if (m_hovered_point == point) return false;
 
@@ -439,7 +439,7 @@ bool MrVis::SetHoveredPoint(const std::optional<TrackPointIndex>& point)
 
  Requests preparation of invalidated data required by the current visualization mode.
 */
-void MrVis::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale)
+void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale)
 {
     if (!m_is_scalar_valid) PrepareScalarData(track, params);
     if (!m_is_vector_valid) PrepareVectorData(track, params);
@@ -459,7 +459,7 @@ void MrVis::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisPara
    - `scalar_colors` for each track scalar and track point
    - `scalar_ranges` for each scalar
 */
-void MrVis::PrepareScalarData(const Track& track, const VisParams& params)
+void MrVisEngine::PrepareScalarData(const Track& track, const VisParams& params)
 {
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -559,7 +559,7 @@ void MrVis::PrepareScalarData(const Track& track, const VisParams& params)
  Updates:
    - `vector_val`, `vector_dir`, `vector_icon_idx` for each track point
 */
-void MrVis::PrepareVectorData(const Track& track, const VisParams& params)
+void MrVisEngine::PrepareVectorData(const Track& track, const VisParams& params)
 {
     const bool use_vector = params.GetVectorCount() == 1;
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -582,7 +582,7 @@ void MrVis::PrepareVectorData(const Track& track, const VisParams& params)
                 continue;
             }
 
-            if (!MrImageEngine::TryGetVectorIconIndex(params.vector, vis_pt.vector_val, vis_pt.vector_icon_idx)) {
+            if (!MrImgEngine::TryGetVectorIconIndex(params.vector, vis_pt.vector_val, vis_pt.vector_icon_idx)) {
                 vis_pt.vector_val = nan;
                 vis_pt.vector_dir = nan;
             }
@@ -602,7 +602,7 @@ void MrVis::PrepareVectorData(const Track& track, const VisParams& params)
  Updates:
    - `symbol_icon_idx` for each track point
 */
-void MrVis::PrepareSymbolData(const Track& track, const VisParams& params)
+void MrVisEngine::PrepareSymbolData(const Track& track, const VisParams& params)
 {
     const bool use_weather_code = params.GetSymbolCount() == 1;
 
@@ -617,7 +617,7 @@ void MrVis::PrepareSymbolData(const Track& track, const VisParams& params)
             if ((!use_weather_code) || (!pts[i].is_relevant) || (!pts[i].weather.has_value())) continue;
 
             const auto& weather = pts[i].weather.value();
-            MrImageEngine::TryGetWeatherCodeIconIndex(weather.weather_code, weather.is_day, vis_pt.symbol_icon_idx);
+            MrImgEngine::TryGetWeatherCodeIconIndex(weather.weather_code, weather.is_day, vis_pt.symbol_icon_idx);
         }
     }
 
@@ -636,7 +636,7 @@ void MrVis::PrepareSymbolData(const Track& track, const VisParams& params)
    - `x`, `y` screen coordinates for each track point
    - `normal_x`, `normal_y` for each track point (when 2 scalars, vector or symbols are selected)
 */
-void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
+void MrVisEngine::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
     const bool needs_normals =
         (params.GetScalarCount() == 2)
@@ -703,7 +703,7 @@ void MrVis::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const V
  Updates:
    - `is_selected` for each track point
 */
-void MrVis::PrepareSelection(const VisParams& params, float chart_scale, float obj_scale)
+void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, float obj_scale)
 {
     const bool use_vector = params.GetVectorCount() == 1;
     const bool use_symbol = params.GetSymbolCount() == 1;
@@ -782,7 +782,7 @@ void MrVis::PrepareSelection(const VisParams& params, float chart_scale, float o
 /*                Rendering                 */
 /* **************************************** */
 
-void MrVis::RenderProgressGL(const Track& track, float gl_vis_width) const
+void MrVisEngine::RenderProgressGL(const Track& track, float gl_vis_width) const
 {
     /* Track segments */
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
@@ -817,7 +817,7 @@ void MrVis::RenderProgressGL(const Track& track, float gl_vis_width) const
     }
 }
 
-void MrVis::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const
+void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const
 {
     /* Track segments */
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
@@ -850,7 +850,7 @@ void MrVis::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const
 }
 
 /* Renders the hovered track point above the track in OpenGL. */
-void MrVis::RenderHoveredPointGL(float obj_scale) const
+void MrVisEngine::RenderHoveredPointGL(float obj_scale) const
 {
     if (!m_hovered_point.has_value()) return;
 
@@ -874,7 +874,7 @@ void MrVis::RenderHoveredPointGL(float obj_scale) const
 }
 
 /* Renders the hovered track point above the track in the device context. */
-void MrVis::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
+void MrVisEngine::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
 {
     if (!m_hovered_point.has_value()) return;
 
@@ -894,7 +894,7 @@ void MrVis::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
     dc.DrawCircle(position, center_radius);
 }
 
-void MrVis::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const
+void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const
 {
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
@@ -987,7 +987,7 @@ void MrVis::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t sc
     }
 }
 
-void MrVis::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const
+void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const
 {
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
@@ -1083,7 +1083,7 @@ Takes:
 
  Uses vector arrow textures when available; otherwise uses the triangle fallback.
 */
-void MrVis::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale)
+void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale)
 {
     if (param == VectorParam::None) return;
 
@@ -1123,7 +1123,7 @@ void MrVis::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& 
 
  Draws vector arrows for each selected track point with valid vector data.
 */
-void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale)
+void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale)
 {
     if (param == VectorParam::None) return;
 
@@ -1155,7 +1155,7 @@ void MrVis::RenderVectorFallbackGL(VectorParam param, double track_half_width, f
 
  Draws vector arrows for each selected track point with valid vector data.
 */
-void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const
+void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const
 {
     if (param == VectorParam::None) return;
 
@@ -1180,7 +1180,7 @@ void MrVis::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_hal
 }
 
 /* Renders weather code textures in OpenGL. */
-void MrVis::RenderSymbolGL(const std::vector<unsigned int>& textures, double track_half_width, double normal_sign, float obj_scale) const
+void MrVisEngine::RenderSymbolGL(const std::vector<unsigned int>& textures, double track_half_width, double normal_sign, float obj_scale) const
 {
     if (textures.empty()) return;
 
@@ -1203,7 +1203,7 @@ void MrVis::RenderSymbolGL(const std::vector<unsigned int>& textures, double tra
 }
 
 /* Renders weather code bitmaps in device context. */
-void MrVis::RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps, double track_half_width, double normal_sign, float obj_scale) const
+void MrVisEngine::RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps, double track_half_width, double normal_sign, float obj_scale) const
 {
     for (const auto& segment : m_vis_data.segments) {
         for (const auto& pt : segment.points) {
@@ -1224,7 +1224,7 @@ void MrVis::RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps, doubl
 
 // Renderer for the legend in GL; called in RenderTrackGL; draws legend for each selected scalar param
 // For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale; uses TexFontPI to draw text
-void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale)
+void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale)
 {
     /* Legend Setup */
 
@@ -1324,7 +1324,7 @@ void MrVis::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarPar
 
 // Renderer for the legend in DC; called in RenderTrackDC; draws legend for each selected scalar param
 // For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale
-void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale)
+void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale)
 {
     /* Legend Setup */
 
@@ -1408,7 +1408,7 @@ void MrVis::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array
 /*              Main Renderers              */
 /* **************************************** */
 
-void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImageEngine& image_engine, float obj_scale, double gui_scale)
+void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& image_engine, float obj_scale, double gui_scale)
 {
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
@@ -1481,7 +1481,7 @@ void MrVis::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisPara
     glPopAttrib();
 }
 
-void MrVis::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImageEngine& image_engine, float obj_scale, double gui_scale)
+void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& image_engine, float obj_scale, double gui_scale)
 {
     /* Vis Mode */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };

@@ -577,7 +577,7 @@ std::string MrApiFetcher::BuildApiUrl(ApiSource source, double lat, double lon, 
                 "&hourly=wind_speed_10m,rain,snowfall,temperature_2m,weather_code,"
                 "pressure_msl,cloud_cover,wind_direction_10m,wind_gusts_10m,is_day"
                 "&temperature_unit=celsius"
-                "&wind_speed_unit=kmh"
+                "&wind_speed_unit=kn"
                 "&precipitation_unit=mm"
                 "&timezone=GMT"
                 "&cell_selection=sea"
@@ -596,7 +596,7 @@ std::string MrApiFetcher::BuildApiUrl(ApiSource source, double lat, double lon, 
                 "sea_surface_temperature,ocean_current_velocity,ocean_current_direction,"
                 "wind_wave_period,swell_wave_period,sea_level_height_msl"
                 "&length_unit=metric"
-                "&wind_speed_unit=kmh"
+                "&wind_speed_unit=kn"
                 "&timezone=GMT"
                 "&cell_selection=sea"
                 "&models=best_match",

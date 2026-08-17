@@ -297,11 +297,11 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
             break;
 
         case ScalarParam::WindSpeed:
-            out_val = ConvertSpeed(weather.wind_speed_10m, SpeedUnit::KMPH, SpeedUnit::KT);
+            out_val = weather.wind_speed_10m;
             break;
 
         case ScalarParam::WindGusts:
-            out_val = ConvertSpeed(weather.wind_gusts_10m, SpeedUnit::KMPH, SpeedUnit::KT);
+            out_val = weather.wind_gusts_10m;
             break;
 
         case ScalarParam::SeaLevelPressure:
@@ -353,7 +353,7 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
             break;
 
         case ScalarParam::OceanCurrentVelocity:
-            out_val = ConvertSpeed(weather.ocean_current_velocity, SpeedUnit::KMPH, SpeedUnit::KT);
+            out_val = weather.ocean_current_velocity;
             break;
 
         default:
@@ -371,7 +371,7 @@ bool TryGetVectorValue(const TrackPoint& pt, VectorParam param, double& out_val,
 
     switch (param) {
         case VectorParam::Wind:
-            out_val = ConvertSpeed(weather.wind_speed_10m, SpeedUnit::KMPH, SpeedUnit::KT);
+            out_val = weather.wind_speed_10m;
             out_dir = weather.wind_direction_10m;
             break;
 
@@ -391,7 +391,7 @@ bool TryGetVectorValue(const TrackPoint& pt, VectorParam param, double& out_val,
             break;
 
         case VectorParam::OceanCurrent:
-            out_val = ConvertSpeed(weather.ocean_current_velocity, SpeedUnit::KMPH, SpeedUnit::KT);
+            out_val = weather.ocean_current_velocity;
             out_dir = weather.ocean_current_direction;
             break;
 

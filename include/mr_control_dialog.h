@@ -106,7 +106,7 @@ private:
     void OnFetchTrack(wxCommandEvent& event);
 
     // Handles visualization options change, updates UI and notifies controller
-    void OnScalarDropdown(wxCommandEvent& event);
+    void OnScalarChanged(wxCommandEvent& event);
     void OnVisSelectionChanged(wxCommandEvent& event);
 
     // Handles `More Info` button, shows additional info about plugin
@@ -129,7 +129,7 @@ private:
     void ToggleApiCheckboxes(bool is_enabled);
     void ToggleVisSection(bool is_enabled);
 
-    void RebuildScalarChoices(wxBitmapComboBox* choice = nullptr);
+    void RebuildScalarChoices();
     void RebuildVectorChoices();
     void RebuildSymbolChoices();
     

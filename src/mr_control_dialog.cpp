@@ -330,10 +330,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_chk_api_marine->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnApiSelectionChanged, this);
     m_btn_fetch->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchTrack, this);
 
-    m_choice_scalar1->Bind(wxEVT_COMBOBOX_DROPDOWN, &MrControlDialog::OnScalarDropdown, this);
-    m_choice_scalar2->Bind(wxEVT_COMBOBOX_DROPDOWN, &MrControlDialog::OnScalarDropdown, this);
-    m_choice_scalar1->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnVisSelectionChanged, this);
-    m_choice_scalar2->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnVisSelectionChanged, this);
+    m_choice_scalar1->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnScalarChanged, this);
+    m_choice_scalar2->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnScalarChanged, this);
     m_choice_vector->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnVisSelectionChanged, this);
     m_chk_weather_code->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnVisSelectionChanged, this);
 
@@ -489,12 +487,25 @@ void MrControlDialog::OnFetchTrack(wxCommandEvent& event)
     m_plugin->FetchTrack(std::move(sources));
 }
 
-void MrControlDialog::OnScalarDropdown(wxCommandEvent& event)
+void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
 {
+    // get state of control that triggered event
     auto* choice = static_cast<wxBitmapComboBox*>(event.GetEventObject());
-    RebuildScalarChoices(choice);
+    const auto selected = static_cast<ScalarParam>(
+        (intptr_t)choice->GetClientData(choice->GetSelection()));
 
-    event.Skip();
+    // get state of other scalar control
+    const auto& params = m_model.GetVisParams();
+    const auto other = (choice == m_choice_scalar1)
+        ? params.scalar2
+        : params.scalar1;
+
+    // keepthe  scalar which was selected first
+    if ((selected != ScalarParam::None) && (selected == other)) {
+        choice->SetSelection(0);
+    }
+
+    OnVisSelectionChanged(event);
 }
 
 void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
@@ -852,42 +863,34 @@ void MrControlDialog::ToggleVisSection(bool is_enabled)
     m_chk_weather_code->Enable(is_enabled);
 }
 
-void MrControlDialog::RebuildScalarChoices(wxBitmapComboBox* choice)
+void MrControlDialog::RebuildScalarChoices()
 {
-    // if no choice specified, rebuild both scalar lists
-    if (!choice) {
-        RebuildScalarChoices(m_choice_scalar1);
-        RebuildScalarChoices(m_choice_scalar2);
-        return;
-    }
-
     const bool show_basic = m_chk_api_basic->GetValue();
     const bool show_marine = m_chk_api_marine->GetValue();
-    const VisParams& params = m_model.GetVisParams();
-    const bool is_primary = choice == m_choice_scalar1;
+    const std::array<wxBitmapComboBox*, 2> choices = { m_choice_scalar1, m_choice_scalar2 };
 
-    const ScalarParam selected = is_primary ? params.scalar1 : params.scalar2;
-    const ScalarParam excluded = is_primary ? params.scalar2 : params.scalar1;
+    // run and build list for both scalar choices
+    for (size_t i = 0; i < choices.size(); i++) {
 
-    choice->Clear();
-    int selected_idx = wxNOT_FOUND;
+        wxBitmapComboBox* choice = choices[i];
 
-    for (const auto& def : SCALAR_PARAMS) {
+        choice->Clear();
 
-        // skip if API not selected or scalar is selected in other list
-        if (def.source == ApiSource::Basic && !show_basic) continue;
-        if (def.source == ApiSource::Marine && !show_marine) continue;
-        if (def.id != ScalarParam::None && def.id == excluded) continue;
+        for (const auto& def : SCALAR_PARAMS) {
 
-        // add to list, store id as client data
-        int idx = choice->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id);
+            // skip if API not selected
+            if ((def.source == ApiSource::Basic) && (!show_basic)) continue;
+            if ((def.source == ApiSource::Marine) && (!show_marine)) continue;
 
-        // check if this scalar was previously selected
-        if (def.id == selected) selected_idx = idx;
+            // add to list, store id as client data
+            choice->Append(
+                def.label,
+                m_img_engine.GetParamIcon(def.id),
+                (void*)(intptr_t)def.id);
+        }
+
+        choice->SetSelection(0);
     }
-
-    // restore user's selection, fallback to 0 (None)
-    choice->SetSelection(selected_idx != wxNOT_FOUND ? selected_idx : 0);
 }
 
 void MrControlDialog::RebuildVectorChoices()
@@ -895,15 +898,8 @@ void MrControlDialog::RebuildVectorChoices()
     bool show_basic = m_chk_api_basic->GetValue();
     bool show_marine = m_chk_api_marine->GetValue();
 
-    // get current selection by id
-    int sel_idx = m_choice_vector->GetSelection();
-    VectorParam sel_id = (sel_idx != wxNOT_FOUND)
-        ? static_cast<VectorParam>((intptr_t)m_choice_vector->GetClientData(sel_idx))
-        : VectorParam::None;
-
     // rebuild vector choices
     m_choice_vector->Clear();
-    sel_idx = wxNOT_FOUND;
 
     for (const auto& def : VECTOR_PARAMS) {
 
@@ -912,14 +908,10 @@ void MrControlDialog::RebuildVectorChoices()
         if (def.source == ApiSource::Marine && !show_marine) continue;
 
         // add to list, store id as client data
-        int idx = m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id);
-
-        // check if this vector was previously selected
-        if (def.id == sel_id) sel_idx = idx;
+        m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id);
     }
 
-    // restore user's selection, fallback to 0 (None)
-    m_choice_vector->SetSelection(sel_idx != wxNOT_FOUND ? sel_idx : 0);
+    m_choice_vector->SetSelection(0);
 }
 
 void MrControlDialog::RebuildSymbolChoices()

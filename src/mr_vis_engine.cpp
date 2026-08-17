@@ -1453,7 +1453,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
 /*              Main Renderers              */
 /* **************************************** */
 
-void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& image_engine, float obj_scale, double gui_scale)
+void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& img_engine, float obj_scale, double gui_scale)
 {
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
@@ -1465,9 +1465,9 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const V
 
     /* Data Preparation */
     UpdateVisData(vp, track, params, obj_scale);
-    if (((vector_count > 0) || (symbol_count > 0)) && (!image_engine.AreTexturesValid())) {
-        const int image_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
-        image_engine.PrepareTextures(image_size);
+    if (((vector_count > 0) || (symbol_count > 0)) && (!img_engine.AreTexturesValid())) {
+        const int img_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
+        img_engine.PrepareTextures(img_size);
     }
 
     /* OpenGL Setup */
@@ -1509,13 +1509,13 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const V
     RenderHoveredPointGL(obj_scale);
 
     if (vector_count > 0) {
-        const auto& textures = image_engine.GetVectorTextures(params.vector);
+        const auto& textures = img_engine.GetVectorTextures(params.vector);
         RenderVectorsGL(params.vector, textures, track_half_width, obj_scale);
     }
 
     if (symbol_count > 0) {
         const double normal_sign = (vector_count > 0) ? -1.0 : 1.0;
-        const auto& textures = image_engine.GetWeatherCodeTextures();
+        const auto& textures = img_engine.GetWeatherCodeTextures();
         RenderSymbolGL(textures, track_half_width, normal_sign, obj_scale);
     }
 
@@ -1526,7 +1526,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const V
     glPopAttrib();
 }
 
-void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& image_engine, float obj_scale, double gui_scale)
+void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& img_engine, float obj_scale, double gui_scale)
 {
     /* Vis Mode */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
@@ -1536,9 +1536,9 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& trac
 
     /* Data Preparation */
     UpdateVisData(vp, track, params, obj_scale);
-    if (((vector_count > 0) || (symbol_count > 0)) && (!image_engine.AreBitmapsValid())) {
-        const int image_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
-        image_engine.PrepareBitmaps(image_size);
+    if (((vector_count > 0) || (symbol_count > 0)) && (!img_engine.AreBitmapsValid())) {
+        const int img_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
+        img_engine.PrepareBitmaps(img_size);
     }
 
     /* Rendering Setup */
@@ -1575,13 +1575,13 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& trac
     RenderHoveredPointDC(dc, obj_scale);
 
     if (vector_count > 0) {
-        const auto& bitmaps = image_engine.GetVectorBitmaps(params.vector);
+        const auto& bitmaps = img_engine.GetVectorBitmaps(params.vector);
         RenderVectorsDC(dc, params.vector, bitmaps, track_half_width, obj_scale);
     }
 
     if (symbol_count > 0) {
         const double normal_sign = (vector_count > 0) ? -1.0 : 1.0;
-        const auto& bitmaps = image_engine.GetWeatherCodeBitmaps();
+        const auto& bitmaps = img_engine.GetWeatherCodeBitmaps();
         RenderSymbolDC(dc, bitmaps, track_half_width, normal_sign, obj_scale);
     }
 

@@ -6,6 +6,7 @@
 #include <wx/textctrl.h>
 #include <wx/listctrl.h>
 #include <wx/choice.h>
+#include <wx/bmpcbox.h>
 #include <wx/checkbox.h>
 #include <wx/stattext.h>
 #include <wx/string.h>
@@ -13,6 +14,7 @@
 
 class meteo_rewind_pi;
 class MrModel;
+class MrImgEngine;
 
 enum class FetchError;
 enum class FileError;
@@ -20,7 +22,7 @@ enum class FileOpMode;
 
 class MrControlDialog : public wxDialog {
 public:
-    MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model);
+    MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model, const MrImgEngine& img_engine);
     ~MrControlDialog();
 
     /* **************************************** */
@@ -42,6 +44,9 @@ private:
     // Reference to the data model (read-only)
     const MrModel& m_model;
 
+    // Reference to prepared parameter icons (read-only)
+    const MrImgEngine& m_img_engine;
+
     /* **************************************** */
     /*              UI Components               */
     /* **************************************** */
@@ -60,10 +65,10 @@ private:
     wxButton*         m_btn_export;
 
     // Page 2 - Visualization
-    wxChoice*   m_choice_scalar1;
-    wxChoice*   m_choice_scalar2;
-    wxChoice*   m_choice_vector;
-    wxCheckBox* m_chk_weather_code;
+    wxBitmapComboBox* m_choice_scalar1;
+    wxBitmapComboBox* m_choice_scalar2;
+    wxBitmapComboBox* m_choice_vector;
+    wxCheckBox*       m_chk_weather_code;
 
     // Page 3 - Settings
     wxButton* m_btn_info;
@@ -101,7 +106,7 @@ private:
     void OnFetchTrack(wxCommandEvent& event);
 
     // Handles visualization options change, updates UI and notifies controller
-    void OnScalarChanged(wxCommandEvent& event);
+    void OnScalarDropdown(wxCommandEvent& event);
     void OnVisSelectionChanged(wxCommandEvent& event);
 
     // Handles `More Info` button, shows additional info about plugin
@@ -124,7 +129,7 @@ private:
     void ToggleApiCheckboxes(bool is_enabled);
     void ToggleVisSection(bool is_enabled);
 
-    void RebuildScalarChoices();
+    void RebuildScalarChoices(wxBitmapComboBox* choice = nullptr);
     void RebuildVectorChoices();
     void RebuildSymbolChoices();
     

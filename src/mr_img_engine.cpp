@@ -1,5 +1,6 @@
 #include "mr_img_engine.h"
 
+#include "mr_globals.h"
 #include "ocpn_plugin.h"
 
 #include <cmath>
@@ -97,6 +98,39 @@ constexpr const char* WEATHER_CODE_FILES[] = {
     "wi-day-sleet-storm.svg",
 };
 
+/* Parameter icons are ordered by the corresponding enum values. */
+constexpr const char* SCALAR_PARAM_ICON_FILES[] = {
+    "none.svg",
+    "temperature_2m.svg",
+    "wind_speed_10m.svg",
+    "wind_gusts_10m.svg",
+    "pressure_msl.svg",
+    "cloud_cover.svg",
+    "rain.svg",
+    "snowfall.svg",
+    "wave_height.svg",
+    "wave_period.svg",
+    "wind_wave_height.svg",
+    "wind_wave_period.svg",
+    "swell_wave_height.svg",
+    "swell_wave_period.svg",
+    "sea_surface_temperature.svg",
+    "sea_level_height_msl.svg",
+    "ocean_current_velocity.svg",
+};
+
+constexpr const char* VECTOR_PARAM_ICON_FILES[] = {
+    "none.svg",
+    "wind_direction_10m.svg",
+    "wave_direction.svg",
+    "wind_wave_direction.svg",
+    "swell_wave_direction.svg",
+    "ocean_current_direction.svg",
+};
+
+static_assert(std::size(SCALAR_PARAM_ICON_FILES) == (static_cast<size_t>(ScalarParam::OceanCurrentVelocity) + 1));
+static_assert(std::size(VECTOR_PARAM_ICON_FILES) == (static_cast<size_t>(VectorParam::OceanCurrent) + 1));
+
 
 /* **************************************** */
 /*              Icon Selection              */
@@ -175,6 +209,48 @@ MrImgEngine::~MrImgEngine()
 void MrImgEngine::Init(const wxString& plugin_data_dir)
 {
     m_plugin_data_dir = plugin_data_dir;
+}
+
+
+/* **************************************** */
+/*          Parameter Icons                 */
+/* **************************************** */
+
+void MrImgEngine::PrepareParamIcons()
+{
+    wxFileName icon_dir(m_plugin_data_dir, wxEmptyString);
+    icon_dir.AppendDir(wxT("data"));
+    icon_dir.AppendDir(wxT("params"));
+
+    const auto load_icon = [&icon_dir](const char* filename) {
+        wxFileName file_path = icon_dir;
+        file_path.SetFullName(wxString::FromUTF8(filename));
+
+        const wxBitmapBundle icon = wxBitmapBundle::FromSVGFile(
+            file_path.GetFullPath(),
+            wxSize(PARAM_ICON_SIZE, PARAM_ICON_SIZE));
+        if (!icon.IsOk()) {
+            wxLogError(wxT("MeteoRewind [IMG] ERROR: cannot load parameter icon %s"), file_path.GetFullPath());
+        }
+
+        return icon;
+    };
+
+    const wxBitmapBundle none_icon = load_icon("none.svg");
+
+    m_scalar_param_icons.resize(std::size(SCALAR_PARAM_ICON_FILES));
+    m_scalar_param_icons[0] = none_icon;
+    for (size_t i = 1; i < std::size(SCALAR_PARAM_ICON_FILES); i++) {
+        m_scalar_param_icons[i] = load_icon(SCALAR_PARAM_ICON_FILES[i]);
+    }
+
+    m_vector_param_icons.resize(std::size(VECTOR_PARAM_ICON_FILES));
+    m_vector_param_icons[0] = none_icon;
+    for (size_t i = 1; i < std::size(VECTOR_PARAM_ICON_FILES); i++) {
+        m_vector_param_icons[i] = load_icon(VECTOR_PARAM_ICON_FILES[i]);
+    }
+
+    m_weather_code_param_icon = load_icon("weather_code.svg");
 }
 
 
@@ -286,14 +362,14 @@ unsigned int MrImgEngine::CreateGLTextureFromSVG(const wxString& file_path, int 
     }
 
     // check image transparency
-    const wxImage image = bitmap.ConvertToImage();
-    if ((!image.IsOk()) || (!image.HasAlpha())) {
+    const wxImage img = bitmap.ConvertToImage();
+    if ((!img.IsOk()) || (!img.HasAlpha())) {
         wxLogError(wxT("Meteo Rewind: SVG texture has no transparency %s"), file_path);
         return 0;
     }
 
     // get opacity mask from image
-    const unsigned char* opacity = image.GetAlpha();
+    const unsigned char* opacity = img.GetAlpha();
 
     // create OpenGL texture
     unsigned int texture = 0;
@@ -368,17 +444,17 @@ void MrImgEngine::CreateGLTextures(const char* const files[], size_t file_count,
 }
 
 /* Prepares all textures for the requested image size. */
-void MrImgEngine::PrepareTextures(int image_size)
+void MrImgEngine::PrepareTextures(int img_size)
 {
     DeleteGLTextures(m_wind_arrow_textures);
     DeleteGLTextures(m_wave_arrow_textures);
     DeleteGLTextures(m_curr_arrow_textures);
     DeleteGLTextures(m_weather_code_textures);
 
-    CreateGLTextures(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), image_size, m_wind_arrow_textures);
-    CreateGLTextures(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), image_size, m_wave_arrow_textures);
-    CreateGLTextures(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), image_size, m_curr_arrow_textures);
-    CreateGLTextures(WEATHER_CODE_FILES, std::size(WEATHER_CODE_FILES), wxT("weather_code"), image_size, m_weather_code_textures);
+    CreateGLTextures(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), img_size, m_wind_arrow_textures);
+    CreateGLTextures(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), img_size, m_wave_arrow_textures);
+    CreateGLTextures(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), img_size, m_curr_arrow_textures);
+    CreateGLTextures(WEATHER_CODE_FILES, std::size(WEATHER_CODE_FILES), wxT("weather_code"), img_size, m_weather_code_textures);
 
     m_are_textures_valid = true;
 }
@@ -399,7 +475,7 @@ void MrImgEngine::InvalidateBitmaps()
 }
 
 /* Loads SVG files and creates device context bitmaps. */
-void MrImgEngine::CreateDCBitmaps(const char* const files[], size_t file_count, const wxString& dir_name, int image_size, std::vector<wxBitmap>& bitmaps)
+void MrImgEngine::CreateDCBitmaps(const char* const files[], size_t file_count, const wxString& dir_name, int bitmap_size, std::vector<wxBitmap>& bitmaps)
 {
     wxFileName bitmap_dir(m_plugin_data_dir, wxEmptyString);
     bitmap_dir.AppendDir(wxT("data"));
@@ -412,7 +488,7 @@ void MrImgEngine::CreateDCBitmaps(const char* const files[], size_t file_count, 
         wxFileName file_path = bitmap_dir;
         file_path.SetFullName(wxString::FromUTF8(files[i]));
 
-        const wxBitmap bitmap = GetBitmapFromSVGFile(file_path.GetFullPath(), image_size, image_size);
+        const wxBitmap bitmap = GetBitmapFromSVGFile(file_path.GetFullPath(), bitmap_size, bitmap_size);
         if (!bitmap.IsOk()) {
             wxLogError(wxT("MeteoRewind [VIS] ERROR: cannot load SVG bitmap %s"), file_path.GetFullPath());
             bitmaps.clear();
@@ -426,12 +502,12 @@ void MrImgEngine::CreateDCBitmaps(const char* const files[], size_t file_count, 
 }
 
 /* Prepares all device context bitmaps for the requested image size. */
-void MrImgEngine::PrepareBitmaps(int image_size)
+void MrImgEngine::PrepareBitmaps(int img_size)
 {
-    CreateDCBitmaps(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), image_size, m_wind_arrow_bitmaps);
-    CreateDCBitmaps(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), image_size, m_wave_arrow_bitmaps);
-    CreateDCBitmaps(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), image_size, m_curr_arrow_bitmaps);
-    CreateDCBitmaps(WEATHER_CODE_FILES, std::size(WEATHER_CODE_FILES), wxT("weather_code"), image_size, m_weather_code_bitmaps);
+    CreateDCBitmaps(WIND_ARROW_FILES, std::size(WIND_ARROW_FILES), wxT("wind"), img_size, m_wind_arrow_bitmaps);
+    CreateDCBitmaps(WAVE_ARROW_FILES, std::size(WAVE_ARROW_FILES), wxT("wave"), img_size, m_wave_arrow_bitmaps);
+    CreateDCBitmaps(CURR_ARROW_FILES, std::size(CURR_ARROW_FILES), wxT("current"), img_size, m_curr_arrow_bitmaps);
+    CreateDCBitmaps(WEATHER_CODE_FILES, std::size(WEATHER_CODE_FILES), wxT("weather_code"), img_size, m_weather_code_bitmaps);
 
     m_are_bitmaps_valid = true;
 }
@@ -491,4 +567,19 @@ const std::vector<wxBitmap>& MrImgEngine::GetVectorBitmaps(VectorParam param) co
 const std::vector<wxBitmap>& MrImgEngine::GetWeatherCodeBitmaps() const
 {
     return m_weather_code_bitmaps;
+}
+
+const wxBitmapBundle& MrImgEngine::GetParamIcon(ScalarParam param) const
+{
+    return m_scalar_param_icons[static_cast<size_t>(param)];
+}
+
+const wxBitmapBundle& MrImgEngine::GetParamIcon(VectorParam param) const
+{
+    return m_vector_param_icons[static_cast<size_t>(param)];
+}
+
+const wxBitmapBundle& MrImgEngine::GetWeatherCodeParamIcon() const
+{
+    return m_weather_code_param_icon;
 }

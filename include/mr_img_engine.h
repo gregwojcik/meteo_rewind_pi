@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <wx/bitmap.h>
+#include <wx/bmpbndl.h>
 #include <wx/string.h>
 
 #include <vector>
@@ -15,6 +16,7 @@ public:
     ~MrImgEngine();
 
     void Init(const wxString& plugin_data_dir);
+    void PrepareParamIcons();
 
     /* **************************************** */
     /*              Icon Selection              */
@@ -27,14 +29,14 @@ public:
     /* **************************************** */
     bool AreTexturesValid() const;
     void InvalidateTextures();
-    void PrepareTextures(int image_size);
+    void PrepareTextures(int img_size);
 
     /* **************************************** */
     /*         Device Context Bitmaps           */
     /* **************************************** */
     bool AreBitmapsValid() const;
     void InvalidateBitmaps();
-    void PrepareBitmaps(int image_size);
+    void PrepareBitmaps(int img_size);
 
     /* **************************************** */
     /*             Prepared Images              */
@@ -43,12 +45,15 @@ public:
     const std::vector<unsigned int>& GetWeatherCodeTextures() const;
     const std::vector<wxBitmap>& GetVectorBitmaps(VectorParam param) const;
     const std::vector<wxBitmap>& GetWeatherCodeBitmaps() const;
+    const wxBitmapBundle& GetParamIcon(ScalarParam param) const;
+    const wxBitmapBundle& GetParamIcon(VectorParam param) const;
+    const wxBitmapBundle& GetWeatherCodeParamIcon() const;
 
 private:
     unsigned int CreateGLTextureFromSVG(const wxString& file_path, int size);
     void DeleteGLTextures(std::vector<unsigned int>& textures);
     void CreateGLTextures(const char* const files[], size_t file_count, const wxString& dir_name, int texture_size, std::vector<unsigned int>& textures);
-    void CreateDCBitmaps(const char* const files[], size_t file_count, const wxString& dir_name, int image_size, std::vector<wxBitmap>& bitmaps);
+    void CreateDCBitmaps(const char* const files[], size_t file_count, const wxString& dir_name, int bitmap_size, std::vector<wxBitmap>& bitmaps);
 
     wxString m_plugin_data_dir;
 
@@ -67,6 +72,10 @@ private:
     std::vector<wxBitmap> m_wave_arrow_bitmaps;
     std::vector<wxBitmap> m_curr_arrow_bitmaps;
     std::vector<wxBitmap> m_weather_code_bitmaps;
+
+    std::vector<wxBitmapBundle> m_scalar_param_icons;
+    std::vector<wxBitmapBundle> m_vector_param_icons;
+    wxBitmapBundle m_weather_code_param_icon;
 };
 
 #endif // MR_IMG_ENGINE_H

@@ -164,6 +164,7 @@ int meteo_rewind_pi::Init(void)
 
     // initialize image engine
     m_img_engine.Init(GetPluginDataDir("meteo_rewind_pi"));
+    m_img_engine.PrepareParamIcons();
 
     // create worker handler and bind its events
     m_worker_handler = new wxEvtHandler();
@@ -175,7 +176,7 @@ int meteo_rewind_pi::Init(void)
     m_point_tooltip = new MrPointTooltip(m_parent_window);
 
     // create control dialog
-    m_control_dialog = new MrControlDialog(m_parent_window, this, m_model);
+    m_control_dialog = new MrControlDialog(m_parent_window, this, m_model, m_img_engine);
 
     // other events
     m_zoom_timer.SetOwner(this);

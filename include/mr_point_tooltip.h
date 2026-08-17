@@ -6,11 +6,13 @@
 #include <array>
 #include <wx/popupwin.h>
 
+class MrImgEngine;
+class wxStaticBitmap;
 class wxStaticText;
 
 class MrPointTooltip : public wxPopupWindow {
 public:
-    MrPointTooltip(wxWindow* parent);
+    MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine);
     ~MrPointTooltip();
 
     void SetPoint(const TrackPoint& pt, const VisParams& params);
@@ -20,10 +22,17 @@ private:
     void SetHeader(const TrackPoint& pt);
     void SetContent(const TrackPoint& pt, const VisParams& params);
 
+    // Reference to prepared parameter icons (read-only)
+    const MrImgEngine& m_img_engine;
+
+    // Parameters represented by current content icons and labels
+    VisParams m_params;
+
     // Tooltip header (timestamp + coordinates)
     wxStaticText* m_header;
 
-    // Tooltip content (labels + values)
+    // Tooltip content (icons + labels + values)
+    std::array<wxStaticBitmap*, 4> m_icons = {};
     std::array<wxStaticText*, 4> m_labels = {};
     std::array<wxStaticText*, 4> m_values = {};
 };

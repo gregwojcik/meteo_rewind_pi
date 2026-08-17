@@ -3,9 +3,11 @@
 #include <wx/numformatter.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
+#include <wx/statbmp.h>
 #include <wx/statline.h>
 #include <wx/stattext.h>
 
+#include "mr_img_engine.h"
 #include "mr_point_tooltip.h"
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
@@ -53,7 +55,9 @@ wxString GetWeatherCodeDescription(int weather_code)
 
 }   // namespace
 
-MrPointTooltip::MrPointTooltip(wxWindow* parent) : wxPopupWindow(parent, wxBORDER_SIMPLE)
+MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine)
+    : wxPopupWindow(parent, wxBORDER_SIMPLE),
+      m_img_engine(img_engine)
 {
     // set control colors (match system tooltip)
     const wxColour background = wxSystemSettings::GetColour(wxSYS_COLOUR_INFOBK);
@@ -71,15 +75,17 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent) : wxPopupWindow(parent, wxBORDE
     m_header = new wxStaticText(this, wxID_ANY, wxEmptyString);
     m_header->SetFont(base_font);
 
-    // create content controls (labels + values)
-    wxFlexGridSizer* content_sizer = new wxFlexGridSizer(2, FromDIP(2), FromDIP(12));
+    // create content controls (icons + labels + values)
+    wxFlexGridSizer* content_sizer = new wxFlexGridSizer(3, FromDIP(2), FromDIP(8));
     for (size_t i = 0; i < m_labels.size(); i++) {
+        m_icons[i] = new wxStaticBitmap(this, wxID_ANY, wxBitmapBundle());
         m_labels[i] = new wxStaticText(this, wxID_ANY, wxEmptyString);
         m_values[i] = new wxStaticText(this, wxID_ANY, wxEmptyString);
 
         m_labels[i]->SetFont(bold_font);
         m_values[i]->SetFont(base_font);
 
+        content_sizer->Add(m_icons[i], 0, wxALIGN_CENTER_VERTICAL);
         content_sizer->Add(m_labels[i], 0, wxALIGN_CENTER_VERTICAL);
         content_sizer->Add(m_values[i], 0, wxALIGN_CENTER_VERTICAL);
     }
@@ -121,13 +127,23 @@ void MrPointTooltip::SetHeader(const TrackPoint& pt)
 void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
 {
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+
+    const bool params_changed =
+        (m_params.scalar1 != params.scalar1)
+        || (m_params.scalar2 != params.scalar2)
+        || (m_params.vector != params.vector)
+        || (m_params.weather_code != params.weather_code);
+
     size_t row_idx = 0;
 
     // add scalars to content
     for (const auto scalar : scalars) {
         if (scalar == ScalarParam::None) continue;
 
-        m_labels[row_idx]->SetLabel(GetScalarLabel(scalar));
+        if (params_changed) {
+            m_labels[row_idx]->SetLabel(GetScalarLabel(scalar));
+            m_icons[row_idx]->SetBitmap(m_img_engine.GetParamIcon(scalar));
+        }
 
         double value = 0.0;
         if (!TryGetScalarValue(pt, scalar, value)) {
@@ -143,7 +159,11 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
 
     // add vector to content
     if (params.vector != VectorParam::None) {
-        m_labels[row_idx]->SetLabel(GetVectorLabel(params.vector));
+
+        if (params_changed) {
+            m_labels[row_idx]->SetLabel(GetVectorLabel(params.vector));
+            m_icons[row_idx]->SetBitmap(m_img_engine.GetParamIcon(params.vector));
+        }
 
         double value = 0.0;
         double direction = 0.0;
@@ -163,7 +183,11 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
 
     // add weather code to content
     if (params.weather_code) {
-        m_labels[row_idx]->SetLabel(wxT("Weather"));
+
+        if (params_changed) {
+            m_labels[row_idx]->SetLabel(wxT("Weather"));
+            m_icons[row_idx]->SetBitmap(m_img_engine.GetWeatherCodeParamIcon());
+        }
 
         if ((!pt.weather.has_value()) || (pt.weather->weather_code < 0)) {
             m_values[row_idx]->SetLabel(wxT("No data"));
@@ -181,14 +205,18 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
         row_idx++;
     }
 
+    m_params = params;
+
     // show rows with data
     for (size_t i = 0; i < row_idx; i++) {
+        m_icons[i]->Show();
         m_labels[i]->Show();
         m_values[i]->Show();
     }
 
     // hide rows without data
     for (size_t i = row_idx; i < m_labels.size(); i++) {
+        m_icons[i]->Hide();
         m_labels[i]->Hide();
         m_values[i]->Hide();
     }

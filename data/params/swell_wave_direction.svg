@@ -55,7 +55,7 @@
      sodipodi:nodetypes="cc" />
   <text
      xml:space="preserve"
-     style="font-size:8.89458px;writing-mode:lr-tb;direction:ltr;fill:#000000;stroke:#000000;stroke-width:1.13386;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0"
+     style="font-size:8.89458px;writing-mode:lr-tb;direction:ltr;fill:currentColor;stroke:currentColor;stroke-width:1.13386;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0"
      x="15.367846"
      y="17.385334"
      id="text5"
@@ -66,7 +66,7 @@
        y="17.385334"
        style="stroke-width:1.13386;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0">S</tspan></text>
   <path
-     style="fill:#000000;fill-opacity:1;stroke:#000000;stroke-width:2;stroke-dasharray:none;stroke-opacity:1"
+     style="fill:currentColor;fill-opacity:1;stroke:currentColor;stroke-width:2;stroke-dasharray:none;stroke-opacity:1"
      d="M 20.999974,7 15.999677,4.5 h 0.02717"
      id="path5"
      inkscape:label="path5" />

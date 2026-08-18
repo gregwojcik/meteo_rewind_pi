@@ -182,6 +182,7 @@ set(SRCS
 	src/tpicons.cpp
 	src/meteo_rewind_pi.cpp
 	src/mr_utils.cpp
+	src/mr_settings.cpp
 	src/mr_file_parser.cpp
 	src/mr_model.cpp
 	src/mr_control_dialog.cpp
@@ -196,6 +197,7 @@ set(HDRS
 	include/meteo_rewind_pi.h
 	include/tpicons.h
 	include/mr_utils.h
+	include/mr_settings.h
 	include/mr_globals.h
 	include/mr_types.h
 	include/mr_file_parser.h

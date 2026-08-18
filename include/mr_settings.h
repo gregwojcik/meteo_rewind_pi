@@ -1,0 +1,57 @@
+#ifndef MR_SETTINGS_H
+#define MR_SETTINGS_H
+
+#include "mr_types.h"
+
+class MrSettings {
+public:
+    MrSettings() = default;
+
+    /* **************************************** */
+    /*             Unit Management              */
+    /* **************************************** */
+
+    // Applies predefined unit set; "Custom" leaves the current selections unchanged
+    void SetUnitPreset(UnitPreset preset);
+
+    // Returns currently selected unit set; returns "Custom" when there is no match
+    UnitPreset GetUnitPreset() const;
+
+    TempUnit GetTempUnit() const { return m_temp_unit; }
+    void SetTempUnit(TempUnit unit) { m_temp_unit = unit; }
+
+    SpeedUnit GetSpeedUnit() const { return m_speed_unit; }
+    void SetSpeedUnit(SpeedUnit unit) { m_speed_unit = unit; }
+
+    DistUnit GetDistUnit() const { return m_dist_unit; }
+    void SetDistUnit(DistUnit unit) { m_dist_unit = unit; }
+
+    HeightUnit GetHeightUnit() const { return m_height_unit; }
+    void SetHeightUnit(HeightUnit unit) { m_height_unit = unit; }
+
+    RainUnit GetRainUnit() const { return m_rain_unit; }
+    void SetRainUnit(RainUnit unit) { m_rain_unit = unit; }
+
+    SnowUnit GetSnowUnit() const { return m_snow_unit; }
+    void SetSnowUnit(SnowUnit unit) { m_snow_unit = unit; }
+
+    PressUnit GetPressUnit() const { return m_press_unit; }
+    void SetPressUnit(PressUnit unit) { m_press_unit = unit; }
+
+    bool operator==(const MrSettings& other) const;
+    bool operator!=(const MrSettings& other) const;
+
+private:
+    bool IsSameUnitSet(const MrSettings& other) const;
+
+    // Nautical is the default unit set
+    TempUnit   m_temp_unit   = TempUnit::CELSIUS;
+    SpeedUnit  m_speed_unit  = SpeedUnit::KT;
+    DistUnit   m_dist_unit   = DistUnit::NM;
+    HeightUnit m_height_unit = HeightUnit::M;
+    RainUnit   m_rain_unit   = RainUnit::MM;
+    SnowUnit   m_snow_unit   = SnowUnit::CM;
+    PressUnit  m_press_unit  = PressUnit::HPA;
+};
+
+#endif // MR_SETTINGS_H

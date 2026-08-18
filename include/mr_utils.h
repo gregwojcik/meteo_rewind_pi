@@ -36,14 +36,6 @@
 #include "version.h"
 #include "mr_types.h"
 
-const wxChar *ParseGPXDateTime(wxDateTime &dt, const wxChar *datetime);
-
-wxString GetUUID(void);
-
-int GetRandomNumber(int range_min, int range_max);
-
-void checkGlError(const char* op, const char* filename, int linenumber);
-
 // returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();
 
@@ -67,25 +59,22 @@ std::time_t IsoToTimestamp(const char* iso_datetime);
 // Formats std::time_t timestamp into string with given format
 std::string FormatTimestamp(std::time_t timestamp, const char* format);
 
-// returns distance in meters between two points using the Haversine formula
+// Returns distance in meters between two points using the Haversine formula
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);
 
-// normalizes direction in degrees to range [0, 360)
+// Normalizes direction in degrees to range [0, 360)
 double NormalizeDirection(double direction);
 
-// extracts all double values from json `hourly` array, null elements become NaN
+// Extracts all double values from json `hourly` array, null elements become NaN
 std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key);
-
-// extracts all int values from json `hourly` array, null elements become -1
+// Extracts all int values from json `hourly` array, null elements become -1
 std::vector<int> GetParsedVectorInt(const nlohmann::json& field, const char* key);
 
-// performs linear interpolation between two values given fraction in range [0, 1)
+// Performs linear interpolation between two values given fraction in range [0, 1)
 double InterpolateLinear(double a, double b, double fraction);
-
-// performs nearest-neighbor interpolation between two values given fraction in range [0, 1)
+// Performs nearest-neighbor interpolation between two values given fraction in range [0, 1)
 int InterpolateNearest(int a, int b, double fraction);
-
-// performs interpolation for two vectors (val + dir), decomposes to u/v, interpolates, recomposes, follows meteorological convention
+// Performs interpolation for two vectors (val + dir), decomposes to u/v, interpolates, recomposes, follows meteorological convention
 std::pair<double, double> InterpolateVector(double val_a, double dir_a, double val_b, double dir_b, double fraction);
 
 #endif // MR_UTILS_H

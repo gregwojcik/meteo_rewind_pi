@@ -470,9 +470,9 @@ void MrApiFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchRequest& r
     std::time_t meteogram_min   = point_full_hour - 12 * HOUR_SEC;
     std::time_t meteogram_max   = point_full_hour + 12 * HOUR_SEC;
 
-    std::string fetch_min  = TimestampToIso(meteogram_min, "%Y-%m-%dT%H:00");
-    std::string fetch_max  = TimestampToIso(meteogram_max, "%Y-%m-%dT%H:00");
-    std::string point_date = TimestampToIso(fp.timestamp,  "%Y-%m-%dT%H:%M");
+    std::string fetch_min  = FormatTimestamp(meteogram_min, "%Y-%m-%dT%H:00");
+    std::string fetch_max  = FormatTimestamp(meteogram_max, "%Y-%m-%dT%H:00");
+    std::string point_date = FormatTimestamp(fp.timestamp,  "%Y-%m-%dT%H:%M");
 
     std::vector<WeatherData> merged_series;
 
@@ -855,8 +855,8 @@ bool MrApiFetcher::StartTrackTransfer(CURLM* multi, CURL* curl, FetchJob& job, A
     std::time_t curr_full_hour = job.fetch_pt.timestamp - (job.fetch_pt.timestamp % HOUR_SEC);
     std::time_t next_full_hour = curr_full_hour + HOUR_SEC;
 
-    std::string fetch_min = TimestampToIso(curr_full_hour, "%Y-%m-%dT%H:00");
-    std::string fetch_max = TimestampToIso(next_full_hour, "%Y-%m-%dT%H:00");
+    std::string fetch_min = FormatTimestamp(curr_full_hour, "%Y-%m-%dT%H:00");
+    std::string fetch_max = FormatTimestamp(next_full_hour, "%Y-%m-%dT%H:00");
 
     // build URL
     job.url = BuildApiUrl(source, job.fetch_pt.lat, job.fetch_pt.lon, fetch_min.c_str(), fetch_max.c_str());

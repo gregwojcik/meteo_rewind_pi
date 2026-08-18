@@ -47,14 +47,25 @@ void checkGlError(const char* op, const char* filename, int linenumber);
 // returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();
 
-// Converts speed between km/h, m/s and knots
-double ConvertSpeed(double value, SpeedUnit from, SpeedUnit to);
+// Converts temperature (°C, °F)
+double ConvertTempUnit(double value, TempUnit from, TempUnit to);
+// Converts speed (km/h, m/s, kt, mph)
+double ConvertSpeedUnit(double value, SpeedUnit from, SpeedUnit to);
+// Converts distance (m, km, nm, mi)
+double ConvertDistUnit(double value, DistUnit from, DistUnit to);
+// Converts height (m, ft)
+double ConvertHeightUnit(double value, HeightUnit from, HeightUnit to);
+// Converts rainfall (mm, in)
+double ConvertRainUnit(double value, RainUnit from, RainUnit to);
+// Converts snowfall (cm, in)
+double ConvertSnowUnit(double value, SnowUnit from, SnowUnit to);
+// Converts pressure (hPa, inHg, mmHg)
+double ConvertPressUnit(double value, PressUnit from, PressUnit to);
 
-// parses ISO8601 string to std::time_t
-std::time_t IsoToTimestamp(const char* timestamp);
-
-// formats a std::time_t timestamp using std::strftime in UTC timezone
-std::string TimestampToIso(std::time_t ts, const char* format);
+// Converts ISO 8601 UTC date-time into std::time_t
+std::time_t IsoToTimestamp(const char* iso_datetime);
+// Formats std::time_t timestamp into string with given format
+std::string FormatTimestamp(std::time_t timestamp, const char* format);
 
 // returns distance in meters between two points using the Haversine formula
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);

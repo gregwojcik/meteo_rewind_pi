@@ -113,7 +113,7 @@ void MrPointTooltip::SetPoint(const TrackPoint& pt, const VisParams& params)
 /* Takes track point and sets the header text; formats timestamp and coordinates */
 void MrPointTooltip::SetHeader(const TrackPoint& pt)
 {
-    const wxString timestamp = wxString::FromUTF8(TimestampToIso(pt.timestamp, "%Y-%m-%d %H:%M"));
+    const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M").c_str());
 
     m_header->SetLabel(wxString::Format(
         wxT("%s UTC  |  %.3f%c, %.3f%c"),

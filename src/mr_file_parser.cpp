@@ -330,7 +330,7 @@ FileError MrFileParser::Export(const Track& track, const std::string& file_path)
             trkpt->SetAttribute("lon", pt.lon);
 
             // set timestamp in ISO 8601
-            std::string ts = TimestampToIso(pt.timestamp, "%Y-%m-%dT%H:%M:%SZ");
+            std::string ts = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M:%SZ");
             tinyxml2::XMLElement* time_el = doc.NewElement("time");
             time_el->SetText(ts.c_str());
             trkpt->InsertEndChild(time_el);

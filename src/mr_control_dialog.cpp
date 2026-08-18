@@ -732,8 +732,8 @@ void MrControlDialog::UpdateFileList()
 
         // build file list based on plugin's file entries
         m_file_list->CheckItem(idx, entry.is_checked);
-        m_file_list->SetItem(idx, 1, wxString::FromUTF8(TimestampToIso(entry.stats.time_min, "%d-%m-%Y").c_str()));
-        m_file_list->SetItem(idx, 2, wxString::FromUTF8(TimestampToIso(entry.stats.time_max, "%d-%m-%Y").c_str()));
+        m_file_list->SetItem(idx, 1, wxString::FromUTF8(FormatTimestamp(entry.stats.time_min, "%d-%m-%Y").c_str()));
+        m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.stats.time_max, "%d-%m-%Y").c_str()));
         m_file_list->SetItem(idx, 3, wxString::Format(wxT("%d"), entry.stats.pt_count));
     }
 }
@@ -773,8 +773,8 @@ void MrControlDialog::UpdateTracksSummary()
     }
 
     // format time range
-    wxString time_min_str = wxString::FromUTF8(TimestampToIso(range_min, "%d.%m.%Y %H:%M").c_str());
-    wxString time_max_str = wxString::FromUTF8(TimestampToIso(range_max, "%d.%m.%Y %H:%M").c_str());
+    wxString time_min_str = wxString::FromUTF8(FormatTimestamp(range_min, "%d.%m.%Y %H:%M").c_str());
+    wxString time_max_str = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M").c_str());
 
     // build tracks summary
     wxString summary = wxString::Format(wxT("Points: %d\nTime range: %s - %s"),

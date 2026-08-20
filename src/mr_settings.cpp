@@ -10,6 +10,8 @@
 
 namespace {
 
+constexpr int SETTINGS_VERSION = 1;
+
 template <typename Unit>
 struct UnitId {
     Unit unit;
@@ -118,7 +120,8 @@ wxString GetSettingsPath(const wxString& plugin_dir)
 bool MrSettings::SaveSettings(const wxString& plugin_dir) const
 {
     // create JSON object and fill it with current settings
-    nlohmann::json settings;
+    nlohmann::ordered_json settings;
+    settings["version"] = SETTINGS_VERSION;
     settings["units"] = {
         { "temperature", GetUnitId(m_temp_unit, TEMP_UNIT_IDS) },
         { "speed", GetUnitId(m_speed_unit, SPEED_UNIT_IDS) },
@@ -187,6 +190,12 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
     if (!settings.is_object()) {
         wxLogMessage("MeteoRewind: [CONF] ERROR: Invalid root object in '%s'", filepath.c_str());
         return false;
+    }
+
+    // check settings version; when missing/invalid/outdated, log warning
+    const auto version_it = settings.find("version");
+    if ((version_it == settings.end()) || (!version_it->is_number_integer()) || (*version_it != SETTINGS_VERSION)) {
+        wxLogMessage("MeteoRewind: [CONF] WARNING: Incompatible settings version in '%s'; loading supported settings", filepath.c_str());
     }
 
     MrSettings loaded;

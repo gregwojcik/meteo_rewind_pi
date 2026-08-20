@@ -16,7 +16,7 @@ public:
     // Saves `settings.json` in plugin's private data directory
     bool SaveSettings(const wxString& plugin_dir) const;
 
-    // Loads `settings.json`; on error, leaves current settings
+    // Loads `settings.json`; missing values retain their defaults
     bool LoadSettings(const wxString& plugin_dir);
 
     /* **************************************** */

@@ -34,6 +34,7 @@
 #include <wx/event.h>
 #include <wx/dir.h>
 #include <wx/filefn.h>
+#include <wx/filename.h>
 #include <wx/thread.h>
 
 #include <wx/aui/aui.h>
@@ -158,7 +159,6 @@ int meteo_rewind_pi::Init(void)
     AddLocaleCatalog( PLUGIN_CATALOG_NAME );
 
     m_parent_window = GetOCPNCanvasWindow();
-    m_pTPConfig = GetOCPNConfigObject();
 
     LoadConfig();
 
@@ -241,9 +241,7 @@ bool meteo_rewind_pi::DeInit(void)
     m_control_dialog = nullptr;
     
     // save plugin's current config for next session
-    if (m_pTPConfig) {
-        SaveConfig();
-    }
+    SaveConfig();
     
     return true;
 }
@@ -420,18 +418,23 @@ void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
 
 void meteo_rewind_pi::SaveConfig()
 {
-    wxFileConfig *pConf = m_pTPConfig;
-    if (pConf) {
-        pConf->SetPath( wxS("/Settings/meteo_rewind_pi") );
-    }
+    m_settings.SaveSettings(*g_PrivateDataDir);
 }
 
 void meteo_rewind_pi::LoadConfig()
 {
-    wxFileConfig *pConf = m_pTPConfig;
-    if (pConf) {
-        pConf->SetPath( wxS("/Settings/meteo_rewind_pi") );
-    }
+    m_settings.LoadSettings(*g_PrivateDataDir);
+}
+
+bool meteo_rewind_pi::SetSettings(const MrSettings& settings)
+{
+    if (m_settings == settings) return false;
+
+    m_settings = settings;
+
+    if (m_parent_window) RequestRefresh(m_parent_window);
+
+    return true;
 }
 
 void meteo_rewind_pi::SetColorScheme(PI_ColorScheme cs)

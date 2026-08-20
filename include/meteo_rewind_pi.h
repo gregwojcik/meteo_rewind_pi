@@ -133,13 +133,13 @@ std::cout << x  << std::endl ; } while (0)
 #include "ocpn_plugin.h"
 
 #include <wx/string.h>
-#include <wx/fileconf.h>
 #include <wx/timer.h>
 
 #include <vector>
 
 #include "mr_img_engine.h"
 #include "mr_model.h"
+#include "mr_settings.h"
 #include "mr_vis_engine.h"
 #include "mr_globals.h"
 #include "mr_control_dialog.h"
@@ -154,7 +154,6 @@ public:
     ~meteo_rewind_pi();
 
     wxWindow        *m_parent_window;
-    wxFileConfig    *m_pTPConfig;
 
     int  Init(void);
     bool DeInit(void);
@@ -190,6 +189,10 @@ public:
     void appendOSDirSlash(wxString* pString);
     void SetToolbarTool(void);
     void ToggleToolbarIcon(void);
+
+    // Settings management, setter/getter
+    const MrSettings& GetSettings() const { return m_settings; }
+    bool SetSettings(const MrSettings& settings);
 
     // Starts asynchronous parsing of filepath; returns error or OK
     FileError AddFile(const wxString& filepath);
@@ -257,6 +260,9 @@ private:
 
     // Commits a complete parse/process result received from the file worker
     void FileOpCompleted(wxThreadEvent& event);
+
+    // Plugin's current user settings; manages configurable parameters; saves and loads config to/from file
+    MrSettings       m_settings;
 
     // Plugin's main data model; contains track, files, and stats; exposes set/get methods for controller and view
     MrModel          m_model;

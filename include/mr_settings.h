@@ -1,11 +1,23 @@
 #ifndef MR_SETTINGS_H
 #define MR_SETTINGS_H
 
+#include <wx/string.h>
+
 #include "mr_types.h"
 
 class MrSettings {
 public:
     MrSettings() = default;
+
+    /* **************************************** */
+    /*              Configuration               */
+    /* **************************************** */
+
+    // Saves `settings.json` in plugin's private data directory
+    bool SaveSettings(const wxString& plugin_dir) const;
+
+    // Loads `settings.json`; on error, leaves current settings
+    bool LoadSettings(const wxString& plugin_dir);
 
     /* **************************************** */
     /*             Unit Management              */
@@ -44,7 +56,7 @@ public:
 private:
     bool IsSameUnitSet(const MrSettings& other) const;
 
-    // Nautical is the default unit set
+    // Units; defaults to "Nautical" preset
     TempUnit   m_temp_unit   = TempUnit::CELSIUS;
     SpeedUnit  m_speed_unit  = SpeedUnit::KT;
     DistUnit   m_dist_unit   = DistUnit::NM;

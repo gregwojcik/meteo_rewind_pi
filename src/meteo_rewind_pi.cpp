@@ -164,7 +164,6 @@ int meteo_rewind_pi::Init(void)
 
     // initialize image engine
     m_img_engine.Init(GetPluginDataDir("meteo_rewind_pi"));
-    m_img_engine.PrepareParamIcons();
 
     // create worker handler and bind its events
     m_worker_handler = new wxEvtHandler();
@@ -504,7 +503,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis_engine.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams(), m_img_engine, m_obj_scale, m_gui_scale);
+    m_vis_engine.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams(), m_obj_scale, m_gui_scale);
 
     return true;
 }
@@ -516,7 +515,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis_engine.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams(), m_img_engine, m_obj_scale, m_gui_scale);
+    m_vis_engine.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams(), m_obj_scale, m_gui_scale);
 
     return true;
 }

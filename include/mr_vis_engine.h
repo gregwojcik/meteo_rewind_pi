@@ -14,7 +14,7 @@ class wxDC;
 
 class MrVisEngine {
 public:
-    MrVisEngine();
+    MrVisEngine(MrImgEngine& img_engine);
     ~MrVisEngine();
 
     /* **************************************** */
@@ -77,10 +77,13 @@ public:
     /* **************************************** */
     /*              Main Renderers              */
     /* **************************************** */
-    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& image_engine, float obj_scale, double gui_scale);
-    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, MrImgEngine& image_engine, float obj_scale, double gui_scale);
+    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale);
+    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale);
 
 private:
+    // Image resources used by the main renderers
+    MrImgEngine& m_img_engine;
+
     // Main vis data structure for rendering
     VisData m_vis_data;
 

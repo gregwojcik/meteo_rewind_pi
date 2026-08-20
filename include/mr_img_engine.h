@@ -16,7 +16,6 @@ public:
     ~MrImgEngine();
 
     void Init(const wxString& plugin_data_dir);
-    void PrepareParamIcons();
 
     /* **************************************** */
     /*              Icon Selection              */
@@ -50,6 +49,8 @@ public:
     const wxBitmapBundle& GetWeatherCodeParamIcon() const;
 
 private:
+    void PrepareParamIcons();
+
     unsigned int CreateGLTextureFromSVG(const wxString& file_path, int size);
     void DeleteGLTextures(std::vector<unsigned int>& textures);
     void CreateGLTextures(const char* const files[], size_t file_count, const wxString& dir_name, int texture_size, std::vector<unsigned int>& textures);

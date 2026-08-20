@@ -206,9 +206,11 @@ MrImgEngine::~MrImgEngine()
     DeleteGLTextures(m_weather_code_textures);
 }
 
+/* Inits image engine; sets plugin data directory and prepares icon set for parameters. */
 void MrImgEngine::Init(const wxString& plugin_data_dir)
 {
     m_plugin_data_dir = plugin_data_dir;
+    PrepareParamIcons();
 }
 
 

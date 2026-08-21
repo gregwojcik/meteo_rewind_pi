@@ -9,12 +9,13 @@
 #include <wx/gdicmn.h>
 
 class MrImgEngine;
+class MrSettings;
 class PlugIn_ViewPort;
 class wxDC;
 
 class MrVisEngine {
 public:
-    MrVisEngine(MrImgEngine& img_engine);
+    MrVisEngine(MrImgEngine& img_engine, const MrSettings& settings);
     ~MrVisEngine();
 
     /* **************************************** */
@@ -83,6 +84,9 @@ public:
 private:
     // Image resources used by the main renderers
     MrImgEngine& m_img_engine;
+
+    // Current user settings used for presentation
+    const MrSettings& m_settings;
 
     // Main vis data structure for rendering
     VisData m_vis_data;

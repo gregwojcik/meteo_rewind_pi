@@ -39,21 +39,6 @@
 // returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();
 
-// Converts temperature (°C, °F)
-double ConvertTempUnit(double value, TempUnit from, TempUnit to);
-// Converts speed (km/h, m/s, kt, mph)
-double ConvertSpeedUnit(double value, SpeedUnit from, SpeedUnit to);
-// Converts distance (m, km, nm, mi)
-double ConvertDistUnit(double value, DistUnit from, DistUnit to);
-// Converts height (m, ft)
-double ConvertHeightUnit(double value, HeightUnit from, HeightUnit to);
-// Converts rainfall (mm, in)
-double ConvertRainUnit(double value, RainUnit from, RainUnit to);
-// Converts snowfall (cm, in)
-double ConvertSnowUnit(double value, SnowUnit from, SnowUnit to);
-// Converts pressure (hPa, inHg, mmHg)
-double ConvertPressUnit(double value, PressUnit from, PressUnit to);
-
 // Converts ISO 8601 UTC date-time into std::time_t
 std::time_t IsoToTimestamp(const char* iso_datetime);
 // Formats std::time_t timestamp into string with given format

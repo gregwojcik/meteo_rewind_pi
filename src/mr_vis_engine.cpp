@@ -2,6 +2,7 @@
 
 #include "mr_globals.h"
 #include "mr_img_engine.h"
+#include "mr_settings.h"
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
 #include "ocpn_plugin.h"
@@ -303,8 +304,9 @@ wxPen CreateVisPen(const wxColour& color, int width)
 } // namespace
 
 
-MrVisEngine::MrVisEngine(MrImgEngine& img_engine)
-    : m_img_engine(img_engine)
+MrVisEngine::MrVisEngine(MrImgEngine& img_engine, const MrSettings& settings)
+    : m_img_engine(img_engine),
+      m_settings(settings)
 {
 }
 
@@ -1316,7 +1318,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
         const int label_y = bar_y + bar_height;
 
         // draw legend title
-        draw_text(GetLegendTitle(scalar, scalar_idx, scalar_count), entry_x, entry_y);
+        draw_text(GetLegendTitle(scalar, scalar_idx, scalar_count, m_settings), entry_x, entry_y);
 
         // fallback when no data is available for selected scalar; draws white rect with "NO DATA" label
         if (!std::isfinite(track_min_vals[scalar_idx])) {
@@ -1356,8 +1358,8 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
         glEnd();
 
         // draw min/max labels
-        const wxString min_label = GetLegendLabel(range_min);
-        const wxString max_label = GetLegendLabel(range_max);
+        const wxString min_label = GetLegendLabel(ConvertScalarValue(scalar, range_min, m_settings));
+        const wxString max_label = GetLegendLabel(ConvertScalarValue(scalar, range_max, m_settings));
         int max_label_width = 0;
         m_gl_font.GetTextExtent(max_label, &max_label_width, nullptr);
 
@@ -1406,7 +1408,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
         const int label_y = bar_y + bar_height;
 
         // draw legend title
-        dc.DrawText(GetLegendTitle(scalar, scalar_idx, scalar_count), entry_x, entry_y);
+        dc.DrawText(GetLegendTitle(scalar, scalar_idx, scalar_count, m_settings), entry_x, entry_y);
 
         // fallback when no data is available for selected scalar; draws white rect with "NO DATA" label
         if (!std::isfinite(track_min_vals[scalar_idx])) {
@@ -1437,8 +1439,8 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
         }
 
         // draw min/max labels
-        const wxString min_label = GetLegendLabel(range_min);
-        const wxString max_label = GetLegendLabel(range_max);
+        const wxString min_label = GetLegendLabel(ConvertScalarValue(scalar, range_min, m_settings));
+        const wxString max_label = GetLegendLabel(ConvertScalarValue(scalar, range_max, m_settings));
         wxCoord max_label_width = 0;
         dc.GetTextExtent(max_label, &max_label_width, nullptr);
 

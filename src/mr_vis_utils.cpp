@@ -1,5 +1,7 @@
 #include "mr_vis_utils.h"
 
+#include "mr_settings.h"
+#include "mr_units.h"
 #include "mr_utils.h"
 
 #include <cmath>
@@ -401,6 +403,55 @@ bool TryGetVectorValue(const TrackPoint& pt, VectorParam param, double& out_val,
     return (std::isfinite(out_val)) && (std::isfinite(out_dir));
 }
 
+double ConvertScalarValue(ScalarParam param, double value, const MrSettings& settings)
+{
+    switch (param) {
+        case ScalarParam::Temperature:
+        case ScalarParam::SeaSurfaceTemperature:
+            return ConvertTempUnit(value, TempUnit::CELSIUS, settings.GetTempUnit());
+
+        case ScalarParam::WindSpeed:
+        case ScalarParam::WindGusts:
+        case ScalarParam::OceanCurrentVelocity:
+            return ConvertSpeedUnit(value, SpeedUnit::KT, settings.GetSpeedUnit());
+
+        case ScalarParam::SeaLevelPressure:
+            return ConvertPressUnit(value, PressUnit::HPA, settings.GetPressUnit());
+
+        case ScalarParam::Rain:
+            return ConvertRainUnit(value, RainUnit::MM, settings.GetRainUnit());
+
+        case ScalarParam::Snowfall:
+            return ConvertSnowUnit(value, SnowUnit::CM, settings.GetSnowUnit());
+
+        case ScalarParam::WaveHeight:
+        case ScalarParam::WindWaveHeight:
+        case ScalarParam::SwellWaveHeight:
+        case ScalarParam::SeaLevelHeightMSL:
+            return ConvertHeightUnit(value, HeightUnit::M, settings.GetHeightUnit());
+
+        default:
+            return value;
+    }
+}
+
+double ConvertVectorValue(VectorParam param, double value, const MrSettings& settings)
+{
+    switch (param) {
+        case VectorParam::Wind:
+        case VectorParam::OceanCurrent:
+            return ConvertSpeedUnit(value, SpeedUnit::KT, settings.GetSpeedUnit());
+
+        case VectorParam::Wave:
+        case VectorParam::WindWave:
+        case VectorParam::Swell:
+            return ConvertHeightUnit(value, HeightUnit::M, settings.GetHeightUnit());
+
+        default:
+            return value;
+    }
+}
+
 wxString GetScalarLabel(ScalarParam param)
 {
     for (const auto& def : SCALAR_PARAMS) {
@@ -419,42 +470,52 @@ wxString GetVectorLabel(VectorParam param)
     return wxEmptyString;
 }
 
-wxString GetVectorUnit(VectorParam param)
+wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings)
 {
-    if ((param == VectorParam::Wind) || (param == VectorParam::OceanCurrent)) return wxT("kt");
+    switch (param) {
+        case VectorParam::Wind:
+        case VectorParam::OceanCurrent:
+            return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
 
-    return wxT("m");
+        case VectorParam::Wave:
+        case VectorParam::WindWave:
+        case VectorParam::Swell:
+            return GetUnitLabel(settings.GetHeightUnit(), HEIGHT_UNITS);
+
+        default:
+            return wxEmptyString;
+    }
 }
 
-wxString GetScalarUnit(ScalarParam param)
+wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
 {
     switch (param) {
         case ScalarParam::Temperature:
         case ScalarParam::SeaSurfaceTemperature:
-            return wxString::Format(wxT("%cC"), 0x00B0);
+            return GetUnitLabel(settings.GetTempUnit(), TEMP_UNITS);
 
         case ScalarParam::WindSpeed:
         case ScalarParam::WindGusts:
         case ScalarParam::OceanCurrentVelocity:
-            return wxT("kt");
+            return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
 
         case ScalarParam::SeaLevelPressure:
-            return wxT("hPa");
+            return GetUnitLabel(settings.GetPressUnit(), PRESS_UNITS);
 
         case ScalarParam::CloudCover:
             return wxT("%");
 
         case ScalarParam::Rain:
-            return wxT("mm");
+            return GetUnitLabel(settings.GetRainUnit(), RAIN_UNITS);
 
         case ScalarParam::Snowfall:
-            return wxT("cm");
+            return GetUnitLabel(settings.GetSnowUnit(), SNOW_UNITS);
 
         case ScalarParam::WaveHeight:
         case ScalarParam::WindWaveHeight:
         case ScalarParam::SwellWaveHeight:
         case ScalarParam::SeaLevelHeightMSL:
-            return wxT("m");
+            return GetUnitLabel(settings.GetHeightUnit(), HEIGHT_UNITS);
 
         case ScalarParam::WavePeriod:
         case ScalarParam::WindWavePeriod:
@@ -530,10 +591,10 @@ size_t GetChartScaleLevel(float chart_scale)
 /* **************************************** */
 
 // Takes scalar param, its index and total count; returns legend title for this scalar
-wxString GetLegendTitle(ScalarParam param, size_t scalar_idx, size_t scalar_count)
+wxString GetLegendTitle(ScalarParam param, size_t scalar_idx, size_t scalar_count, const MrSettings& settings)
 {
     const wxString label = GetScalarLabel(param);
-    const wxString unit = GetScalarUnit(param);
+    const wxString unit = GetScalarUnitLabel(param, settings);
     const wxString side = (scalar_idx == 0) ? wxT("Left") : wxT("Right");
 
     if (scalar_count == 2) return wxString::Format(wxT("%s - %s [%s]"), side, label, unit);

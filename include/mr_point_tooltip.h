@@ -7,12 +7,13 @@
 #include <wx/popupwin.h>
 
 class MrImgEngine;
+class MrSettings;
 class wxStaticBitmap;
 class wxStaticText;
 
 class MrPointTooltip : public wxPopupWindow {
 public:
-    MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine);
+    MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, const MrSettings& settings);
     ~MrPointTooltip();
 
     void SetPoint(const TrackPoint& pt, const VisParams& params);
@@ -24,6 +25,9 @@ private:
 
     // Reference to prepared parameter icons (read-only)
     const MrImgEngine& m_img_engine;
+
+    // Reference to plugin settings (read-only)
+    const MrSettings& m_settings;
 
     // Parameters represented by current content icons and labels
     VisParams m_params;

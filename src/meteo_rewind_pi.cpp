@@ -172,10 +172,10 @@ int meteo_rewind_pi::Init(void)
     m_worker_handler->Bind(EVT_FETCH_COMPLETE, &meteo_rewind_pi::FetchCompleted, this);
 
     // create point tooltip
-    m_point_tooltip = new MrPointTooltip(m_parent_window, m_img_engine);
+    m_point_tooltip = new MrPointTooltip(m_parent_window, m_img_engine, m_settings);
 
     // create control dialog
-    m_control_dialog = new MrControlDialog(m_parent_window, this, m_model, m_img_engine);
+    m_control_dialog = new MrControlDialog(m_parent_window, this, m_model, m_img_engine, m_settings);
 
     // other events
     m_zoom_timer.SetOwner(this);

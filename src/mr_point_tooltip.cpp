@@ -9,6 +9,7 @@
 
 #include "mr_img_engine.h"
 #include "mr_point_tooltip.h"
+#include "mr_settings.h"
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
 
@@ -55,9 +56,10 @@ wxString GetWeatherCodeDescription(int weather_code)
 
 }   // namespace
 
-MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine)
+MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, const MrSettings& settings)
     : wxPopupWindow(parent, wxBORDER_SIMPLE),
-      m_img_engine(img_engine)
+      m_img_engine(img_engine),
+      m_settings(settings)
 {
     // set control colors (match system tooltip)
     const wxColour background = wxSystemSettings::GetColour(wxSYS_COLOUR_INFOBK);
@@ -152,8 +154,8 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
             continue;
         }
 
-        const wxString value_text = wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
-        m_values[row_idx]->SetLabel(value_text + wxT(" ") + GetScalarUnit(scalar));
+        const wxString value_text = wxNumberFormatter::ToString(ConvertScalarValue(scalar, value, m_settings), 2, wxNumberFormatter::Style_NoTrailingZeroes);
+        m_values[row_idx]->SetLabel(value_text + wxT(" ") + GetScalarUnitLabel(scalar, m_settings));
         row_idx++;
     }
 
@@ -172,10 +174,9 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
             m_values[row_idx]->SetLabel(wxT("No data"));
         }
         else {
-            const wxString value_text = wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
+            const wxString value_text = wxNumberFormatter::ToString(ConvertVectorValue(params.vector, value, m_settings), 2, wxNumberFormatter::Style_NoTrailingZeroes);
             const wxString direction_text = wxNumberFormatter::ToString(direction, 0);
-            m_values[row_idx]->SetLabel(
-                wxString::Format(wxT("%s %s, %s%c"), value_text, GetVectorUnit(params.vector), direction_text, 0x00B0));
+            m_values[row_idx]->SetLabel(wxString::Format(wxT("%s %s, %s%c"), value_text, GetVectorUnitLabel(params.vector, m_settings), direction_text, 0x00B0));
         }
 
         row_idx++;

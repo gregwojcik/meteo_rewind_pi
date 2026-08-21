@@ -274,7 +274,7 @@ private:
     wxTimer          m_zoom_timer;
 
     MrImgEngine      m_img_engine;
-    MrVisEngine      m_vis_engine{m_img_engine};
+    MrVisEngine      m_vis_engine{m_img_engine, m_settings};
 
     double  m_cursor_lat;
     double  m_cursor_lon;

@@ -1,5 +1,7 @@
 #include "mr_settings.h"
 
+#include "mr_units.h"
+
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -10,102 +12,15 @@
 
 namespace {
 
-constexpr int SETTINGS_VERSION = 1;
+constexpr int SETTINGS_VERSION = 3;
 
-template <typename Unit>
-struct UnitId {
-    Unit unit;
-    const char* id;
-};
-
-constexpr UnitId<TempUnit> TEMP_UNIT_IDS[] = {
-    { TempUnit::CELSIUS, "celsius" },
-    { TempUnit::FAHRENHEIT, "fahrenheit" }
-};
-
-constexpr UnitId<SpeedUnit> SPEED_UNIT_IDS[] = {
-    { SpeedUnit::KMPH, "kmh" },
-    { SpeedUnit::MPS, "mps" },
-    { SpeedUnit::KT, "kt" },
-    { SpeedUnit::MPH, "mph" }
-};
-
-constexpr UnitId<DistUnit> DIST_UNIT_IDS[] = {
-    { DistUnit::M, "meter" },
-    { DistUnit::KM, "kilometer" },
-    { DistUnit::NM, "nautical_mile" },
-    { DistUnit::MI, "mile" }
-};
-
-constexpr UnitId<HeightUnit> HEIGHT_UNIT_IDS[] = {
-    { HeightUnit::M, "meter" },
-    { HeightUnit::FT, "foot" }
-};
-
-constexpr UnitId<RainUnit> RAIN_UNIT_IDS[] = {
-    { RainUnit::MM, "millimeter" },
-    { RainUnit::INCH, "inch" }
-};
-
-constexpr UnitId<SnowUnit> SNOW_UNIT_IDS[] = {
-    { SnowUnit::CM, "centimeter" },
-    { SnowUnit::INCH, "inch" }
-};
-
-constexpr UnitId<PressUnit> PRESS_UNIT_IDS[] = {
-    { PressUnit::HPA, "hectopascal" },
-    { PressUnit::INHG, "inch_of_mercury" },
-    { PressUnit::MMHG, "millimeter_of_mercury" }
-};
-
-/* Takes unit and matches with its ID.
-
-    Takes:
-    - `unit` - unit to match (ex. TempUnit::CELSIUS)
-    - `unit_ids` - array of UnitId<Unit> to match against
-
-    Returns:
-    - `id` - string (ex. "celsius") if match found
-    - `""` - empty string if no match found
-*/
-template <typename Unit, size_t N>
-const char* GetUnitId(Unit unit, const UnitId<Unit> (&unit_ids)[N])
+/* Returns string value from JSON object; missing or invalid values return empty string. */
+std::string GetStringValue(const nlohmann::json& object, const char* key)
 {
-    // look through all units; when unit matched, return corresponding ID
-    for (const auto& entry : unit_ids) {
-        if (entry.unit == unit) return entry.id;
-    }
+    const auto it = object.find(key);
+    if ((it == object.end()) || (!it->is_string())) return "";
 
-    return "";
-}
-
-/* Loads unit from JSON object.
-
-    Takes:
-    - `units` - JSON object containing unit IDs
-    - `key` - key to look up in `units` (ex. "temperature")
-    - `default_unit` - unit returned when ID is missing or invalid
-    - `unit_ids` - array of UnitId<Unit> to match against
-
-    Returns:
-    - matched unit if found, otherwise `default_unit`
-*/
-template <typename Unit, size_t N>
-Unit LoadUnit(const nlohmann::json& units, const char* key, Unit default_unit, const UnitId<Unit> (&unit_ids)[N])
-{
-    // get unit type from JSON; if missing or invalid, return default unit
-    const auto it = units.find(key);
-    if ((it == units.end()) || (!it->is_string())) return default_unit;
-
-    // get unit ID from read type
-    const auto& id = it->get_ref<const std::string&>();
-
-    // look through all units; when ID matched, return corresponding unit
-    for (const auto& entry : unit_ids) {
-        if (id == entry.id) return entry.unit;
-    }
-
-    return default_unit;
+    return it->get<std::string>();
 }
 
 /* Returns path to settings file. */
@@ -123,13 +38,13 @@ bool MrSettings::SaveSettings(const wxString& plugin_dir) const
     nlohmann::ordered_json settings;
     settings["version"] = SETTINGS_VERSION;
     settings["units"] = {
-        { "temperature", GetUnitId(m_temp_unit, TEMP_UNIT_IDS) },
-        { "speed", GetUnitId(m_speed_unit, SPEED_UNIT_IDS) },
-        { "distance", GetUnitId(m_dist_unit, DIST_UNIT_IDS) },
-        { "height", GetUnitId(m_height_unit, HEIGHT_UNIT_IDS) },
-        { "rain", GetUnitId(m_rain_unit, RAIN_UNIT_IDS) },
-        { "snowfall", GetUnitId(m_snow_unit, SNOW_UNIT_IDS) },
-        { "pressure", GetUnitId(m_press_unit, PRESS_UNIT_IDS) }
+        { "temperature", GetUnitIdForUnit(m_temp_unit, TEMP_UNITS) },
+        { "speed", GetUnitIdForUnit(m_speed_unit, SPEED_UNITS) },
+        { "distance", GetUnitIdForUnit(m_dist_unit, DIST_UNITS) },
+        { "height", GetUnitIdForUnit(m_height_unit, HEIGHT_UNITS) },
+        { "rain", GetUnitIdForUnit(m_rain_unit, RAIN_UNITS) },
+        { "snowfall", GetUnitIdForUnit(m_snow_unit, SNOW_UNITS) },
+        { "pressure", GetUnitIdForUnit(m_press_unit, PRESS_UNITS) }
     };
 
     // get filepath and format contents
@@ -206,19 +121,19 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
         const auto& units = *units_it;
 
         loaded.SetTempUnit(
-            LoadUnit(units, "temperature", loaded.GetTempUnit(), TEMP_UNIT_IDS));
+            GetUnitForUnitId(GetStringValue(units, "temperature"), loaded.GetTempUnit(), TEMP_UNITS));
         loaded.SetSpeedUnit(
-            LoadUnit(units, "speed", loaded.GetSpeedUnit(), SPEED_UNIT_IDS));
+            GetUnitForUnitId(GetStringValue(units, "speed"), loaded.GetSpeedUnit(), SPEED_UNITS));
         loaded.SetDistUnit(
-            LoadUnit(units, "distance", loaded.GetDistUnit(), DIST_UNIT_IDS));
+            GetUnitForUnitId(GetStringValue(units, "distance"), loaded.GetDistUnit(), DIST_UNITS));
         loaded.SetHeightUnit(
-            LoadUnit(units, "height", loaded.GetHeightUnit(), HEIGHT_UNIT_IDS));
+            GetUnitForUnitId(GetStringValue(units, "height"), loaded.GetHeightUnit(), HEIGHT_UNITS));
         loaded.SetRainUnit(
-            LoadUnit(units, "rain", loaded.GetRainUnit(), RAIN_UNIT_IDS));
+            GetUnitForUnitId(GetStringValue(units, "rain"), loaded.GetRainUnit(), RAIN_UNITS));
         loaded.SetSnowUnit(
-            LoadUnit(units, "snowfall", loaded.GetSnowUnit(), SNOW_UNIT_IDS));
+            GetUnitForUnitId(GetStringValue(units, "snowfall"), loaded.GetSnowUnit(), SNOW_UNITS));
         loaded.SetPressUnit(
-            LoadUnit(units, "pressure", loaded.GetPressUnit(), PRESS_UNIT_IDS));
+            GetUnitForUnitId(GetStringValue(units, "pressure"), loaded.GetPressUnit(), PRESS_UNITS));
     }
 
     *this = loaded;
@@ -266,13 +181,19 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
 
 UnitPreset MrSettings::GetUnitPreset() const
 {
+    // create default settings
     MrSettings expected;
 
+    // check if current unit set is "Nautical"
     if (IsSameUnitSet(expected)) return UnitPreset::Nautical;
 
+    // check if current unit set is "Metric"; allow for (M, KM) for distance and (M, MPS) for speed
     expected.SetUnitPreset(UnitPreset::Metric);
+    if (m_speed_unit == SpeedUnit::MPS) expected.m_speed_unit = SpeedUnit::MPS;
+    if (m_dist_unit == DistUnit::M) expected.m_dist_unit = DistUnit::M;
     if (IsSameUnitSet(expected)) return UnitPreset::Metric;
 
+    // check if current unit set is "Imperial"
     expected.SetUnitPreset(UnitPreset::Imperial);
     if (IsSameUnitSet(expected)) return UnitPreset::Imperial;
 

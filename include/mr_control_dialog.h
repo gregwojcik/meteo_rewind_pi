@@ -1,6 +1,8 @@
 #ifndef MR_CONTROL_DIALOG_H
 #define MR_CONTROL_DIALOG_H
 
+#include <cstddef>
+
 #include <wx/dialog.h>
 #include <wx/button.h>
 #include <wx/textctrl.h>
@@ -15,6 +17,10 @@
 class meteo_rewind_pi;
 class MrModel;
 class MrImgEngine;
+class MrSettings;
+
+template <typename Unit>
+struct UnitDef;
 
 enum class FetchError;
 enum class FileError;
@@ -22,7 +28,7 @@ enum class FileOpMode;
 
 class MrControlDialog : public wxDialog {
 public:
-    MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model, const MrImgEngine& img_engine);
+    MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model, const MrImgEngine& img_engine, const MrSettings& settings);
     ~MrControlDialog();
 
     /* **************************************** */
@@ -46,6 +52,9 @@ private:
 
     // Reference to prepared parameter icons (read-only)
     const MrImgEngine& m_img_engine;
+
+    // Reference to the current user settings (read-only)
+    const MrSettings& m_settings;
 
     /* **************************************** */
     /*              UI Components               */
@@ -71,6 +80,14 @@ private:
     wxCheckBox*       m_chk_weather_code;
 
     // Page 3 - Settings
+    wxChoice* m_choice_unit_preset;
+    wxChoice* m_choice_temp_unit;
+    wxChoice* m_choice_speed_unit;
+    wxChoice* m_choice_dist_unit;
+    wxChoice* m_choice_height_unit;
+    wxChoice* m_choice_rain_unit;
+    wxChoice* m_choice_snow_unit;
+    wxChoice* m_choice_press_unit;
     wxButton* m_btn_info;
 
     /* **************************************** */
@@ -109,6 +126,10 @@ private:
     void OnScalarChanged(wxCommandEvent& event);
     void OnVisSelectionChanged(wxCommandEvent& event);
 
+    // Handles unit options change (sinle & preset);
+    void OnUnitChanged(wxCommandEvent& event);
+    void OnUnitPresetChanged(wxCommandEvent& event);
+
     // Handles `More Info` button, shows additional info about plugin
     // (TODO 1: fill content)
     // (TODO 2: maybe move button somewhere else)
@@ -121,7 +142,9 @@ private:
     void UpdateFileList();
     void UpdateTracksSummary();
     void UpdateDateRange();
-    
+
+    void UpdateUnitSelection();
+
     void ToggleFileControls(bool is_enabled);
     void ToggleProcessButton();
     void ToggleFetchButton();
@@ -136,6 +159,14 @@ private:
     void ResetVisSelections();
 
     void ShowFileOpError(FileOpMode op_mode, FileError error);
+
+    /* **************************************** */
+    /*             Settings Helpers             */
+    /* **************************************** */
+
+    // Builds unit choices; uses `UnitDef` arrays to populate wxChoice; order must match the enum order
+    template <typename Unit, std::size_t N>
+    static void BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N]);
 };
 
 #endif // MR_CONTROL_DIALOG_H

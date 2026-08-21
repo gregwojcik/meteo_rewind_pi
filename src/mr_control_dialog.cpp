@@ -19,6 +19,8 @@
 #include "meteo_rewind_pi.h"
 #include "mr_control_dialog.h"
 #include "mr_img_engine.h"
+#include "mr_settings.h"
+#include "mr_units.h"
 #include "mr_utils.h"
 
 
@@ -53,12 +55,13 @@ using MrParamComboBox = wxBitmapComboBox;
 
 
 /* Constructor */
-MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model, const MrImgEngine& img_engine)
+MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model, const MrImgEngine& img_engine, const MrSettings& settings)
     : wxDialog(parent, wxID_ANY, _("Meteo Rewind"), wxDefaultPosition,
                wxDefaultSize, wxDEFAULT_DIALOG_STYLE),
       m_plugin(plugin),
       m_model(model),
       m_img_engine(img_engine),
+      m_settings(settings),
       m_file_list(nullptr),
       m_btn_add_file(nullptr),
       m_btn_remove_file(nullptr),
@@ -74,6 +77,14 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_choice_scalar2(nullptr),
       m_choice_vector(nullptr),
       m_chk_weather_code(nullptr),
+      m_choice_unit_preset(nullptr),
+      m_choice_temp_unit(nullptr),
+      m_choice_speed_unit(nullptr),
+      m_choice_dist_unit(nullptr),
+      m_choice_height_unit(nullptr),
+      m_choice_rain_unit(nullptr),
+      m_choice_snow_unit(nullptr),
+      m_choice_press_unit(nullptr),
       m_btn_info(nullptr)
 {
 
@@ -271,6 +282,68 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     wxBoxSizer* settings_sizer = new wxBoxSizer(wxVERTICAL);
 
+    wxStaticBoxSizer* units_sizer = new wxStaticBoxSizer(wxVERTICAL, settings_page, wxT("Units"));
+    wxStaticText* preset_label = new wxStaticText(settings_page, wxID_ANY, wxT("Preset:"));
+    const int preset_indent = preset_label->GetBestSize().GetWidth() + FromDIP(8);
+
+    // preset selection row
+    {
+        wxFlexGridSizer* preset_grid = new wxFlexGridSizer(2, FromDIP(4), FromDIP(8));
+        preset_grid->AddGrowableCol(1, 1);
+        preset_grid->Add(preset_label, 0, wxALIGN_CENTER_VERTICAL);
+
+        m_choice_unit_preset = new wxChoice(settings_page, wxID_ANY);
+        m_choice_unit_preset->Append(wxT("Nautical"));
+        m_choice_unit_preset->Append(wxT("Metric"));
+        m_choice_unit_preset->Append(wxT("Imperial"));
+        m_choice_unit_preset->Append(wxT("Custom"));
+        preset_grid->Add(m_choice_unit_preset, 1, wxEXPAND);
+
+        units_sizer->Add(preset_grid, 0, wxEXPAND | wxALL, 6);
+    }
+
+    // individual unit selection grid
+    {
+        wxStaticBoxSizer* unit_box = new wxStaticBoxSizer(wxVERTICAL, settings_page, wxEmptyString);
+
+        wxFlexGridSizer* unit_grid = new wxFlexGridSizer(2, FromDIP(4), FromDIP(8));
+        unit_grid->AddGrowableCol(1, 1);
+
+        const auto add_choice = [&](const wxString& label, wxChoice*& choice) {
+            unit_grid->Add(new wxStaticText(settings_page, wxID_ANY, label), 0, wxALIGN_CENTER_VERTICAL);
+
+            choice = new wxChoice(settings_page, wxID_ANY);
+            unit_grid->Add(choice, 1, wxEXPAND);
+        };
+
+        add_choice(wxT("Temperature:"), m_choice_temp_unit);
+        add_choice(wxT("Speed:"), m_choice_speed_unit);
+        add_choice(wxT("Distance:"), m_choice_dist_unit);
+        add_choice(wxT("Height:"), m_choice_height_unit);
+        add_choice(wxT("Rain:"), m_choice_rain_unit);
+        add_choice(wxT("Snowfall:"), m_choice_snow_unit);
+        add_choice(wxT("Pressure:"), m_choice_press_unit);
+
+        BuildUnitChoices(m_choice_temp_unit, TEMP_UNITS);
+        BuildUnitChoices(m_choice_speed_unit, SPEED_UNITS);
+        BuildUnitChoices(m_choice_dist_unit, DIST_UNITS);
+        BuildUnitChoices(m_choice_height_unit, HEIGHT_UNITS);
+        BuildUnitChoices(m_choice_rain_unit, RAIN_UNITS);
+        BuildUnitChoices(m_choice_snow_unit, SNOW_UNITS);
+        BuildUnitChoices(m_choice_press_unit, PRESS_UNITS);
+
+        UpdateUnitSelection();
+
+        unit_box->Add(unit_grid, 0, wxEXPAND | wxALL, 6);
+
+        wxBoxSizer* unit_row = new wxBoxSizer(wxHORIZONTAL);
+        unit_row->AddSpacer(preset_indent);
+        unit_row->Add(unit_box, 1, wxEXPAND);
+        units_sizer->Add(unit_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+    }
+
+    settings_sizer->Add(units_sizer, 0, wxEXPAND | wxALL, 10);
+
     // `Info` button
     {
         m_btn_info = new wxButton(settings_page, wxID_ANY, wxT("More Info"));
@@ -295,6 +368,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     file_sizer->GetStaticBox()->SetFont(section_font);
     api_sizer->GetStaticBox()->SetFont(section_font);
     layers_sizer->GetStaticBox()->SetFont(section_font);
+    units_sizer->GetStaticBox()->SetFont(section_font);
 
     // build choices for scalars and vectors based on selected APIs
     RebuildScalarChoices();
@@ -332,6 +406,15 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_choice_scalar2->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnScalarChanged, this);
     m_choice_vector->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnVisSelectionChanged, this);
     m_chk_weather_code->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnVisSelectionChanged, this);
+
+    m_choice_unit_preset->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitPresetChanged, this);
+    m_choice_temp_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
+    m_choice_speed_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
+    m_choice_dist_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
+    m_choice_height_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
+    m_choice_rain_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
+    m_choice_snow_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
+    m_choice_press_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
 
     m_btn_info->Bind(wxEVT_BUTTON, &MrControlDialog::OnInfo, this);
 }
@@ -530,6 +613,60 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
     params.weather_code = m_chk_weather_code->GetValue();
 
     m_plugin->UpdateVis(params);
+}
+
+/* Calls controler to update unit settings when a unit choice is changed. */
+void MrControlDialog::OnUnitChanged(wxCommandEvent& event)
+{
+    // read current settings and event source
+    MrSettings settings = m_settings;
+    wxObject* source = event.GetEventObject();
+
+    // update settings based on which control triggered the event
+    if (source == m_choice_temp_unit) {
+        settings.SetTempUnit(static_cast<TempUnit>(m_choice_temp_unit->GetSelection()));
+    }
+    else if (source == m_choice_speed_unit) {
+        settings.SetSpeedUnit(static_cast<SpeedUnit>(m_choice_speed_unit->GetSelection()));
+    }
+    else if (source == m_choice_dist_unit) {
+        settings.SetDistUnit(static_cast<DistUnit>(m_choice_dist_unit->GetSelection()));
+    }
+    else if (source == m_choice_height_unit) {
+        settings.SetHeightUnit(static_cast<HeightUnit>(m_choice_height_unit->GetSelection()));
+    }
+    else if (source == m_choice_rain_unit) {
+        settings.SetRainUnit(static_cast<RainUnit>(m_choice_rain_unit->GetSelection()));
+    }
+    else if (source == m_choice_snow_unit) {
+        settings.SetSnowUnit(static_cast<SnowUnit>(m_choice_snow_unit->GetSelection()));
+    }
+    else if (source == m_choice_press_unit) {
+        settings.SetPressUnit(static_cast<PressUnit>(m_choice_press_unit->GetSelection()));
+    }
+    else {
+        return;
+    }
+
+    // call controller to update settings and update unit selection in the dialog
+    m_plugin->SetSettings(settings);
+    UpdateUnitSelection();
+}
+
+void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
+{
+    // read selected preset; if "Custom", update unit selection and return early
+    const UnitPreset preset = static_cast<UnitPreset>(m_choice_unit_preset->GetSelection());
+    if (preset == UnitPreset::Custom) {
+        UpdateUnitSelection();
+        return;
+    }
+
+    MrSettings settings = m_settings;
+    settings.SetUnitPreset(preset);
+
+    m_plugin->SetSettings(settings);
+    UpdateUnitSelection();
 }
 
 void MrControlDialog::OnInfo(wxCommandEvent& event)
@@ -809,6 +946,19 @@ void MrControlDialog::UpdateDateRange()
     m_date_to->SetValue(dt_to);
 }
 
+/* Updates selection in all unit choices; used on init and on preset change. */
+void MrControlDialog::UpdateUnitSelection()
+{
+    m_choice_unit_preset->SetSelection(static_cast<int>(m_settings.GetUnitPreset()));
+    m_choice_temp_unit->SetSelection(static_cast<int>(m_settings.GetTempUnit()));
+    m_choice_speed_unit->SetSelection(static_cast<int>(m_settings.GetSpeedUnit()));
+    m_choice_dist_unit->SetSelection(static_cast<int>(m_settings.GetDistUnit()));
+    m_choice_height_unit->SetSelection(static_cast<int>(m_settings.GetHeightUnit()));
+    m_choice_rain_unit->SetSelection(static_cast<int>(m_settings.GetRainUnit()));
+    m_choice_snow_unit->SetSelection(static_cast<int>(m_settings.GetSnowUnit()));
+    m_choice_press_unit->SetSelection(static_cast<int>(m_settings.GetPressUnit()));
+}
+
 void MrControlDialog::ToggleFileControls(bool is_enabled)
 {
     m_file_list->Enable(is_enabled);
@@ -1012,4 +1162,19 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
     }
 
     wxMessageBox(err_msg, title, wxOK | icon, this);
+}
+
+/* Populates unit choices in settings page.
+
+    Takes:
+    - `choice`: pointer to the wxChoice control to populate
+    - `unit_defs`: array of unit definitions to use for populating the choices
+*/
+template <typename Unit, std::size_t N>
+void MrControlDialog::BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N])
+{
+    // add all units form `unit_def` to choice control
+    for (const auto& def : unit_defs) {
+        choice->Append(def.label);
+    }
 }

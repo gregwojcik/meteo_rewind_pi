@@ -72,7 +72,7 @@ set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind s
 set(VERSION_MAJOR "0")
 set(VERSION_MINOR "26")
 set(VERSION_PATCH "6")
-set(VERSION_TWEAK "2")
+set(VERSION_TWEAK "3")
 set(VERSION_DATE "13/08/2026") # DD/MM/YYYY format
 set(OCPN_MIN_VERSION "ov58")
 
@@ -182,6 +182,7 @@ set(SRCS
 	src/tpicons.cpp
 	src/meteo_rewind_pi.cpp
 	src/mr_utils.cpp
+	src/mr_units.cpp
 	src/mr_settings.cpp
 	src/mr_file_parser.cpp
 	src/mr_model.cpp
@@ -197,6 +198,7 @@ set(HDRS
 	include/meteo_rewind_pi.h
 	include/tpicons.h
 	include/mr_utils.h
+	include/mr_units.h
 	include/mr_settings.h
 	include/mr_globals.h
 	include/mr_types.h

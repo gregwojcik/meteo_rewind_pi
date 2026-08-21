@@ -34,17 +34,17 @@ enum class TempUnit {
 
 // `SpeedUnit` - supported speed units
 enum class SpeedUnit {
+    KT,
     KMPH,
     MPS,
-    KT,
     MPH
 };
 
 // `DistUnit` - supported horizontal distance units
 enum class DistUnit {
-    M,
-    KM,
     NM,
+    KM,
+    M,
     MI
 };
 
@@ -69,8 +69,8 @@ enum class SnowUnit {
 // `PressUnit` - supported atmospheric pressure units
 enum class PressUnit {
     HPA,
-    INHG,
-    MMHG
+    MMHG,
+    INHG
 };
 
 // `ApiSource` - API source selected for a fetch request and visualization

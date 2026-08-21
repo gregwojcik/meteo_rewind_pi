@@ -55,7 +55,7 @@ using MrParamComboBox = wxBitmapComboBox;
 /* Constructor */
 MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model, const MrImgEngine& img_engine)
     : wxDialog(parent, wxID_ANY, _("Meteo Rewind"), wxDefaultPosition,
-               wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
+               wxDefaultSize, wxDEFAULT_DIALOG_STYLE),
       m_plugin(plugin),
       m_model(model),
       m_img_engine(img_engine),
@@ -206,7 +206,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     wxBoxSizer* vis_sizer = new wxBoxSizer(wxVERTICAL);
 
     /* Param Selection */
-    wxStaticBoxSizer* layers_sizer = new wxStaticBoxSizer(wxVERTICAL, vis_page, wxT("Route Layers"));
+    wxStaticBoxSizer* layers_sizer = new wxStaticBoxSizer(wxVERTICAL, vis_page, wxT("Map Layers"));
 
     // Grid for parameter selection (2 cols, 4 rows)
     wxFlexGridSizer* param_grid = new wxFlexGridSizer(2, 8, 10);
@@ -214,7 +214,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     // `Primary` parameter, lets to choose main scalar
     {
-        param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Left scalar:")), 0, wxALIGN_CENTER_VERTICAL);
+        param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Left Line:")), 0, wxALIGN_CENTER_VERTICAL);
 
         m_choice_scalar1 = new MrParamComboBox(
             vis_page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
@@ -225,7 +225,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     // `Secondary` parameter, lets to choose additional scalar
     {
-        param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Right scalar:")), 0, wxALIGN_CENTER_VERTICAL);
+        param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Right Line:")), 0, wxALIGN_CENTER_VERTICAL);
 
         m_choice_scalar2 = new MrParamComboBox(
             vis_page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
@@ -254,10 +254,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         param_grid->Add(m_chk_weather_code, 0, wxALIGN_CENTER_VERTICAL);
     }
 
-    wxStaticText* side_info = new wxStaticText(
-        vis_page,
-        wxID_ANY,
-        wxT("Left and right refer to the corresponding sides of the track on the map."));
+    wxStaticText* side_info = new wxStaticText(vis_page,wxID_ANY,
+        wxT("Left and right refer to the corresponding sides of the track."));
 
     layers_sizer->Add(param_grid, 0, wxEXPAND | wxALL, 6);
     layers_sizer->Add(side_info, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);

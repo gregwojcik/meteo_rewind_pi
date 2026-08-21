@@ -144,11 +144,15 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
         return FileError::ERR_FILE_MALFORMED;
     }
 
+    std::time_t time_min = 0;
+    std::time_t time_max = 0;
+
     /* Loop through all track elements */
     for (tinyxml2::XMLElement* trk = root->FirstChildElement("trk"); trk; trk = trk->NextSiblingElement("trk"))
     {
         for (tinyxml2::XMLElement* trkseg = trk->FirstChildElement("trkseg"); trkseg; trkseg = trkseg->NextSiblingElement("trkseg"))
         {
+            const size_t seg_start_idx = out_entry.points.size();
             for (tinyxml2::XMLElement* trkpt = trkseg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
             {
                 TrackPoint point;
@@ -166,7 +170,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
                     continue;
                 }
 
-                // <time> & skip invalid points, filter time spikes
+                // <time> & skip invalid points
                 tinyxml2::XMLElement* time_el = trkpt->FirstChildElement("time");
                 if (!time_el) continue;
 
@@ -176,12 +180,16 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
                 point.timestamp = IsoToTimestamp(time_str);
                 if (point.timestamp == 0) continue;
 
+                // update global time range
+                if ((time_min == 0) || (point.timestamp < time_min)) time_min = point.timestamp;
+                if ((time_max == 0) || (point.timestamp > time_max)) time_max = point.timestamp;
+
                 // time spike filtering
-                size_t pts = out_entry.points.size();
+                const size_t pts = out_entry.points.size() - seg_start_idx;
                 if (pts >= 2) {
                     // get two previous timestmps
                     std::time_t t_prev_1 = out_entry.points.back().timestamp;
-                    std::time_t t_prev_2 = out_entry.points[pts - 2].timestamp;
+                    std::time_t t_prev_2 = out_entry.points[out_entry.points.size() - 2].timestamp;
 
                     if (point.timestamp < t_prev_1) {
                         if (point.timestamp > t_prev_2) {
@@ -215,8 +223,8 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
 
     // update basic stats for UI
     out_entry.stats.pt_count = (int)out_entry.points.size();
-    out_entry.stats.time_min = out_entry.points.front().timestamp;
-    out_entry.stats.time_max = out_entry.points.back().timestamp;
+    out_entry.stats.time_min = time_min;
+    out_entry.stats.time_max = time_max;
 
     wxLogMessage("MeteoRewind: [GPX] Parse OK, File: '%s' - points=%d (raw=%d)",
         file_path.c_str(),

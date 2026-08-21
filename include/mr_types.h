@@ -130,10 +130,8 @@ struct TrackPoint {
     double      lon        = std::numeric_limits<double>::quiet_NaN();
     std::time_t timestamp  = 0;
 
-    // Populated by Network Fetcher
-    bool is_land     = false;
+    // Populated by GPX Processor
     bool is_relevant = false;
-    int  utc_offset_seconds = 0;
 
     // Populated by Network Fetcher, indicates if weather/meteogram data is complete for this point
     bool is_weather_complete = false;

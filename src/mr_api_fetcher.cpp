@@ -133,11 +133,10 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
         err_internal = true;
     }
 
-    wxLogMessage("MeteoRewind: [NET] Fetch Complete. "
-                 "Total: %d, Success: %d, Partial: %d, Failed: %d (curl: %d, http: %d, parse: %d, multi: %d)",
+    wxLogMessage("MeteoRewind: [NET] Fetch Ended. "
+                 "Total: %d, OK: %d, ERR: %d (curl: %d, http: %d, parse: %d, multi: %d)",
                  out_stats.pt_total,
                  out_stats.fetch_success,
-                 out_stats.fetch_partial,
                  out_stats.fetch_failed,
                  out_stats.f_curl,
                  out_stats.f_http,
@@ -491,7 +490,6 @@ bool MrApiFetcher::ParseApiResponse(ApiSource source, const std::string& res_jso
                     || (wind_gusts.size() != count)
                     || (weather_codes.size() != count)
                     || (is_days.size() != count)) {
-                    wxLogMessage("MeteoRewind: [API] ERROR: Basic API returned inconsistent series sizes");
                     return false;
                 }
 
@@ -546,7 +544,6 @@ bool MrApiFetcher::ParseApiResponse(ApiSource source, const std::string& res_jso
                     || (sea_level_heights.size() != count)
                     || (ocean_current_velocities.size() != count)
                     || (ocean_current_directions.size() != count)) {
-                    wxLogMessage("MeteoRewind: [API] ERROR: Marine API returned inconsistent series sizes");
                     return false;
                 }
 
@@ -577,8 +574,7 @@ bool MrApiFetcher::ParseApiResponse(ApiSource source, const std::string& res_jso
                 return false;
         }
     }
-    catch (const nlohmann::json::exception& e) {
-        wxLogMessage("MeteoRewind: [API] ERROR: JSON parse error: %s", e.what());
+    catch (const nlohmann::json::exception&) {
         return false;
     }
 }
@@ -733,33 +729,26 @@ bool MrApiFetcher::ProcessTrackResponse(CURL* curl, CURLcode res, FetchJob& job,
         return false;
     }
 
-    // log curl errors
     if (res != CURLE_OK) {
-        wxLogMessage("MeteoRewind: [API] ERROR: %s", curl_easy_strerror(res));
         out_stats.f_curl++;
         return false;
     }
 
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &job.http_code);
 
-    // log HTTP errors
     if ((job.http_code < 200) || (job.http_code >= 300)) {
-        wxLogMessage("MeteoRewind: [API] ERROR: HTTP %ld", job.http_code);
         out_stats.f_http++;
         return false;
     }
 
-    // parse API response; log parse errors
     std::vector<WeatherData> parsed_series;
     const bool parse_ok = ParseApiResponse(job.api_source, job.http_body, parsed_series);
     if (!parse_ok) {
-        wxLogMessage("MeteoRewind: [API] ERROR: Failed to parse API response");
         out_stats.f_parse++;
         return false;
     }
 
     if (parsed_series.size() != 2) {
-        wxLogMessage("MeteoRewind: [API] ERROR: TrackMode unexpected series size: %zu / exp. 2", parsed_series.size());
         out_stats.f_parse++;
         return false;
     }

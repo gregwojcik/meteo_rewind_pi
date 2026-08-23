@@ -133,15 +133,11 @@ struct TrackPoint {
     // Populated by GPX Processor
     bool is_relevant = false;
 
-    // Populated by Network Fetcher, indicates if weather/meteogram data is complete for this point
+    // Populated by Network Fetcher, indicates if weather data is complete for this point
     bool is_weather_complete = false;
-    bool is_meteogram_complete = false;
 
     // Populated by interpolated API weather data (empty = no data)
     std::optional<WeatherData> weather;
-
-    // Populated on user click for meteogram charts (empty = not fetched)
-    std::vector<WeatherData> meteogram;
 };
 
 // `TrackSegment` - an ordered collection of TrackPoints forming a continuous path
@@ -272,12 +268,6 @@ struct FileResult {
 /*            Fetch Operations              */
 /* **************************************** */
 
-// `FetchMode` - determines the fetch strategy used by WorkerThread
-enum class FetchMode {
-    Track,
-    Meteogram
-};
-
 // `FetchError` - errors returned by API fetcher
 enum class FetchError {
     OK = 0,
@@ -303,12 +293,10 @@ struct FetchPoint {
 // `FetchRequest` - parameters for a fetch operation
 struct FetchRequest {
 
-    FetchMode mode;
-
     // APIs to query, in requested fetch order
     std::vector<ApiSource> sources;
 
-    // points to process; for Meteogram mode contains exactly one point
+    // points to process
     std::vector<FetchPoint> points;
 };
 
@@ -338,21 +326,15 @@ struct FetchPayload {
     // track point index in the track
     TrackPointIndex index;
 
-    // weather/meteogram completeness state for the point (empty = not fetched)
+    // weather completeness state for the point (empty = not fetched)
     std::optional<bool> is_weather_complete;
-    std::optional<bool> is_meteogram_complete;
 
     // interpolated weather for the point (empty if not present)
     std::optional<WeatherData> weather;
-
-    // meteogram data for charts (empty if not present)
-    std::vector<WeatherData> meteogram;
 };
 
 // `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
 struct FetchResult {
-
-    FetchMode mode;
 
     FetchError error;
 

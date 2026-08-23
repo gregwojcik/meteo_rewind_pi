@@ -631,7 +631,6 @@ bool meteo_rewind_pi::FetchTrack(std::vector<ApiSource> sources)
 
     // build fetch request and start fetch
     FetchRequest request;
-    request.mode    = FetchMode::Track;
     request.sources = std::move(sources);
     request.points  = std::move(pts);
 
@@ -639,28 +638,6 @@ bool meteo_rewind_pi::FetchTrack(std::vector<ApiSource> sources)
 
     // notify control dialog (UI)
     m_control_dialog->OnTrackFetchStarted();
-
-    return true;
-}
-
-bool meteo_rewind_pi::FetchMeteogram(const TrackPointIndex& index, std::vector<ApiSource> sources)
-{
-    if (sources.empty()) return false;
-
-    // prepare point to fetch (`is_relevant` with weather data)
-    const TrackPoint* pt = m_model.GetTrackPoint(index);
-    if (!pt) return false;
-    if ((!pt->is_relevant) || (!pt->is_weather_complete)) return false;
-
-    // build fetch request and start fetch
-    FetchRequest request;
-    request.mode = FetchMode::Meteogram;
-    request.sources = std::move(sources);
-    request.points.push_back({ index, pt->lat, pt->lon, pt->timestamp });
-
-    if (!StartFetch(std::move(request))) return false;
-
-    m_control_dialog->OnMeteogramFetchStarted();
 
     return true;
 }
@@ -682,12 +659,6 @@ void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
                                         payload.is_weather_complete);
     }
 
-    if (!payload.meteogram.empty()) {
-        m_model.UpdateTrackPointMeteogram(payload.index,
-                                          std::move(payload.meteogram),
-                                          payload.is_meteogram_complete);
-    }
-
     RequestRefresh(m_parent_window);
 }
 
@@ -695,24 +666,15 @@ void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
 {
     const FetchResult result = event.GetPayload<FetchResult>();
 
-    // read fetch completed result
-    const FetchMode mode = result.mode;
     const FetchError error = result.error;
-    if (mode == FetchMode::Track) m_model.SetFetchStats(result.stats);
+    m_model.SetFetchStats(result.stats);
 
     // release the logical fetch slot only after all preceding point payloads were handled
     m_api_fetcher.FinishFetch();
 
     RequestRefresh(m_parent_window);
 
-    switch (mode) {
-        case FetchMode::Track:
-            m_control_dialog->OnTrackFetchCompleted(error);
-            break;
-        case FetchMode::Meteogram:
-            m_control_dialog->OnMeteogramFetchCompleted(error);
-            break;
-    }
+    m_control_dialog->OnTrackFetchCompleted(error);
 }
 
 void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)

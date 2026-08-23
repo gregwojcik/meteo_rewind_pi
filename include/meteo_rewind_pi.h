@@ -212,9 +212,6 @@ public:
     // Fetches weather for all relevant track points with missing data
     bool FetchTrack(std::vector<ApiSource> sources);
 
-    // Fetches a meteogram for one already fetched relevant track point
-    bool FetchMeteogram(const TrackPointIndex& index, std::vector<ApiSource> sources);
-
     // Returns true if data fetching is currently in progress
     bool IsFetching() const;
 

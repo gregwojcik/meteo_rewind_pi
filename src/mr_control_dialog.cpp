@@ -804,52 +804,6 @@ void MrControlDialog::OnTrackFetchCompleted(FetchError error)
     }
 }
 
-void MrControlDialog::OnMeteogramFetchCompleted(FetchError error)
-{
-    ToggleFileControls(true);
-    m_btn_export->Enable(!m_model.GetTrack().segments.empty());
-    ToggleFetchButton();
-
-    if (error == FetchError::OK) return;
-
-    wxString err_msg;
-    wxString title = wxT("Meteogram Error");
-    int icon = wxICON_ERROR;
-
-    switch (error) {
-        case FetchError::ERR_CONNECTION:
-            err_msg = wxT("Could not connect to API. Try again later.");
-            break;
-        case FetchError::ERR_ALL_FAILED:
-            err_msg = wxT("Could not fetch meteogram data. Try again later.");
-            break;
-        case FetchError::ERR_PARTIAL_FETCH:
-            err_msg = wxT("Meteogram data is incomplete. You can retry fetching this point.");
-            icon = wxICON_WARNING;
-            break;
-        case FetchError::ERR_CANCELLED:
-            err_msg = wxT("Meteogram fetch was cancelled.");
-            icon = wxICON_INFORMATION;
-            break;
-        case FetchError::ERR_INTERNAL:
-            err_msg = wxT("An internal error occurred while fetching meteogram data.");
-            break;
-        default:
-            err_msg = wxT("How did we get here?");
-            break;
-    }
-
-    wxMessageBox(err_msg, title, wxOK | icon, this);
-}
-
-void MrControlDialog::OnMeteogramFetchStarted()
-{
-    ToggleFileControls(false);
-    m_btn_fetch->Enable(false);
-    m_btn_export->Enable(false);
-}
-
-
 /* Helpers */
 
 void MrControlDialog::UpdateFileList()

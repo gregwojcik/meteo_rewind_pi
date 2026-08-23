@@ -31,9 +31,6 @@ public:
     const Track& GetTrack() const { return m_track; }
     void SetTrack(Track&& track) { m_track = std::move(track); }
 
-    // Returns a track point identified by its index, or nullptr when the index is invalid
-    const TrackPoint* GetTrackPoint(const TrackPointIndex& index) const;
-
     // Checks if there are any relevant points that do not have weather data yet
     bool HasMissingWeatherData() const;
 
@@ -50,9 +47,6 @@ public:
 
     // Updates fetched weather and its completeness state for a track point
     void UpdateTrackPointWeather(const TrackPointIndex& index, std::optional<WeatherData> data, std::optional<bool> is_weather_complete);
-
-    // Updates meteogram and its completeness state for an already fetched relevant point
-    void UpdateTrackPointMeteogram(const TrackPointIndex& index, std::vector<WeatherData> meteogram, std::optional<bool> is_meteogram_complete);
 
     /* **************************************** */
     /*              Visualization               */

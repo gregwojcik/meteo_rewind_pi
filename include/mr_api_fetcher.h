@@ -19,7 +19,7 @@ wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
 
 /**
  * Class for asynchronous fetching of weather data from external API.
- * Performs API calls inside an owned std::thread using curl_multi for Track mode and curl_easy for Meteogram mode.
+ * Performs API calls inside an owned std::thread using curl_multi.
  * For each successfully fetched point fires EVT_FETCH_READY with a prepared FetchPayload.
  * When done, fires EVT_FETCH_COMPLETE to the main thread.
  */
@@ -44,7 +44,7 @@ public:
     void Shutdown();
 
 private:
-    // Internal state of one point processed by curl_multi in Track mode
+    // Internal state of one point processed by curl_multi
     struct FetchJob;
 
     // Worker thread for asynchronous fetching
@@ -62,9 +62,6 @@ private:
 
     // Fetches all points in request.points using curl_multi (parallel)
     void FetchTrackMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats);
-
-    // Fetches data for a single point using one reusable curl_easy handle
-    void FetchMeteogramMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats);
 
     /* Shared Helpers */
 
@@ -85,7 +82,7 @@ private:
     // Checks and logs result of a curl_multi operation
     bool CheckMultiResult(CURLMcode res, const char* operation, DataFetchStats& out_stats);
 
-    // Configures and queues one selected API request for a point in Track mode
+    // Configures and queues one selected API request for a point
     bool StartTrackTransfer(CURLM* multi_handle, CURL* curl, FetchJob& job, ApiSource source, DataFetchStats& out_stats);
 
     // Validates, parses and merges the completed API response into a Track job

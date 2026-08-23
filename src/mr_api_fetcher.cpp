@@ -36,7 +36,7 @@ static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, c
     return 0;
 }
 
-// internal state for one point processed by curl_multi in `Track` mode
+// internal state for one point processed by curl_multi
 struct MrApiFetcher::FetchJob {
 
     FetchPoint  fetch_pt;
@@ -125,23 +125,8 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
 
     bool err_internal = false;
 
-    // run fetcher in chosen mode
     try {
-        switch (request.mode) {
-
-            case FetchMode::Track:
-                FetchTrackMode(owner, request, out_stats);
-                break;
-
-            case FetchMode::Meteogram:
-                FetchMeteogramMode(owner, request, out_stats);
-                break;
-
-            default:
-                wxLogMessage("MeteoRewind: [NET] ERROR: Unknown fetch mode");
-                err_internal = true;
-                break;
-        }
+        FetchTrackMode(owner, request, out_stats);
     }
     catch (const std::exception& e) {
         wxLogMessage("MeteoRewind: [NET] ERROR: Unhandled worker exception: %s", e.what());
@@ -195,7 +180,7 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
 
     try {
         auto evt = std::make_unique<wxThreadEvent>(EVT_FETCH_COMPLETE);
-        evt->SetPayload(FetchResult{ request.mode, error, out_stats });
+        evt->SetPayload(FetchResult{ error, out_stats });
         wxQueueEvent(owner, evt.release());
     }
     catch (const std::exception& e) {
@@ -427,141 +412,6 @@ void MrApiFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& reque
 
     // cleanup multi handle
     curl_multi_cleanup(multi);
-}
-
-void MrApiFetcher::FetchMeteogramMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
-{
-    out_stats.pt_total = 1;
-
-    if (request.points.size() != 1) {
-        wxLogMessage("MeteoRewind: [NET] ERROR: Meteogram request requires exactly one point");
-        out_stats.fetch_failed++;
-        return;
-    }
-
-    if (request.sources.empty()) {
-        wxLogMessage("MeteoRewind: [NET] ERROR: No API selected for meteogram fetch");
-        out_stats.fetch_failed++;
-        return;
-    }
-
-    CURL* curl = curl_easy_init();
-    if (!curl) {
-        wxLogMessage("MeteoRewind: [NET] ERROR: Meteogram: failed to init curl handle");
-        out_stats.fetch_failed++;
-        out_stats.f_curl++;
-        return;
-    }
-
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, GetUserAgent());
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
-    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
-    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, ProgressCallback);
-    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &m_cancel_req);
-
-    const FetchPoint& fp = request.points[0];
-
-    // 25h window centered on the point's floor hour
-    std::time_t point_full_hour = fp.timestamp - (fp.timestamp % HOUR_SEC);
-    std::time_t meteogram_min   = point_full_hour - 12 * HOUR_SEC;
-    std::time_t meteogram_max   = point_full_hour + 12 * HOUR_SEC;
-
-    std::string fetch_min  = FormatTimestamp(meteogram_min, "%Y-%m-%dT%H:00");
-    std::string fetch_max  = FormatTimestamp(meteogram_max, "%Y-%m-%dT%H:00");
-    std::string point_date = FormatTimestamp(fp.timestamp,  "%Y-%m-%dT%H:%M");
-
-    std::vector<WeatherData> merged_series;
-
-    int ok_count = 0;
-    long last_http_code = 0;
-
-    // fetch and merge data returned by each selected API
-    for (const auto& source : request.sources) {
-
-        if (m_cancel_req) break; // break before starting the next API
-
-        std::string http_body;
-        long        http_code = 0;
-        const std::string url = BuildApiUrl(source, fp.lat, fp.lon, fetch_min.c_str(), fetch_max.c_str());
-
-        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &http_body);
-
-        const CURLcode res = curl_easy_perform(curl);
-
-        if ((res == CURLE_ABORTED_BY_CALLBACK) && (m_cancel_req)) break;
-
-        if (res != CURLE_OK) {
-            wxLogMessage("MeteoRewind: [API] ERROR: %s", curl_easy_strerror(res));
-            out_stats.f_curl++;
-            continue;
-        }
-
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
-        last_http_code = http_code;
-
-        if ((http_code < 200) || (http_code >= 300)) {
-            wxLogMessage("MeteoRewind: [API] ERROR: HTTP %ld", http_code);
-            out_stats.f_http++;
-            continue;
-        }
-
-        std::vector<WeatherData> parsed_series;
-        if (!ParseApiResponse(source, http_body, parsed_series)) {
-            wxLogMessage("MeteoRewind: [API] ERROR: Failed to parse API response");
-            out_stats.f_parse++;
-            continue;
-        }
-
-        if (parsed_series.size() != 25) {
-            wxLogMessage("MeteoRewind: [API] ERROR: Meteogram unexpected series size: %zu / exp. 25", parsed_series.size());
-            out_stats.f_parse++;
-            continue;
-        }
-
-        if (merged_series.empty()) {
-            merged_series.resize(parsed_series.size());
-        }
-
-        for (size_t i = 0; i < parsed_series.size(); i++) {
-            MergeWeatherData(source, parsed_series[i], merged_series[i]);
-        }
-
-        ok_count++;
-    }
-
-    // cleanup curl easy
-    curl_easy_cleanup(curl);
-
-    if (m_cancel_req) return; // break before sending the event
-
-    // determine result of fetch for all API sources
-    if (ok_count == static_cast<int>(request.sources.size())) {
-        out_stats.fetch_success++;
-    }
-    else if (ok_count > 0) {
-        out_stats.fetch_partial++;
-    }
-    else {
-        out_stats.fetch_failed++;
-        return;
-    }
-
-    if (m_shutdown_req) return;
-
-    FetchPayload payload;
-    payload.index       = fp.index;
-    payload.meteogram   = std::move(merged_series);
-    payload.is_meteogram_complete = ok_count == static_cast<int>(request.sources.size());
-
-    // send event with payload to main thread
-    auto evt = std::make_unique<wxThreadEvent>(EVT_FETCH_READY);
-    evt->SetPayload(payload);
-    wxQueueEvent(owner, evt.release());
 }
 
 std::string MrApiFetcher::BuildApiUrl(ApiSource source, double lat, double lon, const char* hour_min, const char* hour_max)

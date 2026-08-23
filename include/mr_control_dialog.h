@@ -40,8 +40,6 @@ public:
     void OnFileOpCompleted(FileOpMode op_mode, FileError error);
     void OnTrackFetchStarted();
     void OnTrackFetchCompleted(FetchError error);
-    void OnMeteogramFetchStarted();
-    void OnMeteogramFetchCompleted(FetchError error);
 
 private:
     // Pointer to the main plugin (read/write)

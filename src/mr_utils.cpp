@@ -71,6 +71,19 @@ double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
     return EARTH_RADIUS_M * c;
 }
 
+double NormalizeCoordinate(double coordinate)
+{
+    const long long scaled = std::llround(coordinate * 1'000'000.0);
+    if (scaled == 0) return 0.0;
+
+    return static_cast<double>(scaled) / 1'000'000.0;
+}
+
+std::string FormatCoordinate(double coordinate)
+{
+    return wxString::FromCDouble(coordinate, 6).ToStdString();
+}
+
 double NormalizeDirection(double direction)
 {
     double normalized = std::fmod(direction, 360.0);

@@ -47,6 +47,11 @@ std::string FormatTimestamp(std::time_t timestamp, const char* format);
 // Returns distance in meters between two points using the Haversine formula
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);
 
+// Rounds a coordinate to six decimal places and canonicalizes zero
+double NormalizeCoordinate(double coordinate);
+// Formats a coordinate with six decimal places using the classic locale
+std::string FormatCoordinate(double coordinate);
+
 // Normalizes direction in degrees to range [0, 360)
 double NormalizeDirection(double direction);
 

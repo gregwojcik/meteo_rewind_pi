@@ -170,6 +170,10 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
                     continue;
                 }
 
+                point.lat = NormalizeCoordinate(point.lat);
+                point.lon = NormalizeCoordinate(point.lon);
+                if (point.lon == 180.0) point.lon = -180.0;
+
                 // <time> & skip invalid points
                 tinyxml2::XMLElement* time_el = trkpt->FirstChildElement("time");
                 if (!time_el) continue;
@@ -334,8 +338,8 @@ FileError MrFileParser::Export(const Track& track, const std::string& file_path)
             tinyxml2::XMLElement* trkpt = doc.NewElement("trkpt");
 
             // set lat/lon
-            trkpt->SetAttribute("lat", pt.lat);
-            trkpt->SetAttribute("lon", pt.lon);
+            trkpt->SetAttribute("lat", FormatCoordinate(pt.lat).c_str());
+            trkpt->SetAttribute("lon", FormatCoordinate(pt.lon).c_str());
 
             // set timestamp in ISO 8601
             std::string ts = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M:%SZ");

@@ -71,8 +71,8 @@ private:
     // Split list of points into segments by specified time and distance, returns number of points removed
     int SegmentPoints(std::vector<TrackPoint>& points, Track& out_track);
 
-    // Mark relevant points using distance and time sampling thresholds
-    void SamplePoints(Track& track);
+    // Select track points using distance and time sampling thresholds
+    std::vector<PointIndex> SamplePoints(const Track& track);
 };
 
 #endif  // MR_FILE_PARSER_H

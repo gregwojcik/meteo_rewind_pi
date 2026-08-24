@@ -31,7 +31,7 @@ public:
     const Track& GetTrack() const { return m_track; }
     void SetTrack(Track&& track) { m_track = std::move(track); }
 
-    // Checks if there are any relevant points that do not have weather data yet
+    // Checks if there are any sampled points that do not have weather data yet
     bool HasMissingWeatherData() const;
 
     /* **************************************** */
@@ -42,11 +42,11 @@ public:
     const DataFetchStats& GetFetchStats() const { return m_fetch_stats; }
     void SetFetchStats(const DataFetchStats& stats) { m_fetch_stats = stats; }
 
-    // Returns a list of all relevant track points that do not have weather data yet
+    // Returns a list of all sampled track points that do not have weather data yet
     std::vector<FetchPoint> GetFetchPoints() const;
 
     // Updates fetched weather for a track point
-    void UpdateTrackPointWeather(const TrackPointIndex& index, WeatherData data);
+    void UpdateTrackPointWeather(const PointIndex& index, WeatherData data);
 
     /* **************************************** */
     /*              Visualization               */

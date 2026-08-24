@@ -348,7 +348,7 @@ bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
         && (has_track)
         && (has_vis_param);
 
-    std::optional<TrackPointIndex> hovered_point;
+    std::optional<PointIndex> hovered_point;
     if (can_hit_test) {
         hovered_point = m_vis_engine.HitTestPoint(event.GetPosition(), m_gui_scale);
     }
@@ -625,7 +625,7 @@ void meteo_rewind_pi::CancelFetch()
 
 bool meteo_rewind_pi::FetchWeather()
 {
-    // prepare points to fetch (`is_relevant` with no weather data)
+    // prepare sampled points with no weather data
     std::vector<FetchPoint> pts = m_model.GetFetchPoints();
     if (pts.empty()) return false;
 

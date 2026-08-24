@@ -291,14 +291,14 @@ FileError MrFileParser::Process(const Files& files, Track& out_track, FileProces
     out_stats.seg_count = static_cast<int>(out_track.segments.size());
     out_stats.pt_count = static_cast<int>(all_points.size()) - out_stats.r_single_point;
 
-    // sample points; mark relevant for fetch and vis
-    SamplePoints(out_track);
+    // sample points for fetch and visualization
+    out_track.sampled_points = SamplePoints(out_track);
 
-    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, relv=%d, r_single=%d, r_trim=%d, r_dup=%d)",
+    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, r_single=%d, r_trim=%d, r_dup=%d)",
                  out_stats.seg_count,
                  out_stats.pt_count,
                  out_stats.pt_raw,
-                 out_track.relevant_count,
+                 static_cast<int>(out_track.sampled_points.size()),
                  out_stats.r_single_point,
                  out_stats.r_trimmed,
                  out_stats.r_duplicated);
@@ -447,25 +447,25 @@ int MrFileParser::SegmentPoints(std::vector<TrackPoint>& points, Track& out_trac
     return discarded_pts;
 }
 
-void MrFileParser::SamplePoints(Track& track)
+std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track)
 {
-    int relevant_count = 0;
+    std::vector<PointIndex> sampled_points;
 
-    for (auto& seg : track.segments) {
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& seg = track.segments[segment_idx];
 
         if (seg.points.empty()) continue;
 
         const size_t n = seg.points.size();
         size_t anchor_idx = 0;
 
-        // set first point in seg as relevant
-        seg.points[0].is_relevant = true;
-        relevant_count++;
+        // select first point in segment
+        sampled_points.push_back({ segment_idx, 0 });
 
-        // loop over all points; check dist and time metrics agains curr anchor pt; if fulfilled - mark as relevant and update anchor
+        // loop over all points; select a new anchor after crossing the time or distance thresholds
         for (size_t i = 1; i < n; i++) {
 
-            auto& curr_pt = seg.points[i];
+            const auto& curr_pt = seg.points[i];
             const auto& anchor = seg.points[anchor_idx];
 
             const double time_diff = std::difftime(curr_pt.timestamp, anchor.timestamp);
@@ -477,40 +477,35 @@ void MrFileParser::SamplePoints(Track& track)
             // pass if within sampling thresholds
             if ((time_diff < SAMPLING_TIME_THRESHOLD_S) && (dist_diff < SAMPLING_DIST_THRESHOLD_M)) continue;
 
-            // mark as relevant and update anchor
-            curr_pt.is_relevant = true;
-            relevant_count++;
+            // select point and update anchor
+            sampled_points.push_back({ segment_idx, i });
             anchor_idx = i;
         }
 
         // end of segment; add last point and deduplicate within threshold
         if (n <= 1) continue;
 
-        // set last point in seg as relevant
-        if (!seg.points[n - 1].is_relevant) {
-            seg.points[n - 1].is_relevant = true;
-            relevant_count++;
+        // select last point in segment (if not already sampled)
+        if (sampled_points.back().point_idx != (n - 1)) {
+            sampled_points.push_back({ segment_idx, n - 1 });
         }
 
         const auto& last_pt = seg.points[n - 1];
 
-        // loop over points, reversed order; check for pts within half of sampling thresholds; if found - uncheck `is_relevant`
-        for (size_t i = n - 2; i > 0; i--) {
+        // remove the previous interior sample when the endpoint already covers it
+        const size_t prev_sample_idx = sampled_points.size() - 2;
+        const auto& prev_sample = sampled_points[prev_sample_idx];
+        if (prev_sample.point_idx == 0) continue;
 
-            auto& curr_pt = seg.points[i];
-            if (!curr_pt.is_relevant) continue;
+        const auto& prev_pt = seg.points[prev_sample.point_idx];
+        
+        const double time_diff = std::difftime(last_pt.timestamp, prev_pt.timestamp);
+        const double dist_diff = HaversineDistance(prev_pt.lat, prev_pt.lon, last_pt.lat, last_pt.lon);
 
-            const double time_diff = std::difftime(last_pt.timestamp, curr_pt.timestamp);
-            const double dist_diff = HaversineDistance(curr_pt.lat, curr_pt.lon, last_pt.lat, last_pt.lon);
-
-            if ((time_diff < SAMPLING_TIME_THRESHOLD_S / 2.0) && (dist_diff < SAMPLING_DIST_THRESHOLD_M / 2.0)) {
-                curr_pt.is_relevant = false;
-                relevant_count--;
-            }
-
-            break;
+        if ((time_diff < SAMPLING_TIME_THRESHOLD_S / 2.0) && (dist_diff < SAMPLING_DIST_THRESHOLD_M / 2.0)) {
+            sampled_points.erase(sampled_points.begin() + prev_sample_idx);
         }
     }
 
-    track.relevant_count = relevant_count;
+    return sampled_points;
 }

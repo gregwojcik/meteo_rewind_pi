@@ -40,13 +40,12 @@ bool MrModel::HasCheckedFiles() const
 
 bool MrModel::HasMissingWeatherData() const
 {
-    for (const auto& seg : m_track.segments) {
-        for (const auto& pt : seg.points) {
-            if ((pt.is_relevant) && (!pt.weather.has_value())) {
-                return true;
-            }
-        }
+    // loop over sampled points, return true if any point has no weather data
+    for (const auto& index : m_track.sampled_points) {
+        const auto& pt = m_track.segments[index.segment_idx].points[index.point_idx];
+        if (!pt.weather.has_value()) return true;
     }
+
     return false;
 }
 
@@ -54,20 +53,19 @@ std::vector<FetchPoint> MrModel::GetFetchPoints() const
 {
     std::vector<FetchPoint> pts;
     
-    for (size_t s = 0; s < m_track.segments.size(); s++) {
-        for (size_t p = 0; p < m_track.segments[s].points.size(); p++) {
+    pts.reserve(m_track.sampled_points.size());
 
-            const TrackPoint& pt = m_track.segments[s].points[p];
+    for (const auto& index : m_track.sampled_points) {
+        const TrackPoint& pt = m_track.segments[index.segment_idx].points[index.point_idx];
+        if (pt.weather.has_value()) continue;
 
-            if ((pt.is_relevant) && (!pt.weather.has_value())) {
-                pts.push_back({ { s, p }, pt.lat, pt.lon, pt.timestamp });
-            }
-        }
+        pts.push_back({ index, pt.lat, pt.lon, pt.timestamp });
     }
+
     return pts;
 }
 
-void MrModel::UpdateTrackPointWeather(const TrackPointIndex& index, WeatherData data)
+void MrModel::UpdateTrackPointWeather(const PointIndex& index, WeatherData data)
 {
     // validate & set segment
     if (index.segment_idx >= m_track.segments.size()) return;

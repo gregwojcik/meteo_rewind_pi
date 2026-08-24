@@ -333,6 +333,7 @@ void MrVisEngine::ResetData(const Track& track)
 {
     m_vis_data = VisData();
     m_vis_data.segments.resize(track.segments.size());
+    m_vis_data.sampled_points = track.sampled_points;
 
     m_hovered_point.reset();
 
@@ -342,13 +343,6 @@ void MrVisEngine::ResetData(const Track& track)
         // resize points for each segment
         const auto& pts = track.segments[segment_idx].points;
         m_vis_data.segments[segment_idx].points.resize(pts.size());
-
-        // add relevant points for hit testing
-        for (size_t point_idx = 0; point_idx < pts.size(); point_idx++) {
-            if (pts[point_idx].is_relevant) {
-                m_vis_data.relevant_points.push_back({ segment_idx, point_idx });
-            }
-        }
     }
 
     m_is_scalar_valid = false;
@@ -393,19 +387,19 @@ bool MrVisEngine::ScaleLevelChanged(float prev_scale, float curr_scale) const
 /*               Interaction                */
 /* **************************************** */
 
-/* Returns the nearest relevant track point within the GUI-scaled hit radius. */
-std::optional<TrackPointIndex> MrVisEngine::HitTestPoint(const wxPoint& cursor, double gui_scale) const
+/* Returns the nearest sampled track point within the GUI-scaled hit radius. */
+std::optional<PointIndex> MrVisEngine::HitTestPoint(const wxPoint& cursor, double gui_scale) const
 {
     if (!m_is_viewport_valid) return std::nullopt;
 
     const double hit_radius = VIS_HIT_RADIUS * gui_scale;
     const double hit_radius_sq = hit_radius * hit_radius;
 
-    std::optional<TrackPointIndex> nearest;
+    std::optional<PointIndex> nearest;
     double nearest_distance_sq = hit_radius_sq;
 
-    // check and find nearest relevant point within the hit radius
-    for (const auto& index : m_vis_data.relevant_points) {
+    // check and find nearest sampled point within the hit radius
+    for (const auto& index : m_vis_data.sampled_points) {
         const auto& pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
         const double diff_x = pt.x - cursor.x;
         const double diff_y = pt.y - cursor.y;
@@ -422,7 +416,7 @@ std::optional<TrackPointIndex> MrVisEngine::HitTestPoint(const wxPoint& cursor, 
 }
 
 /* Updates the current hover point; returns true only when the state changed. */
-bool MrVisEngine::SetHoveredPoint(const std::optional<TrackPointIndex>& point)
+bool MrVisEngine::SetHoveredPoint(const std::optional<PointIndex>& point)
 {
     if (m_hovered_point == point) return false;
 
@@ -472,9 +466,18 @@ void MrVisEngine::PrepareScalarData(const Track& track, const VisParams& params)
     m_vis_data.scalar_min_vals = { nan, nan };
     m_vis_data.scalar_max_vals = { nan, nan };
 
+    size_t sampled_pos = 0;
+
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
         auto& vis = m_vis_data.segments[segment_idx];
+
+        const size_t sampled_begin = sampled_pos;
+        while ((sampled_pos < track.sampled_points.size())
+               && (track.sampled_points[sampled_pos].segment_idx == segment_idx)) {
+            sampled_pos++;
+        }
+        const size_t sampled_end = sampled_pos;
 
         for (auto& pt : vis.points) {
             pt.scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
@@ -495,11 +498,11 @@ void MrVisEngine::PrepareScalarData(const Track& track, const VisParams& params)
             size_t prev_idx = 0;
             double prev_val = 0.0;
 
-            // iterate over all relevant track points; get scalar value; interpolate between points; update vis points and edges
-            for (size_t i = 0; i < pts.size(); i++) {
-                if (!pts[i].is_relevant) continue;
+            // iterate over sampled track points; get scalar value; interpolate between points; update vis points and edges
+            for (size_t sample_pos = sampled_begin; sample_pos < sampled_end; sample_pos++) {
+                const size_t i = track.sampled_points[sample_pos].point_idx;
 
-                // get the current relevant sample value
+                // get the current sampled value
                 double curr_val = 0.0;
                 const bool curr_val_ok = TryGetScalarValue(pts[i], scalar, curr_val);
 
@@ -512,7 +515,7 @@ void MrVisEngine::PrepareScalarData(const Track& track, const VisParams& params)
                     if ((!std::isfinite(max_val)) || (curr_val > max_val)) max_val = curr_val;
                 }
 
-                // update vis point and edge when both neighboring relevant points have valid values
+                // update vis point and edge when both neighboring samples have valid values
                 if ((has_prev) && (prev_val_ok) && (curr_val_ok)) {
                     for (size_t j = prev_idx; j <= i; j++) {
                         // interpolate scalar value, get vis point value
@@ -570,18 +573,21 @@ void MrVisEngine::PrepareVectorData(const Track& track, const VisParams& params)
     const double nan = std::numeric_limits<double>::quiet_NaN();
 
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& pts = track.segments[segment_idx].points;
         auto& vis_pts = m_vis_data.segments[segment_idx].points;
 
-        for (size_t i = 0; i < pts.size(); i++) {
-            auto& vis_pt = vis_pts[i];
+        for (auto& vis_pt : vis_pts) {
             vis_pt.vector_val = nan;
             vis_pt.vector_dir = nan;
             vis_pt.vector_icon_idx = -1;
+        }
+    }
 
-            if ((!use_vector) || (!pts[i].is_relevant)) continue;
+    if (use_vector) {
+        for (const auto& index : track.sampled_points) {
+            const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
+            auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
 
-            if (!TryGetVectorValue(pts[i], params.vector, vis_pt.vector_val, vis_pt.vector_dir)) {
+            if (!TryGetVectorValue(pt, params.vector, vis_pt.vector_val, vis_pt.vector_dir)) {
                 vis_pt.vector_val = nan;
                 vis_pt.vector_dir = nan;
                 continue;
@@ -612,16 +618,20 @@ void MrVisEngine::PrepareSymbolData(const Track& track, const VisParams& params)
     const bool use_weather_code = params.GetSymbolCount() == 1;
 
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& pts = track.segments[segment_idx].points;
         auto& vis_pts = m_vis_data.segments[segment_idx].points;
 
-        for (size_t i = 0; i < pts.size(); i++) {
-            auto& vis_pt = vis_pts[i];
+        for (auto& vis_pt : vis_pts) {
             vis_pt.symbol_icon_idx = -1;
+        }
+    }
 
-            if ((!use_weather_code) || (!pts[i].is_relevant) || (!pts[i].weather.has_value())) continue;
+    if (use_weather_code) {
+        for (const auto& index : track.sampled_points) {
+            const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
+            if (!pt.weather.has_value()) continue;
 
-            const auto& weather = pts[i].weather.value();
+            auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+            const auto& weather = pt.weather.value();
             MrImgEngine::TryGetWeatherCodeIconIndex(weather.weather_code, weather.is_day, vis_pt.symbol_icon_idx);
         }
     }
@@ -791,7 +801,6 @@ void MrVisEngine::RenderProgressGL(const Track& track, float gl_vis_width) const
 {
     /* Track segments */
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& pts = track.segments[segment_idx].points;
         const auto& vis_pts = m_vis_data.segments[segment_idx].points;
 
         // no scalars: base track -> fetch progress points
@@ -806,27 +815,27 @@ void MrVisEngine::RenderProgressGL(const Track& track, float gl_vis_width) const
 
         glEnd();
 
-        glPointSize(gl_vis_width);
-        glBegin(GL_POINTS);
-
-        for (size_t i = 0; i < pts.size(); i++) {
-            if (!pts[i].is_relevant) continue;
-
-            const auto col = GetFetchProgressColor(pts[i]);
-            glColor4ub(col.r, col.g, col.b, col.a);
-
-            glVertex2f(static_cast<GLfloat>(vis_pts[i].x), static_cast<GLfloat>(vis_pts[i].y));
-        }
-
-        glEnd();
     }
+
+    glPointSize(gl_vis_width);
+    glBegin(GL_POINTS);
+
+    for (const auto& index : track.sampled_points) {
+        const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
+        const auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+        const auto col = GetFetchProgressColor(pt);
+
+        glColor4ub(col.r, col.g, col.b, col.a);
+        glVertex2f(static_cast<GLfloat>(vis_pt.x), static_cast<GLfloat>(vis_pt.y));
+    }
+
+    glEnd();
 }
 
 void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const
 {
     /* Track segments */
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& pts = track.segments[segment_idx].points;
         const auto& vis_pts = m_vis_data.segments[segment_idx].points;
 
         // no scalar selected = draw fetch progress points
@@ -840,17 +849,18 @@ void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) 
             dc.DrawLine(p0, p1);
         }
 
-        for (size_t i = 0; i < pts.size(); i++) {
-            if (!pts[i].is_relevant) continue;
+    }
 
-            const auto col = GetFetchProgressColor(pts[i]);
-            const wxColour wx_col(col.r, col.g, col.b, col.a);
+    for (const auto& index : track.sampled_points) {
+        const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
+        const auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+        const auto col = GetFetchProgressColor(pt);
+        const wxColour wx_col(col.r, col.g, col.b, col.a);
 
-            dc.SetPen(wxPen(wx_col, 1));
-            dc.SetBrush(wxBrush(wx_col));
+        dc.SetPen(wxPen(wx_col, 1));
+        dc.SetBrush(wxBrush(wx_col));
 
-            dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pts[i].x)), static_cast<int>(std::lround(vis_pts[i].y))), vis_width / 2);
-        }
+        dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), vis_width / 2);
     }
 }
 

@@ -34,8 +34,8 @@ public:
     /* **************************************** */
     /*               Interaction                */
     /* **************************************** */
-    std::optional<TrackPointIndex> HitTestPoint(const wxPoint& cursor, double gui_scale) const;
-    bool SetHoveredPoint(const std::optional<TrackPointIndex>& point);
+    std::optional<PointIndex> HitTestPoint(const wxPoint& cursor, double gui_scale) const;
+    bool SetHoveredPoint(const std::optional<PointIndex>& point);
 
 private:
 
@@ -92,7 +92,7 @@ private:
     VisData m_vis_data;
 
     // Current hover state
-    std::optional<TrackPointIndex> m_hovered_point;
+    std::optional<PointIndex> m_hovered_point;
 
     // Flag triggers for data preparation; each flag indicates which part of vis data is outdated
     bool m_is_scalar_valid = false;

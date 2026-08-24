@@ -122,9 +122,6 @@ struct TrackPoint {
     double      lon        = std::numeric_limits<double>::quiet_NaN();
     std::time_t timestamp  = 0;
 
-    // Populated by GPX Processor
-    bool is_relevant = false;
-
     // Populated by interpolated API weather data (empty = no data)
     std::optional<WeatherData> weather;
 };
@@ -134,23 +131,21 @@ struct TrackSegment {
     std::vector<TrackPoint> points;
 };
 
-// `Track` - a single combined route, split into segments by time/distance gaps
-struct Track {
-    std::vector<TrackSegment> segments;
-
-    // Number of points marked as relevant, used for visualization & estimates, updated after sampling
-    int relevant_count = 0;
-};
-
-// `TrackPointIndex` - identifies a track point by its segment and point indices
-struct TrackPointIndex {
+// `PointIndex` - identifies a track point by its segment and point indices
+struct PointIndex {
     size_t segment_idx = 0;
     size_t point_idx = 0;
 
-    bool operator==(const TrackPointIndex& other) const
+    bool operator==(const PointIndex& other) const
     {
         return (segment_idx == other.segment_idx) && (point_idx == other.point_idx);
     }
+};
+
+// `Track` - a single combined route, split into segments by time/distance gaps
+struct Track {
+    std::vector<TrackSegment> segments;
+    std::vector<PointIndex> sampled_points;
 };
 
 
@@ -271,7 +266,7 @@ enum class FetchError {
 struct FetchPoint {
 
     // track point index used to update the model
-    TrackPointIndex index;
+    PointIndex index;
 
     // point data for URL
     double      lat;
@@ -309,7 +304,7 @@ struct DataFetchStats {
 struct FetchPayload {
 
     // track point index in the track
-    TrackPointIndex index;
+    PointIndex index;
 
     // complete interpolated weather for the point
     WeatherData weather;
@@ -420,8 +415,8 @@ struct VisData {
     // ordered list of segments for rendering
     std::vector<VisSegment> segments;
 
-    // relevant track point indices used for hit testing
-    std::vector<TrackPointIndex> relevant_points;
+    // sampled track point indices used for hit testing
+    std::vector<PointIndex> sampled_points;
 
     // min/max values for current scalar params
     std::array<double, 2> scalar_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };

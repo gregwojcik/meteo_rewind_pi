@@ -137,10 +137,10 @@ private:
 
     void UpdateUnitSelection();
 
-    void ToggleFileControls(bool is_enabled);
+    void ToggleFileControls(bool state);
     void ToggleProcessButton();
-    void ToggleFetchButton();
-    void ToggleVisSection(bool is_enabled);
+    void ToggleTrackActions(bool state = true);
+    void ToggleVisSection(bool state);
 
     template <typename Unit, std::size_t N>
     void BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N]);

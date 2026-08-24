@@ -839,14 +839,14 @@ void MrControlDialog::UpdateUnitSelection()
     m_choice_press_unit->SetSelection(static_cast<int>(m_settings.GetPressUnit()));
 }
 
-void MrControlDialog::ToggleFileControls(bool is_enabled)
+void MrControlDialog::ToggleFileControls(bool state)
 {
-    m_file_list->Enable(is_enabled);
-    m_date_from->Enable(is_enabled);
-    m_date_to->Enable(is_enabled);
-    m_btn_add_file->Enable(is_enabled);
+    m_file_list->Enable(state);
+    m_date_from->Enable(state);
+    m_date_to->Enable(state);
+    m_btn_add_file->Enable(state);
 
-    if (!is_enabled) {
+    if (!state) {
         m_btn_remove_file->Enable(false);
         m_btn_process->Enable(false);
         return;
@@ -863,19 +863,21 @@ void MrControlDialog::ToggleProcessButton()
     m_btn_process->Enable(m_model.HasCheckedFiles());
 }
 
-void MrControlDialog::ToggleFetchButton()
+void MrControlDialog::ToggleTrackActions(bool state)
 {
-    // fetch enabled when plugin has sampled points without complete weather
-    const bool has_data = m_plugin && !m_model.GetTrack().segments.empty();
-    m_btn_fetch->Enable(has_data && m_model.HasMissingWeatherData());
+    // enable actions when plugin has processed track and no operation in progress
+    const bool has_track = !m_model.GetTrack().segments.empty();
+
+    m_btn_export->Enable(state && has_track);
+    m_btn_fetch->Enable(state && has_track && m_model.HasMissingWeatherData());
 }
 
-void MrControlDialog::ToggleVisSection(bool is_enabled)
+void MrControlDialog::ToggleVisSection(bool state)
 {
-    m_choice_scalar1->Enable(is_enabled);
-    m_choice_scalar2->Enable(is_enabled);
-    m_choice_vector->Enable(is_enabled);
-    m_chk_weather_code->Enable(is_enabled);
+    m_choice_scalar1->Enable(state);
+    m_choice_scalar2->Enable(state);
+    m_choice_vector->Enable(state);
+    m_chk_weather_code->Enable(state);
 }
 
 /* Populates unit choices in settings page.

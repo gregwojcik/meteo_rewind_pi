@@ -210,7 +210,7 @@ public:
     FileError ExportTracks(const wxString& filepath);
 
     // Fetches weather for all relevant track points with missing data
-    bool FetchTrack(std::vector<ApiSource> sources);
+    bool FetchWeather();
 
     // Returns true if data fetching is currently in progress
     bool IsFetching() const;

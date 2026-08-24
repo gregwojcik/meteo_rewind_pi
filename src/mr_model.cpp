@@ -42,7 +42,7 @@ bool MrModel::HasMissingWeatherData() const
 {
     for (const auto& seg : m_track.segments) {
         for (const auto& pt : seg.points) {
-            if ((pt.is_relevant) && (!pt.is_weather_complete)) {
+            if ((pt.is_relevant) && (!pt.weather.has_value())) {
                 return true;
             }
         }
@@ -59,7 +59,7 @@ std::vector<FetchPoint> MrModel::GetFetchPoints() const
 
             const TrackPoint& pt = m_track.segments[s].points[p];
 
-            if ((pt.is_relevant) && (!pt.is_weather_complete)) {
+            if ((pt.is_relevant) && (!pt.weather.has_value())) {
                 pts.push_back({ { s, p }, pt.lat, pt.lon, pt.timestamp });
             }
         }
@@ -67,7 +67,7 @@ std::vector<FetchPoint> MrModel::GetFetchPoints() const
     return pts;
 }
 
-void MrModel::UpdateTrackPointWeather(const TrackPointIndex& index, std::optional<WeatherData> data, std::optional<bool> is_weather_complete)
+void MrModel::UpdateTrackPointWeather(const TrackPointIndex& index, WeatherData data)
 {
     // validate & set segment
     if (index.segment_idx >= m_track.segments.size()) return;
@@ -77,7 +77,5 @@ void MrModel::UpdateTrackPointWeather(const TrackPointIndex& index, std::optiona
     if (index.point_idx >= seg.points.size()) return;
     TrackPoint& pt = seg.points[index.point_idx];
     
-    // update weather data and completeness state if provided
-    if (data.has_value()) pt.weather = std::move(data.value());
-    if (is_weather_complete.has_value()) pt.is_weather_complete = is_weather_complete.value();
+    pt.weather = std::move(data);
 }

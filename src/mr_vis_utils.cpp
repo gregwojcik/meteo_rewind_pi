@@ -270,14 +270,11 @@ VisColor GetScalarColor(ScalarParam param, double value)
 
 VisColor GetFetchProgressColor(const TrackPoint& pt)
 {
-    bool has_data = pt.weather.has_value();
-    bool is_complete = pt.is_weather_complete;
-
-    // green = full data, all APIs
-    if (has_data && is_complete) return { 0, 255, 0, 255 };
-    // orange = partial data
-    if (has_data && !is_complete) return { 255, 224, 0, 255 };
-    // red = no data, no fetch or all APIs failed
+    // green = full data, both APIs
+    if (pt.weather.has_value()) {
+        return { 0, 255, 0, 255 };
+    }
+    // red = no data, no fetch or failed
     return { 255, 0, 0, 255 };
 }
 

@@ -623,21 +623,20 @@ void meteo_rewind_pi::CancelFetch()
     m_api_fetcher.CancelFetch();
 }
 
-bool meteo_rewind_pi::FetchTrack(std::vector<ApiSource> sources)
+bool meteo_rewind_pi::FetchWeather()
 {
     // prepare points to fetch (`is_relevant` with no weather data)
     std::vector<FetchPoint> pts = m_model.GetFetchPoints();
-    if ((pts.empty()) || (sources.empty())) return false;
+    if (pts.empty()) return false;
 
     // build fetch request and start fetch
     FetchRequest request;
-    request.sources = std::move(sources);
-    request.points  = std::move(pts);
+    request.points = std::move(pts);
 
     if (!StartFetch(std::move(request))) return false;
 
     // notify control dialog (UI)
-    m_control_dialog->OnTrackFetchStarted();
+    m_control_dialog->OnFetchStarted();
 
     return true;
 }
@@ -653,11 +652,7 @@ void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
 {
     FetchPayload payload = event.GetPayload<FetchPayload>();
 
-    if (payload.weather.has_value()) {
-        m_model.UpdateTrackPointWeather(payload.index,
-                                        std::move(payload.weather),
-                                        payload.is_weather_complete);
-    }
+    m_model.UpdateTrackPointWeather(payload.index, std::move(payload.weather));
 
     RequestRefresh(m_parent_window);
 }
@@ -674,7 +669,7 @@ void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
 
     RequestRefresh(m_parent_window);
 
-    m_control_dialog->OnTrackFetchCompleted(error);
+    m_control_dialog->OnFetchCompleted(error);
 }
 
 void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)

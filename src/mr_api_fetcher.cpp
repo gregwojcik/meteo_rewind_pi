@@ -1,6 +1,8 @@
 #include <wx/log.h>
 
 #include <algorithm>
+#include <array>
+#include <memory>
 #include <nlohmann/json.hpp>
 
 #include "mr_api_fetcher.h"
@@ -10,7 +12,7 @@
 wxDEFINE_EVENT(EVT_FETCH_READY, wxThreadEvent);
 wxDEFINE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
 
-// write callback function needed for libcurl, returns number of bytes written
+// Write callback function needed for libcurl, returns number of bytes written
 static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata)
 {
     size_t bytes = size * nmemb;
@@ -24,7 +26,7 @@ static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata
     }
 }
 
-// aborts an active curl transfer after cancellation or shutdown is requested
+// Aborts an active curl transfer after cancellation or shutdown is requested
 static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
 {
     const auto* cancel_req = static_cast<const std::atomic<bool>*>(clientp);
@@ -36,16 +38,21 @@ static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, c
     return 0;
 }
 
-// internal state for one point processed by curl_multi
+
+/* **************************************** */
+/*              Internal Types              */
+/* **************************************** */
+
+enum class MrApiFetcher::ApiEndpoint {
+    Basic,
+    Marine
+};
+
 struct MrApiFetcher::FetchJob {
 
     FetchPoint  fetch_pt;
 
-    ApiSource   api_source = ApiSource::Any;
-
-    std::vector<ApiSource> sources;
-    size_t      source_idx = 0;
-    int         fetch_ok   = 0;
+    ApiEndpoint api_endpoint = ApiEndpoint::Basic;
 
     std::string url;
 
@@ -56,6 +63,31 @@ struct MrApiFetcher::FetchJob {
 
     WeatherData weather;
 };
+
+struct MrApiFetcher::CurlHandles {
+    CURLM* multi = nullptr;
+    std::array<CURL*, FETCH_POOL_SIZE> easy = {};
+
+    ~CurlHandles()
+    {
+        if (multi) {
+            for (CURL* curl : easy) {
+                if (curl) curl_multi_remove_handle(multi, curl);
+            }
+        }
+
+        for (CURL* curl : easy) {
+            if (curl) curl_easy_cleanup(curl);
+        }
+
+        if (multi) curl_multi_cleanup(multi);
+    }
+};
+
+
+/* **************************************** */
+/*                Lifecycle                 */
+/* **************************************** */
 
 MrApiFetcher::MrApiFetcher()
 {
@@ -120,59 +152,64 @@ void MrApiFetcher::Shutdown()
 
 void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
 {
+    // initialize fetch stats and error
     DataFetchStats out_stats;
     FetchError error = FetchError::OK;
 
-    bool err_internal = false;
+    bool internal_err = false;
 
+    // run fetch operation; catch exceptions
     try {
-        FetchTrackMode(owner, request, out_stats);
+        internal_err = !FetchWeather(owner, request, out_stats);
     }
     catch (const std::exception& e) {
         wxLogMessage("MeteoRewind: [NET] ERROR: Unhandled worker exception: %s", e.what());
-        err_internal = true;
+        internal_err = true;
     }
 
+    // log fetch results
     wxLogMessage("MeteoRewind: [NET] Fetch Ended. "
                  "Total: %d, OK: %d, ERR: %d (curl: %d, http: %d, parse: %d, multi: %d)",
                  out_stats.pt_total,
-                 out_stats.fetch_success,
-                 out_stats.fetch_failed,
+                 out_stats.pt_ok,
+                 out_stats.pt_err,
                  out_stats.f_curl,
                  out_stats.f_http,
                  out_stats.f_parse,
-                 static_cast<int>(out_stats.f_multi));
+                 out_stats.f_multi);
 
-    const bool all_points_failed = (out_stats.fetch_failed > 0)
-                                   && (out_stats.fetch_success == 0)
-                                   && (out_stats.fetch_partial == 0);
+    const int pt_done = out_stats.pt_ok + out_stats.pt_err;
 
-    const bool all_connection_errors = all_points_failed
-                                       && (out_stats.f_curl > 0)
-                                       && (out_stats.f_http == 0)
-                                       && (out_stats.f_parse == 0)
-                                       && (!out_stats.f_multi);
+    const bool all_done = pt_done == out_stats.pt_total;
+    const bool has_pending = pt_done < out_stats.pt_total;
+    const bool all_ok = all_done && (out_stats.pt_total > 0) && (out_stats.pt_err == 0);
+    const bool all_err = all_done && (out_stats.pt_total > 0) && (out_stats.pt_ok == 0);
+    const bool partial = all_done && (out_stats.pt_ok > 0) && (out_stats.pt_err > 0);
+    const bool only_curl_err = all_err
+                               && (out_stats.f_curl == out_stats.pt_err)
+                               && (out_stats.f_http == 0)
+                               && (out_stats.f_parse == 0);
 
-    const bool some_points_failed = (out_stats.fetch_failed > 0)
-                                    || (out_stats.fetch_partial > 0);
-
-    // determine overall error status based on results and cancel flag
-    if (err_internal || out_stats.f_multi) {
+    // determine overall error status from classified and unfinished points
+    if (internal_err || out_stats.f_multi) {
         error = FetchError::ERR_INTERNAL;
     }
-    else if (m_cancel_req) {
+    else if ((m_cancel_req) && (has_pending)) {
         error = FetchError::ERR_CANCELLED;
     }
-    else if (all_points_failed) {
-        error = all_connection_errors
+    else if (all_ok) {
+        error = FetchError::OK;
+    }
+    else if (partial) {
+        error = FetchError::ERR_PARTIAL;
+    }
+    else if (all_err) {
+        error = only_curl_err
             ? FetchError::ERR_CONNECTION
             : FetchError::ERR_ALL_FAILED;
     }
-    else if (some_points_failed) {
-        error = FetchError::ERR_PARTIAL_FETCH;
-    }
     else {
-        error = FetchError::OK;
+        error = FetchError::ERR_INTERNAL;
     }
 
     if (m_shutdown_req) return;
@@ -189,63 +226,37 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
     }
 }
 
-void MrApiFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
+bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats)
 {
     out_stats.pt_total = static_cast<int>(request.points.size());
 
-    if (request.sources.empty()) {
-        out_stats.fetch_failed = out_stats.pt_total;
-        wxLogMessage("MeteoRewind: [NET] ERROR: No API selected for fetch");
-        return;
-    }
-
     /* Curl Setup */
+    CurlHandles handles;
+    handles.multi = curl_multi_init();
 
-    // initialize curl multi handle
-    CURLM* multi = curl_multi_init();
-
-    if (!multi) {
+    if (!handles.multi) {
         wxLogMessage("MeteoRewind: [NET] ERROR: Failed to initialize curl multi handle");
-        out_stats.fetch_failed = out_stats.pt_total;
-        out_stats.f_multi = true;
-        return;
+        return false;
     }
 
-    // initialize job pool
+    /* Job Setup */
     FetchJob job_pool[FETCH_POOL_SIZE];
 
-    // initialize curl easy handles
-    CURL* curl_pool[FETCH_POOL_SIZE] = {};
-
+    // initialize easy handles, configure and link them to job pool
     for (int i = 0; i < FETCH_POOL_SIZE; i++) {
-        curl_pool[i] = curl_easy_init();
+        handles.easy[i] = curl_easy_init();
         
-        if (!curl_pool[i]) {
-            wxLogMessage("MeteoRewind: [NET] ERROR: FetchTrackMode: failed to init handle %d", i);
-            out_stats.fetch_failed = out_stats.pt_total;
-            out_stats.f_curl++;
-
-            for (int j = 0; j < i; j++) {
-                curl_easy_cleanup(curl_pool[j]);
-            }
-            curl_multi_cleanup(multi);
-            return;
+        if (!handles.easy[i]) {
+            wxLogMessage("MeteoRewind: [NET] ERROR: FetchWeather: failed to init handle %d", i);
+            return false;
         }
 
-        curl_easy_setopt(curl_pool[i], CURLOPT_USERAGENT, GetUserAgent());
-        curl_easy_setopt(curl_pool[i], CURLOPT_WRITEFUNCTION, WriteCallback);
-        curl_easy_setopt(curl_pool[i], CURLOPT_TIMEOUT, 15L);
-        curl_easy_setopt(curl_pool[i], CURLOPT_FOLLOWLOCATION, 1L);
-        curl_easy_setopt(curl_pool[i], CURLOPT_SSL_VERIFYPEER, 0L);
-        curl_easy_setopt(curl_pool[i], CURLOPT_SSL_VERIFYHOST, 0L);
-        curl_easy_setopt(curl_pool[i], CURLOPT_NOPROGRESS, 0L);
-        curl_easy_setopt(curl_pool[i], CURLOPT_XFERINFOFUNCTION, ProgressCallback);
-        curl_easy_setopt(curl_pool[i], CURLOPT_XFERINFODATA, &m_cancel_req);
-        curl_easy_setopt(curl_pool[i], CURLOPT_PRIVATE, &job_pool[i]);
+        if (!ConfigureCurlHandle(handles.easy[i], &m_cancel_req, &job_pool[i])) {
+            return false;
+        }
     }
 
     /* Main Loop */
-
     size_t curr_pt = 0;
     while (curr_pt < request.points.size()) {
 
@@ -262,35 +273,26 @@ void MrApiFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& reque
 
             const FetchPoint& fp = request.points[curr_pt + i];
             FetchJob& job = job_pool[i];
-            CURL* curl = curl_pool[i];
+            CURL* curl = handles.easy[i];
 
             job          = FetchJob();
-            job.sources  = request.sources;
             job.fraction = static_cast<double>(fp.timestamp % HOUR_SEC) / HOUR_SEC;
             job.fetch_pt = fp;
 
-            const bool start_ok = StartTrackTransfer(multi, curl, job, job.sources[job.source_idx], out_stats);
-
-            if (start_ok) {
-                jobs_active++;
-            }
-            else {
+            if (!StartCurlTransfer(handles.multi, curl, job, ApiEndpoint::Basic, out_stats)) {
                 wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start transfer for point %zu", curr_pt + i);
-                if (out_stats.f_multi) {
-                    break;
-                }
-
-                out_stats.fetch_failed++;
+                return false;
             }
 
+            jobs_active++;
         }
 
         if ((m_cancel_req) || (out_stats.f_multi)) break; // break before running the batch
 
         // run batch
-        CURLMcode multi_res = curl_multi_perform(multi, &jobs_running);
-        if (!CheckMultiResult(multi_res, "curl_multi_perform", out_stats)) {
-            break;
+        CURLMcode multi_res = curl_multi_perform(handles.multi, &jobs_running);
+        if (!CheckCurlMultiResult(multi_res, "curl_multi_perform", out_stats)) {
+            return false;
         }
 
         // wait for jobs to finish
@@ -299,14 +301,14 @@ void MrApiFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& reque
             if ((m_cancel_req) || (out_stats.f_multi)) break; // break before waiting for the next job
 
             if (jobs_running > 0) {
-                multi_res = curl_multi_wait(multi, nullptr, 0, 100, nullptr);
-                if (!CheckMultiResult(multi_res, "curl_multi_wait", out_stats)) {
-                    break;
+                multi_res = curl_multi_wait(handles.multi, nullptr, 0, 100, nullptr);
+                if (!CheckCurlMultiResult(multi_res, "curl_multi_wait", out_stats)) {
+                    return false;
                 }
 
-                multi_res = curl_multi_perform(multi, &jobs_running);
-                if (!CheckMultiResult(multi_res, "curl_multi_perform", out_stats)) {
-                    break;
+                multi_res = curl_multi_perform(handles.multi, &jobs_running);
+                if (!CheckCurlMultiResult(multi_res, "curl_multi_perform", out_stats)) {
+                    return false;
                 }
             }
 
@@ -316,7 +318,7 @@ void MrApiFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& reque
             CURLMsg* msg = nullptr;
 
             // process completed jobs
-            while ((msg = curl_multi_info_read(multi, &msgs_left))) {
+            while ((msg = curl_multi_info_read(handles.multi, &msgs_left))) {
 
                 if (msg->msg != CURLMSG_DONE) continue;
 
@@ -325,103 +327,200 @@ void MrApiFetcher::FetchTrackMode(wxEvtHandler* owner, const FetchRequest& reque
                 CURLcode res = msg->data.result;
 
                 FetchJob* job_ptr = nullptr;
-                curl_easy_getinfo(easy, CURLINFO_PRIVATE, &job_ptr);
+                const CURLcode info_res = curl_easy_getinfo(easy, CURLINFO_PRIVATE, &job_ptr);
+                if (info_res != CURLE_OK) {
+                    wxLogMessage("MeteoRewind: [NET] ERROR: Failed to read curl job: %s", curl_easy_strerror(info_res));
+                    return false;
+                }
 
-                multi_res = curl_multi_remove_handle(multi, easy);
-                if (!CheckMultiResult(multi_res, "curl_multi_remove_handle", out_stats)) {
-                    break;
+                multi_res = curl_multi_remove_handle(handles.multi, easy);
+                if (!CheckCurlMultiResult(multi_res, "curl_multi_remove_handle", out_stats)) {
+                    return false;
                 }
 
                 if (!job_ptr) {
-                    jobs_active--;
-                    continue;
+                    wxLogMessage("MeteoRewind: [NET] ERROR: Missing curl job state");
+                    return false;
                 }
 
                 FetchJob& job = *job_ptr;
+                const bool response_ok = ProcessCurlResult(easy, res, job, out_stats);
 
-                // process the completed response; count the API only when validation succeeds
-                if (ProcessTrackResponse(easy, res, job, out_stats)) {
-                    job.fetch_ok++;
+                if (m_cancel_req) break; // leave the interrupted point unclassified
+
+                if (!response_ok) {
+                    jobs_active--;
+                    out_stats.pt_err++;
+                    continue;
                 }
 
-                if (m_cancel_req) break; // break before next source
-
-                job.source_idx++;
-
-                const bool has_next_source = job.source_idx < job.sources.size();
-
-                // run job with next source on the same easy handle
-                if (has_next_source) {
-                    const ApiSource next_source = job.sources[job.source_idx];
-
-                    const bool start_ok = StartTrackTransfer(multi, easy, job, next_source, out_stats);
-
-                    if (start_ok) {
-                        multi_res = curl_multi_perform(multi, &jobs_running);
-                        if (!CheckMultiResult(multi_res, "curl_multi_perform", out_stats)) {
-                            break;
-                        }
-
-                        continue;
+                if (job.api_endpoint == ApiEndpoint::Basic) {
+                    if (!StartCurlTransfer(handles.multi, easy, job, ApiEndpoint::Marine, out_stats)) {
+                        wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start Marine transfer");
+                        return false;
                     }
+
+                    multi_res = curl_multi_perform(handles.multi, &jobs_running);
+                    if (!CheckCurlMultiResult(multi_res, "curl_multi_perform", out_stats)) {
+                        return false;
+                    }
+
+                    continue;
                 }
 
                 jobs_active--;
 
-                // determine result of the job for all API sources
-                if (job.fetch_ok == static_cast<int>(job.sources.size())) {
-                    out_stats.fetch_success++;
-                }
-                else if (job.fetch_ok > 0) {
-                    out_stats.fetch_partial++;
-                }
-                else {
-                    out_stats.fetch_failed++;
-                    continue;
-                }
-
-                if ((m_cancel_req) || (m_shutdown_req)) break; // break before sending the event
+                if (m_shutdown_req) break; // break before sending the event
 
                 FetchPayload payload;
-                payload.index       = job.fetch_pt.index;
-                payload.weather     = job.weather;
-                payload.is_weather_complete = job.fetch_ok == static_cast<int>(job.sources.size());
+                payload.index   = job.fetch_pt.index;
+                payload.weather = job.weather;
 
                 // send event with payload to main thread
                 auto evt = std::make_unique<wxThreadEvent>(EVT_FETCH_READY);
                 evt->SetPayload(payload);
                 wxQueueEvent(owner, evt.release());
+
+                out_stats.pt_ok++;
             }
         }
 
         curr_pt += batch_size;
     }
 
-    /* Cleanup */
-
-    // remove easy handles from multi
-    for (int i = 0; i < FETCH_POOL_SIZE; i++) {
-        curl_multi_remove_handle(multi, curl_pool[i]);
-    }
-
-    // cleanup easy handles
-    for (int i = 0; i < FETCH_POOL_SIZE; i++) {
-        curl_easy_cleanup(curl_pool[i]);
-    }
-
-    // cleanup multi handle
-    curl_multi_cleanup(multi);
+    return true;
 }
 
-std::string MrApiFetcher::BuildApiUrl(ApiSource source, double lat, double lon, const char* hour_min, const char* hour_max)
+
+/* **************************************** */
+/*              Curl Transfer               */
+/* **************************************** */
+
+bool MrApiFetcher::ConfigureCurlHandle(CURL* curl, std::atomic<bool>* cancel_req, void* private_data)
+{
+    const std::array<CURLcode, 10> results = {
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, GetUserAgent()),
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback),
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L),
+        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L),
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L),
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L),
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L),
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, ProgressCallback),
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancel_req),
+        curl_easy_setopt(curl, CURLOPT_PRIVATE, private_data),
+    };
+
+    for (const CURLcode result : results) {
+        if (result == CURLE_OK) continue;
+
+        wxLogMessage("MeteoRewind: [NET] ERROR: Failed to configure curl handle: %s", curl_easy_strerror(result));
+        return false;
+    }
+
+    return true;
+}
+
+bool MrApiFetcher::StartCurlTransfer(CURLM* multi, CURL* curl, FetchJob& job, ApiEndpoint api_endpoint, DataFetchStats& out_stats)
+{
+    // initialize job for next API fetch
+    job.api_endpoint = api_endpoint;
+    job.http_body.clear();
+    job.http_code = 0;
+
+    // calculate 2h window for given timestamp
+    std::time_t curr_full_hour = job.fetch_pt.timestamp - (job.fetch_pt.timestamp % HOUR_SEC);
+    std::time_t next_full_hour = curr_full_hour + HOUR_SEC;
+
+    std::string fetch_min = FormatTimestamp(curr_full_hour, "%Y-%m-%dT%H:00");
+    std::string fetch_max = FormatTimestamp(next_full_hour, "%Y-%m-%dT%H:00");
+
+    // build URL
+    job.url = BuildApiUrl(api_endpoint, job.fetch_pt.lat, job.fetch_pt.lon, fetch_min.c_str(), fetch_max.c_str());
+
+    if (job.url.empty()) {
+        return false;
+    }
+
+    // set curl options and add to multi handle
+    const CURLcode url_res = curl_easy_setopt(curl, CURLOPT_URL, job.url.c_str());
+    const CURLcode data_res = curl_easy_setopt(curl, CURLOPT_WRITEDATA, &job.http_body);
+
+    if ((url_res != CURLE_OK) || (data_res != CURLE_OK)) {
+        const CURLcode setup_res = (url_res != CURLE_OK) ? url_res : data_res;
+        wxLogMessage("MeteoRewind: [NET] ERROR: Failed to setup transfer: %s", curl_easy_strerror(setup_res));
+        return false;
+    }
+
+    CURLMcode res = curl_multi_add_handle(multi, curl);
+    if (!CheckCurlMultiResult(res, "curl_multi_add_handle", out_stats)) {
+        return false;
+    }
+
+    return true;
+}
+
+bool MrApiFetcher::ProcessCurlResult(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats)
+{
+    // check for cancellation
+    if ((res == CURLE_ABORTED_BY_CALLBACK) && (m_cancel_req)) {
+        return false;
+    }
+
+    if (res != CURLE_OK) {
+        out_stats.f_curl++;
+        return false;
+    }
+
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &job.http_code);
+
+    if ((job.http_code < 200) || (job.http_code >= 300)) {
+        out_stats.f_http++;
+        return false;
+    }
+
+    std::vector<WeatherData> parsed_series;
+    const bool parse_ok = ParseApiResponse(job.api_endpoint, job.http_body, parsed_series);
+    if (!parse_ok) {
+        out_stats.f_parse++;
+        return false;
+    }
+
+    if (parsed_series.size() != 2) {
+        out_stats.f_parse++;
+        return false;
+    }
+
+    // interpolate the two-hour response; merge the selected API fields into the job result
+    MergeApiWeatherData(job.api_endpoint, InterpolateWeatherData(parsed_series, job.fraction), job.weather);
+
+    return true;
+}
+
+bool MrApiFetcher::CheckCurlMultiResult(CURLMcode res, const char* operation, DataFetchStats& out_stats)
+{
+    if (res == CURLM_OK) {
+        return true;
+    }
+
+    wxLogMessage("MeteoRewind: [NET] ERROR: %s failed: %s", operation, curl_multi_strerror(res));
+    out_stats.f_multi = true;
+    return false;
+}
+
+/* **************************************** */
+/*              API Processing              */
+/* **************************************** */
+
+std::string MrApiFetcher::BuildApiUrl(ApiEndpoint api_endpoint, double lat, double lon, const char* hour_min, const char* hour_max)
 {
     char buf[1024];
 
-    switch (source) {
-        case ApiSource::Basic:
+    switch (api_endpoint) {
+        case ApiEndpoint::Basic:
             std::snprintf(buf, sizeof(buf),
                 "https://archive-api.open-meteo.com/v1/archive"
-                "?latitude=%f&longitude=%f"
+                "?latitude=%.6f&longitude=%.6f"
                 "&start_hour=%s&end_hour=%s"
                 "&hourly=wind_speed_10m,rain,snowfall,temperature_2m,weather_code,"
                 "pressure_msl,cloud_cover,wind_direction_10m,wind_gusts_10m,is_day"
@@ -435,10 +534,10 @@ std::string MrApiFetcher::BuildApiUrl(ApiSource source, double lat, double lon, 
 
             return std::string(buf);
 
-        case ApiSource::Marine:
+        case ApiEndpoint::Marine:
             std::snprintf(buf, sizeof(buf),
                 "https://marine-api.open-meteo.com/v1/marine"
-                "?latitude=%f&longitude=%f"
+                "?latitude=%.6f&longitude=%.6f"
                 "&start_hour=%s&end_hour=%s"
                 "&hourly=wave_height,wind_wave_height,swell_wave_height,"
                 "swell_wave_direction,wind_wave_direction,wave_direction,wave_period,"
@@ -458,14 +557,14 @@ std::string MrApiFetcher::BuildApiUrl(ApiSource source, double lat, double lon, 
     }
 }
 
-bool MrApiFetcher::ParseApiResponse(ApiSource source, const std::string& res_json, std::vector<WeatherData>& out_series)
+bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string& res_json, std::vector<WeatherData>& out_series)
 {
     try {
         nlohmann::json parsed = nlohmann::json::parse(res_json);
         const nlohmann::json& hourly = parsed.at("hourly");
 
-        switch (source) {
-            case ApiSource::Basic:
+        switch (api_endpoint) {
+            case ApiEndpoint::Basic:
             {
                 // parse basic API fields; verify equal series lengths before creating WeatherData values
                 auto temperatures    = GetParsedVectorDouble(hourly, "temperature_2m");
@@ -513,7 +612,7 @@ bool MrApiFetcher::ParseApiResponse(ApiSource source, const std::string& res_jso
                 return true;
             }
 
-            case ApiSource::Marine:
+            case ApiEndpoint::Marine:
             {
                 // parse marine API fields; verify equal series lengths before creating WeatherData values
                 auto wave_heights             = GetParsedVectorDouble(hourly, "wave_height");
@@ -636,12 +735,12 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     return out_data;
 }
 
-// merge fields returned by one API into the combined weather data
-void MrApiFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_data, WeatherData& out_data)
+// Merge fields returned by one API into the combined weather data
+void MrApiFetcher::MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherData& in_data, WeatherData& out_data)
 {
-    switch (source) {
+    switch (api_endpoint) {
 
-        case ApiSource::Basic:
+        case ApiEndpoint::Basic:
             out_data.temperature_2m     = in_data.temperature_2m;
             out_data.pressure_msl       = in_data.pressure_msl;
             out_data.cloud_cover        = in_data.cloud_cover;
@@ -654,7 +753,7 @@ void MrApiFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_data
             out_data.wind_gusts_10m     = in_data.wind_gusts_10m;
             break;
 
-        case ApiSource::Marine:
+        case ApiEndpoint::Marine:
             out_data.wave_height             = in_data.wave_height;
             out_data.wave_direction          = in_data.wave_direction;
             out_data.wave_period             = in_data.wave_period;
@@ -673,88 +772,4 @@ void MrApiFetcher::MergeWeatherData(ApiSource source, const WeatherData& in_data
         default:
             break;
     }
-}
-
-bool MrApiFetcher::CheckMultiResult(CURLMcode res, const char* operation, DataFetchStats& out_stats)
-{
-    if (res == CURLM_OK) {
-        return true;
-    }
-
-    wxLogMessage("MeteoRewind: [NET] ERROR: %s failed: %s", operation, curl_multi_strerror(res));
-    out_stats.f_multi = true;
-    return false;
-}
-
-bool MrApiFetcher::StartTrackTransfer(CURLM* multi, CURL* curl, FetchJob& job, ApiSource source, DataFetchStats& out_stats)
-{
-    if (source == ApiSource::Any) {
-        return false;
-    }
-
-    // initialize job for next API fetch
-    job.api_source = source;
-    job.http_body.clear();
-    job.http_code = 0;
-
-    // calculate 2h window for given timestamp
-    std::time_t curr_full_hour = job.fetch_pt.timestamp - (job.fetch_pt.timestamp % HOUR_SEC);
-    std::time_t next_full_hour = curr_full_hour + HOUR_SEC;
-
-    std::string fetch_min = FormatTimestamp(curr_full_hour, "%Y-%m-%dT%H:00");
-    std::string fetch_max = FormatTimestamp(next_full_hour, "%Y-%m-%dT%H:00");
-
-    // build URL
-    job.url = BuildApiUrl(source, job.fetch_pt.lat, job.fetch_pt.lon, fetch_min.c_str(), fetch_max.c_str());
-
-    if (job.url.empty()) {
-        return false;
-    }
-
-    // set curl options and add to multi handle
-    curl_easy_setopt(curl, CURLOPT_URL, job.url.c_str());
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &job.http_body);
-
-    CURLMcode res = curl_multi_add_handle(multi, curl);
-    if (!CheckMultiResult(res, "curl_multi_add_handle", out_stats)) {
-        return false;
-    }
-
-    return true;
-}
-bool MrApiFetcher::ProcessTrackResponse(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats)
-{
-    // check for cancellation
-    if ((res == CURLE_ABORTED_BY_CALLBACK) && (m_cancel_req)) {
-        return false;
-    }
-
-    if (res != CURLE_OK) {
-        out_stats.f_curl++;
-        return false;
-    }
-
-    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &job.http_code);
-
-    if ((job.http_code < 200) || (job.http_code >= 300)) {
-        out_stats.f_http++;
-        return false;
-    }
-
-    std::vector<WeatherData> parsed_series;
-    const bool parse_ok = ParseApiResponse(job.api_source, job.http_body, parsed_series);
-    if (!parse_ok) {
-        out_stats.f_parse++;
-        return false;
-    }
-
-    if (parsed_series.size() != 2) {
-        out_stats.f_parse++;
-        return false;
-    }
-
-    // interpolate the two-hour response; merge the selected API fields into the job result
-    MergeWeatherData(job.api_source, InterpolateWeatherData(parsed_series, job.fraction), job.weather);
-
-    return true;
 }

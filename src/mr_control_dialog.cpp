@@ -70,8 +70,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_date_to(nullptr),
       m_btn_process(nullptr),
       m_btn_export(nullptr),
-      m_chk_api_basic(nullptr),
-      m_chk_api_marine(nullptr),
       m_btn_fetch(nullptr),
       m_choice_scalar1(nullptr),
       m_choice_scalar2(nullptr),
@@ -180,30 +178,12 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     /* API */
     wxStaticBoxSizer* api_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Weather Data"));
 
-    // API selection checkboxes row
-    {
-        wxBoxSizer* api_row = new wxBoxSizer(wxHORIZONTAL);
-
-        api_row->Add(new wxStaticText(data_page, wxID_ANY, wxT("APIs:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
-
-        m_chk_api_basic = new wxCheckBox(data_page, wxID_ANY, wxT("Basic"));
-        m_chk_api_basic->SetValue(false);
-
-        m_chk_api_marine = new wxCheckBox(data_page, wxID_ANY, wxT("Marine"));
-        m_chk_api_marine->SetValue(false);
-
-        api_row->Add(m_chk_api_basic, 0, wxRIGHT, 8);
-        api_row->Add(m_chk_api_marine, 0);
-
-        api_sizer->Add(api_row, 0, wxALL, 6);
-    }
-
     // `Fetch Data` button, enabled after file processing, triggers data fetching
     {
-        m_btn_fetch = new wxButton(data_page, wxID_ANY, wxT("Fetch Data"));
+        m_btn_fetch = new wxButton(data_page, wxID_ANY, wxT("Get Weather Data"));
         m_btn_fetch->Enable(false);
 
-        api_sizer->Add(m_btn_fetch, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+        api_sizer->Add(m_btn_fetch, 0, wxEXPAND | wxALL, 6);
     }
 
     data_sizer->Add(file_sizer, 0, wxEXPAND | wxALL, 10);
@@ -370,13 +350,12 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     layers_sizer->GetStaticBox()->SetFont(section_font);
     units_sizer->GetStaticBox()->SetFont(section_font);
 
-    // build choices for scalars and vectors based on selected APIs
-    RebuildScalarChoices();
-    RebuildVectorChoices();
-    RebuildSymbolChoices();
+    // build choices for scalar and vector parameters
+    BuildScalarChoices();
+    BuildVectorChoices();
 
     // toggle visibility of sections at init
-    ToggleApiSection(false);
+    ToggleFetchButton();
     ToggleVisSection(false);
 
     SetSizerAndFit(main_sizer);
@@ -398,9 +377,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_btn_process->Bind(wxEVT_BUTTON, &MrControlDialog::OnProcessFiles, this);
     m_btn_export->Bind(wxEVT_BUTTON, &MrControlDialog::OnExportTracks, this);
 
-    m_chk_api_basic->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnApiSelectionChanged, this);
-    m_chk_api_marine->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnApiSelectionChanged, this);
-    m_btn_fetch->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchTrack, this);
+    m_btn_fetch->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchWeather, this);
 
     m_choice_scalar1->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnScalarChanged, this);
     m_choice_scalar2->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnScalarChanged, this);
@@ -540,12 +517,7 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
     ShowFileOpError(FileOpMode::Export, error);
 }
 
-void MrControlDialog::OnApiSelectionChanged(wxCommandEvent& event)
-{
-    ToggleFetchButton();
-}
-
-void MrControlDialog::OnFetchTrack(wxCommandEvent& event)
+void MrControlDialog::OnFetchWeather(wxCommandEvent& event)
 {
     if (!m_plugin) return;
 
@@ -555,17 +527,7 @@ void MrControlDialog::OnFetchTrack(wxCommandEvent& event)
         return;
     }
 
-    std::vector<ApiSource> sources;
-
-    // preserve the order in which APIs are selected for the request
-    if (m_chk_api_basic->GetValue()) {
-        sources.push_back(ApiSource::Basic);
-    }
-    if (m_chk_api_marine->GetValue()) {
-        sources.push_back(ApiSource::Marine);
-    }
-
-    m_plugin->FetchTrack(std::move(sources));
+    m_plugin->FetchWeather();
 }
 
 void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
@@ -698,7 +660,6 @@ void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
     ToggleFileControls(false);
     m_btn_fetch->Enable(false);
     m_btn_export->Enable(false);
-    ToggleApiCheckboxes(false);
 
     if (op_mode == FileOpMode::Parse) {
         m_btn_add_file->SetLabel(wxT("Importing..."));
@@ -729,8 +690,8 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     m_btn_export->Enable(has_track);
 
     if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
-        ToggleApiSection(has_track);
-        m_btn_fetch->SetLabel(wxT("Fetch Data"));
+        ToggleFetchButton();
+        m_btn_fetch->SetLabel(wxT("Get Weather Data"));
         ResetVisSelections();
         ToggleVisSection(false);
     }
@@ -740,68 +701,33 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     }
 }
 
-void MrControlDialog::OnTrackFetchStarted()
+void MrControlDialog::OnFetchStarted()
 {
     ResetVisSelections();
     ToggleFileControls(false);
     m_btn_fetch->SetLabel(wxT("Cancel"));
     m_btn_fetch->Enable(true);
     m_btn_process->Enable(false);
-    ToggleApiCheckboxes(false);
     ToggleVisSection(false);
 }
 
-void MrControlDialog::OnTrackFetchCompleted(FetchError error)
+void MrControlDialog::OnFetchCompleted(FetchError error)
 {
     ToggleFileControls(true);
-    ToggleApiCheckboxes(false);
     ToggleVisSection(true);
-    RebuildScalarChoices();
-    RebuildVectorChoices();
-    RebuildSymbolChoices();
-
-    // handle fetch errors
-    wxString err_msg;
-    wxString title = wxT("Fetch Error");
-    int icon = wxICON_ERROR;
-
-    switch (error) {
-        case FetchError::OK:
-            title = wxT("Fetch Completed");
-            err_msg = wxT("All points fetched successfully.");
-            icon = wxICON_INFORMATION;
-            break;
-        case FetchError::ERR_CONNECTION:
-            err_msg = wxT("Could not connect to API.\nCheck your connection and try again.");
-            break;
-        case FetchError::ERR_ALL_FAILED:
-            err_msg = wxT("Could not fetch any points.\nError could be caused by API limits, monitor your usage.\nYou can retry by clicking 'Fetch Again' later.");
-            break;
-        case FetchError::ERR_PARTIAL_FETCH:
-            err_msg = wxT("Some points could not be fetched.\nError could be caused by API limits, monitor your usage.\nYou can retry by clicking 'Fetch Again'.");
-            icon = wxICON_WARNING;
-            break;
-        case FetchError::ERR_CANCELLED:
-            err_msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Fetch Again' button.");
-            icon = wxICON_INFORMATION;
-            break;
-        case FetchError::ERR_INTERNAL:
-            err_msg = wxT("An internal error occurred.\nYou can retry by clicking 'Fetch Again'.");
-            break;
-        default: 
-            err_msg = wxT("How did we get here?");
-            break;
-    }
-    wxMessageBox(err_msg, title, wxOK | icon, this);
+    BuildScalarChoices();
+    BuildVectorChoices();
 
     if (m_model.HasMissingWeatherData()) {
-        m_btn_fetch->SetLabel(wxT("Fetch Again"));
+        m_btn_fetch->SetLabel(wxT("Get Missing Data"));
         m_btn_fetch->Enable(true);
     }
     else {
-        m_btn_fetch->SetLabel(wxT("Fetch Data"));
+        m_btn_fetch->SetLabel(wxT("Get Weather Data"));
         m_btn_fetch->Enable(false);
     }
+
+    ShowFetchError(error);
 }
 
 /* Helpers */
@@ -939,22 +865,9 @@ void MrControlDialog::ToggleProcessButton()
 
 void MrControlDialog::ToggleFetchButton()
 {
-    // fetch enabled when plugin has sampled data
+    // fetch enabled when plugin has sampled points without complete weather
     const bool has_data = m_plugin && !m_model.GetTrack().segments.empty();
-    const bool has_api  = m_chk_api_basic->GetValue() || m_chk_api_marine->GetValue();
-    m_btn_fetch->Enable(has_data && has_api);
-}
-
-void MrControlDialog::ToggleApiSection(bool is_enabled)
-{
-    ToggleApiCheckboxes(is_enabled);
-    ToggleFetchButton();
-}
-
-void MrControlDialog::ToggleApiCheckboxes(bool is_enabled)
-{
-    m_chk_api_basic->Enable(is_enabled);
-    m_chk_api_marine->Enable(is_enabled);
+    m_btn_fetch->Enable(has_data && m_model.HasMissingWeatherData());
 }
 
 void MrControlDialog::ToggleVisSection(bool is_enabled)
@@ -965,10 +878,23 @@ void MrControlDialog::ToggleVisSection(bool is_enabled)
     m_chk_weather_code->Enable(is_enabled);
 }
 
-void MrControlDialog::RebuildScalarChoices()
+/* Populates unit choices in settings page.
+
+    Takes:
+    - `choice`: pointer to the wxChoice control to populate
+    - `unit_defs`: array of unit definitions to use for populating the choices
+*/
+template <typename Unit, std::size_t N>
+void MrControlDialog::BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N])
 {
-    const bool show_basic = m_chk_api_basic->GetValue();
-    const bool show_marine = m_chk_api_marine->GetValue();
+    // add all units form `unit_def` to choice control
+    for (const auto& def : unit_defs) {
+        choice->Append(def.label);
+    }
+}
+
+void MrControlDialog::BuildScalarChoices()
+{
     const std::array<wxBitmapComboBox*, 2> choices = { m_choice_scalar1, m_choice_scalar2 };
 
     // run and build list for both scalar choices
@@ -979,11 +905,6 @@ void MrControlDialog::RebuildScalarChoices()
         choice->Clear();
 
         for (const auto& def : SCALAR_PARAMS) {
-
-            // skip if API not selected
-            if ((def.source == ApiSource::Basic) && (!show_basic)) continue;
-            if ((def.source == ApiSource::Marine) && (!show_marine)) continue;
-
             // add to list, store id as client data
             choice->Append(
                 def.label,
@@ -995,35 +916,17 @@ void MrControlDialog::RebuildScalarChoices()
     }
 }
 
-void MrControlDialog::RebuildVectorChoices()
+void MrControlDialog::BuildVectorChoices()
 {
-    bool show_basic = m_chk_api_basic->GetValue();
-    bool show_marine = m_chk_api_marine->GetValue();
-
     // rebuild vector choices
     m_choice_vector->Clear();
 
     for (const auto& def : VECTOR_PARAMS) {
-
-        // skip if API not selected
-        if (def.source == ApiSource::Basic && !show_basic) continue;
-        if (def.source == ApiSource::Marine && !show_marine) continue;
-
         // add to list, store id as client data
         m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id);
     }
 
     m_choice_vector->SetSelection(0);
-}
-
-void MrControlDialog::RebuildSymbolChoices()
-{
-    bool show_basic = m_chk_api_basic->GetValue();
-
-    m_chk_weather_code->Enable(show_basic);
-    if (!show_basic) {
-        m_chk_weather_code->SetValue(false);
-    }
 }
 
 void MrControlDialog::ResetVisSelections()
@@ -1118,17 +1021,45 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
     wxMessageBox(err_msg, title, wxOK | icon, this);
 }
 
-/* Populates unit choices in settings page.
-
-    Takes:
-    - `choice`: pointer to the wxChoice control to populate
-    - `unit_defs`: array of unit definitions to use for populating the choices
-*/
-template <typename Unit, std::size_t N>
-void MrControlDialog::BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N])
+void MrControlDialog::ShowFetchError(FetchError error)
 {
-    // add all units form `unit_def` to choice control
-    for (const auto& def : unit_defs) {
-        choice->Append(def.label);
+    wxString msg;
+    wxString title = wxT("Fetch Error");
+    int icon = wxICON_ERROR;
+
+    switch (error) {
+        case FetchError::OK:
+            title = wxT("Fetch Completed");
+            msg = wxT("All points fetched successfully.");
+            icon = wxICON_INFORMATION;
+            break;
+
+        case FetchError::ERR_CONNECTION:
+            msg = wxT("Could not connect to API.\nCheck your connection and try again.");
+            break;
+
+        case FetchError::ERR_ALL_FAILED:
+            msg = wxT("Could not fetch any points.\nError could be caused by API limits, monitor your usage.\nYou can retry by clicking 'Get Missing Data' later.");
+            break;
+
+        case FetchError::ERR_PARTIAL:
+            msg = wxT("Some points could not be fetched.\nError could be caused by API limits, monitor your usage.\nYou can retry by clicking 'Get Missing Data'.");
+            icon = wxICON_WARNING;
+            break;
+
+        case FetchError::ERR_CANCELLED:
+            msg = wxT("Fetch was cancelled.\nIt can be resumed by clicking 'Get Missing Data' button.");
+            icon = wxICON_INFORMATION;
+            break;
+
+        case FetchError::ERR_INTERNAL:
+            msg = wxT("An internal error occurred.\nYou can retry by clicking 'Get Missing Data'.");
+            break;
+
+        default:
+            msg = wxT("How did we get here?");
+            break;
     }
+
+    wxMessageBox(msg, title, wxOK | icon, this);
 }

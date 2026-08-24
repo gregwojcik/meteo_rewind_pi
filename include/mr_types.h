@@ -73,14 +73,6 @@ enum class PressUnit {
     INHG
 };
 
-// `ApiSource` - API source selected for a fetch request and visualization
-enum class ApiSource {
-    Any,
-    Basic,
-    Marine
-};
-
-
 /* **************************************** */
 /*             Weather Data                 */
 /* **************************************** */
@@ -132,9 +124,6 @@ struct TrackPoint {
 
     // Populated by GPX Processor
     bool is_relevant = false;
-
-    // Populated by Network Fetcher, indicates if weather data is complete for this point
-    bool is_weather_complete = false;
 
     // Populated by interpolated API weather data (empty = no data)
     std::optional<WeatherData> weather;
@@ -271,7 +260,7 @@ struct FileResult {
 // `FetchError` - errors returned by API fetcher
 enum class FetchError {
     OK = 0,
-    ERR_PARTIAL_FETCH,
+    ERR_PARTIAL,
     ERR_ALL_FAILED,
     ERR_CONNECTION,
     ERR_CANCELLED,
@@ -293,9 +282,6 @@ struct FetchPoint {
 // `FetchRequest` - parameters for a fetch operation
 struct FetchRequest {
 
-    // APIs to query, in requested fetch order
-    std::vector<ApiSource> sources;
-
     // points to process
     std::vector<FetchPoint> points;
 };
@@ -307,9 +293,8 @@ struct DataFetchStats {
     int pt_total = 0;
 
     // fetch results
-    int fetch_success = 0;
-    int fetch_partial = 0;
-    int fetch_failed  = 0;
+    int pt_ok  = 0;
+    int pt_err = 0;
 
     // failure reasons
     int  f_curl  = 0;
@@ -326,11 +311,8 @@ struct FetchPayload {
     // track point index in the track
     TrackPointIndex index;
 
-    // weather completeness state for the point (empty = not fetched)
-    std::optional<bool> is_weather_complete;
-
-    // interpolated weather for the point (empty if not present)
-    std::optional<WeatherData> weather;
+    // complete interpolated weather for the point
+    WeatherData weather;
 };
 
 // `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
@@ -451,38 +433,37 @@ template <typename T>
 struct VisParamDef {
     T             id;
     const wxChar* label;
-    ApiSource     source;
 };
 
 // `SCALAR_PARAMS` - registry for scalar visualization parameters
 inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
-    { ScalarParam::None,                  wxT("(None)"),               ApiSource::Any    },
-    { ScalarParam::Temperature,           wxT("Temperature (Air)"),    ApiSource::Basic  },
-    { ScalarParam::SeaSurfaceTemperature, wxT("Temperature (Sea)"),    ApiSource::Marine },
-    { ScalarParam::WindSpeed,             wxT("Wind Speed"),           ApiSource::Basic  },
-    { ScalarParam::WindGusts,             wxT("Wind Gusts"),           ApiSource::Basic  },
-    { ScalarParam::SeaLevelPressure,      wxT("Pressure (Sea)"),       ApiSource::Basic  },
-    { ScalarParam::CloudCover,            wxT("Cloud Cover"),          ApiSource::Basic  },
-    { ScalarParam::Rain,                  wxT("Rain"),                 ApiSource::Basic  },
-    { ScalarParam::Snowfall,              wxT("Snow"),                 ApiSource::Basic  },
-    { ScalarParam::WaveHeight,            wxT("Wave Height (All)"),    ApiSource::Marine },
-    { ScalarParam::WavePeriod,            wxT("Wave Period (All)"),    ApiSource::Marine },
-    { ScalarParam::WindWaveHeight,        wxT("Wind Wave Height"),     ApiSource::Marine },
-    { ScalarParam::WindWavePeriod,        wxT("Wind Wave Period"),     ApiSource::Marine },
-    { ScalarParam::SwellWaveHeight,       wxT("Swell Wave Height"),    ApiSource::Marine },
-    { ScalarParam::SwellWavePeriod,       wxT("Swell Wave Period"),    ApiSource::Marine },
-    { ScalarParam::SeaLevelHeightMSL,     wxT("Sea Level (MSL)"),      ApiSource::Marine },
-    { ScalarParam::OceanCurrentVelocity,  wxT("Ocean Current (Vel.)"), ApiSource::Marine },
+    { ScalarParam::None,                  wxT("(None)")               },
+    { ScalarParam::Temperature,           wxT("Temperature (Air)")    },
+    { ScalarParam::SeaSurfaceTemperature, wxT("Temperature (Sea)")    },
+    { ScalarParam::WindSpeed,             wxT("Wind Speed")           },
+    { ScalarParam::WindGusts,             wxT("Wind Gusts")           },
+    { ScalarParam::SeaLevelPressure,      wxT("Pressure (Sea)")       },
+    { ScalarParam::CloudCover,            wxT("Cloud Cover")          },
+    { ScalarParam::Rain,                  wxT("Rain")                 },
+    { ScalarParam::Snowfall,              wxT("Snow")                 },
+    { ScalarParam::WaveHeight,            wxT("Wave Height (All)")    },
+    { ScalarParam::WavePeriod,            wxT("Wave Period (All)")    },
+    { ScalarParam::WindWaveHeight,        wxT("Wind Wave Height")     },
+    { ScalarParam::WindWavePeriod,        wxT("Wind Wave Period")     },
+    { ScalarParam::SwellWaveHeight,       wxT("Swell Wave Height")    },
+    { ScalarParam::SwellWavePeriod,       wxT("Swell Wave Period")    },
+    { ScalarParam::SeaLevelHeightMSL,     wxT("Sea Level (MSL)")      },
+    { ScalarParam::OceanCurrentVelocity,  wxT("Ocean Current (Vel.)") },
 };
 
 // `VECTOR_PARAMS` - registry for vector visualization parameters
 inline const VisParamDef<VectorParam> VECTOR_PARAMS[] = {
-    { VectorParam::None,         wxT("(None)"),        ApiSource::Any    },
-    { VectorParam::Wind,         wxT("Wind"),          ApiSource::Basic  },
-    { VectorParam::Wave,         wxT("Waves (All)"),   ApiSource::Marine },
-    { VectorParam::WindWave,     wxT("Wind Wave"),     ApiSource::Marine },
-    { VectorParam::Swell,        wxT("Swell Wave"),    ApiSource::Marine },
-    { VectorParam::OceanCurrent, wxT("Ocean Current"), ApiSource::Marine },
+    { VectorParam::None,         wxT("(None)")        },
+    { VectorParam::Wind,         wxT("Wind")          },
+    { VectorParam::Wave,         wxT("Waves (All)")   },
+    { VectorParam::WindWave,     wxT("Wind Wave")     },
+    { VectorParam::Swell,        wxT("Swell Wave")    },
+    { VectorParam::OceanCurrent, wxT("Ocean Current") },
 };
 
 // `VisParams` - current visualization parameter selections

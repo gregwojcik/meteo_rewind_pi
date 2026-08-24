@@ -38,8 +38,8 @@ public:
     void OnFileListChanged();
     void OnFileOpStarted(FileOpMode op_mode);
     void OnFileOpCompleted(FileOpMode op_mode, FileError error);
-    void OnTrackFetchStarted();
-    void OnTrackFetchCompleted(FetchError error);
+    void OnFetchStarted();
+    void OnFetchCompleted(FetchError error);
 
 private:
     // Pointer to the main plugin (read/write)
@@ -66,8 +66,6 @@ private:
     wxDatePickerCtrl* m_date_from;
     wxDatePickerCtrl* m_date_to;
     wxButton*         m_btn_process;
-    wxCheckBox*       m_chk_api_basic;
-    wxCheckBox*       m_chk_api_marine;
     wxButton*         m_btn_fetch;
     wxButton*         m_btn_export;
 
@@ -113,12 +111,8 @@ private:
     // Handles `Export Tracks` button, opens save dialog and exports merged GPX
     void OnExportTracks(wxCommandEvent& event);
 
-    // Handles API selection change, updates UI
-    // (TODO: fills APIs in fetch request)
-    void OnApiSelectionChanged(wxCommandEvent& event);
-
     // Handles `Fetch` button, triggers data fetching in controller    
-    void OnFetchTrack(wxCommandEvent& event);
+    void OnFetchWeather(wxCommandEvent& event);
 
     // Handles visualization options change, updates UI and notifies controller
     void OnScalarChanged(wxCommandEvent& event);
@@ -146,25 +140,17 @@ private:
     void ToggleFileControls(bool is_enabled);
     void ToggleProcessButton();
     void ToggleFetchButton();
-    void ToggleApiSection(bool is_enabled);
-    void ToggleApiCheckboxes(bool is_enabled);
     void ToggleVisSection(bool is_enabled);
 
-    void RebuildScalarChoices();
-    void RebuildVectorChoices();
-    void RebuildSymbolChoices();
-    
+    template <typename Unit, std::size_t N>
+    void BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N]);
+    void BuildScalarChoices();
+    void BuildVectorChoices();
+
     void ResetVisSelections();
 
     void ShowFileOpError(FileOpMode op_mode, FileError error);
-
-    /* **************************************** */
-    /*             Settings Helpers             */
-    /* **************************************** */
-
-    // Builds unit choices; uses `UnitDef` arrays to populate wxChoice; order must match the enum order
-    template <typename Unit, std::size_t N>
-    static void BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N]);
+    void ShowFetchError(FetchError error);
 };
 
 #endif // MR_CONTROL_DIALOG_H

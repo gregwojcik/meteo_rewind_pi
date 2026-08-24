@@ -7,7 +7,6 @@
 #include <string>
 #include <thread>
 #include <atomic>
-#include <memory>
 
 #include "mr_types.h"
 
@@ -44,8 +43,14 @@ public:
     void Shutdown();
 
 private:
+    // Internal enum for API endpoints
+    enum class ApiEndpoint;
+
     // Internal state of one point processed by curl_multi
     struct FetchJob;
+
+    // Internal struct for managing curl_multi and its easy handles
+    struct CurlHandles;
 
     // Worker thread for asynchronous fetching
     std::thread m_worker;
@@ -55,38 +60,40 @@ private:
     std::atomic<bool> m_cancel_req   = false;
     std::atomic<bool> m_shutdown_req = false;
 
-    /* Main Methods */
+    /* Lifecycle */
 
     // Worker thread - performs API calls, parses responses, fires events to the main thread
     void WorkerThread(wxEvtHandler* owner, FetchRequest request);
 
-    // Fetches all points in request.points using curl_multi (parallel)
-    void FetchTrackMode(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats);
+    // Fetches all points in request.points using curl_multi
+    bool FetchWeather(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats);
 
-    /* Shared Helpers */
+    /* Curl Transport */
 
-    // Builds API URL for given source, coordinates and hour range
-    std::string BuildApiUrl(ApiSource source, double lat, double lon, const char* hour_min, const char* hour_max);
+    bool ConfigureCurlHandle(CURL* curl, std::atomic<bool>* cancel_req, void* private_data);
+
+    // Configures and queues a transfer for one API
+    bool StartCurlTransfer(CURLM* multi_handle, CURL* curl, FetchJob& job, ApiEndpoint api_endpoint, DataFetchStats& out_stats);
+
+    // Validates and processes a completed transfer for one API
+    bool ProcessCurlResult(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats);
+
+    // Checks and logs result of a curl_multi operation
+    bool CheckCurlMultiResult(CURLMcode res, const char* operation, DataFetchStats& out_stats);
+
+    /* API Processing */
+
+    // Builds API URL for given API endpoint, coordinates and hour range
+    std::string BuildApiUrl(ApiEndpoint api_endpoint, double lat, double lon, const char* hour_min, const char* hour_max);
 
     // Parses JSON hourly response into a vector of WeatherData (one per hour)
-    bool ParseApiResponse(ApiSource source, const std::string& res_json, std::vector<WeatherData>& out_series);
+    bool ParseApiResponse(ApiEndpoint api_endpoint, const std::string& res_json, std::vector<WeatherData>& out_series);
 
     // Interpolates 2-element series at fraction into a single WeatherData
     WeatherData InterpolateWeatherData(const std::vector<WeatherData>& in_series, double fraction);
 
     // Merges fields returned by one API into the combined weather data
-    void MergeWeatherData(ApiSource source, const WeatherData& in_data, WeatherData& out_data);
-
-    /* Track Helpers */
-
-    // Checks and logs result of a curl_multi operation
-    bool CheckMultiResult(CURLMcode res, const char* operation, DataFetchStats& out_stats);
-
-    // Configures and queues one selected API request for a point
-    bool StartTrackTransfer(CURLM* multi_handle, CURL* curl, FetchJob& job, ApiSource source, DataFetchStats& out_stats);
-
-    // Validates, parses and merges the completed API response into a Track job
-    bool ProcessTrackResponse(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats);
+    void MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherData& in_data, WeatherData& out_data);
 };
 
 #endif // MR_API_FETCHER_H

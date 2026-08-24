@@ -355,7 +355,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     BuildVectorChoices();
 
     // toggle visibility of sections at init
-    ToggleFetchButton();
     ToggleVisSection(false);
 
     SetSizerAndFit(main_sizer);
@@ -470,9 +469,15 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
     // update file checked state in controller
     m_plugin->FileCheckToggle(file_id, is_checked);
 
+    // update controls derived from selected input files
     UpdateTracksSummary();
     UpdateDateRange();
     ToggleProcessButton();
+
+    // update actions and visualization after invalidating the processed track
+    ToggleTrackActions();
+    ResetVisSelections();
+    ToggleVisSection(false);
 }
 
 void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
@@ -645,10 +650,16 @@ void MrControlDialog::OnInfo(wxCommandEvent& event)
 
 void MrControlDialog::OnFileListChanged()
 {
+    // rebuild controls derived from the current file list
     UpdateFileList();
     UpdateTracksSummary();
     UpdateDateRange();
     ToggleProcessButton();
+
+    // update actions and visualization after invalidating the processed track
+    ToggleTrackActions();
+    ResetVisSelections();
+    ToggleVisSection(false);
 
     // show or hide Add button based on file count limit
     m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
@@ -658,8 +669,7 @@ void MrControlDialog::OnFileListChanged()
 void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
 {
     ToggleFileControls(false);
-    m_btn_fetch->Enable(false);
-    m_btn_export->Enable(false);
+    ToggleTrackActions(false);
 
     if (op_mode == FileOpMode::Parse) {
         m_btn_add_file->SetLabel(wxT("Importing..."));
@@ -680,17 +690,16 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     m_btn_add_file->SetLabel(wxT("(+) Add File..."));
     m_btn_process->SetLabel(wxT("Process Files"));
 
+    ToggleFileControls(true);
+
     if ((op_mode == FileOpMode::Parse) && (error == FileError::OK)) {
         OnFileListChanged();
     }
-
-    ToggleFileControls(true);
-
-    const bool has_track = !m_model.GetTrack().segments.empty();
-    m_btn_export->Enable(has_track);
+    else {
+        ToggleTrackActions();
+    }
 
     if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
-        ToggleFetchButton();
         m_btn_fetch->SetLabel(wxT("Get Weather Data"));
         ResetVisSelections();
         ToggleVisSection(false);
@@ -705,6 +714,7 @@ void MrControlDialog::OnFetchStarted()
 {
     ResetVisSelections();
     ToggleFileControls(false);
+    ToggleTrackActions(false);
     m_btn_fetch->SetLabel(wxT("Cancel"));
     m_btn_fetch->Enable(true);
     m_btn_process->Enable(false);
@@ -720,12 +730,12 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
 
     if (m_model.HasMissingWeatherData()) {
         m_btn_fetch->SetLabel(wxT("Get Missing Data"));
-        m_btn_fetch->Enable(true);
     }
     else {
         m_btn_fetch->SetLabel(wxT("Get Weather Data"));
-        m_btn_fetch->Enable(false);
     }
+
+    ToggleTrackActions();
 
     ShowFetchError(error);
 }

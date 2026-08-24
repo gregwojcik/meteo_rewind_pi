@@ -70,10 +70,32 @@ constexpr int VIS_FALLBACK_ARROW_WIDTH = 24;
 /*             Track Marker Vis             */
 /* **************************************** */
 
-void DrawTrackMarkersGL(const VisData& vis_data, GLfloat track_width)
+std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
 {
-    const auto& first_pt = vis_data.segments.front().points.front();
-    const auto& last_pt = vis_data.segments.back().points.back();
+    PointIndex first = { 0, 0 };
+    PointIndex last = { 0, track.segments[0].points.size() - 1 };
+
+    // compare only sorted segment endpoints to find the global time range
+    for (size_t segment_idx = 1; segment_idx < track.segments.size(); segment_idx++) {
+        const auto& segment = track.segments[segment_idx];
+
+        if (segment.points.front().timestamp < track.segments[first.segment_idx].points.front().timestamp) {
+            first = { segment_idx, 0 };
+        }
+
+        if (segment.points.back().timestamp > track.segments[last.segment_idx].points.back().timestamp) {
+            last = { segment_idx, segment.points.size() - 1 };
+        }
+    }
+
+    return { first, last };
+}
+
+void DrawTrackMarkersGL(const Track& track, const VisData& vis_data, GLfloat track_width)
+{
+    const auto marker_idxs = GetTrackMarkerIndices(track);
+    const auto& first_pt = vis_data.segments[marker_idxs[0].segment_idx].points[marker_idxs[0].point_idx];
+    const auto& last_pt = vis_data.segments[marker_idxs[1].segment_idx].points[marker_idxs[1].point_idx];
 
     const GLfloat center_size = track_width + static_cast<GLfloat>(VIS_MARKER_CENTER_WIDTH);
     const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_MARKER_BORDER_WIDTH * 2);
@@ -100,10 +122,11 @@ void DrawTrackMarkersGL(const VisData& vis_data, GLfloat track_width)
     glEnable(GL_POINT_SMOOTH);
 }
 
-void DrawTrackMarkersDC(wxDC& dc, const VisData& vis_data, int track_width)
+void DrawTrackMarkersDC(wxDC& dc, const Track& track, const VisData& vis_data, int track_width)
 {
-    const auto& first_pt = vis_data.segments.front().points.front();
-    const auto& last_pt = vis_data.segments.back().points.back();
+    const auto marker_idxs = GetTrackMarkerIndices(track);
+    const auto& first_pt = vis_data.segments[marker_idxs[0].segment_idx].points[marker_idxs[0].point_idx];
+    const auto& last_pt = vis_data.segments[marker_idxs[1].segment_idx].points[marker_idxs[1].point_idx];
     const wxPoint first_px(static_cast<int>(std::lround(first_pt.x)), static_cast<int>(std::lround(first_pt.y)));
     const wxPoint last_px(static_cast<int>(std::lround(last_pt.x)), static_cast<int>(std::lround(last_pt.y)));
 
@@ -1510,7 +1533,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const V
 
     /* Rendering */
 
-    DrawTrackMarkersGL(m_vis_data, track_marker_width);
+    DrawTrackMarkersGL(track, m_vis_data, track_marker_width);
 
     if (scalar_count == 0) {
         RenderProgressGL(track, gl_vis_width);
@@ -1576,7 +1599,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& trac
 
     /* Rendering */
 
-    DrawTrackMarkersDC(dc, m_vis_data, track_marker_width);
+    DrawTrackMarkersDC(dc, track, m_vis_data, track_marker_width);
 
     if (scalar_count == 0) {
         RenderProgressDC(dc, track, vis_width);

@@ -57,6 +57,9 @@ public:
     void SetVisParams(const VisParams& params) { m_vis_params = params; }
 
 private:
+    // Invalidates processed track and its stats after input files change
+    void InvalidateTrack();
+
     // Main data structures for the plugin
     Track m_track;
     Files m_files;

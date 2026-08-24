@@ -126,7 +126,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
 {
     out_entry.filepath = file_path;
     out_entry.stats = FileParseStats();
-    out_entry.points.clear();
+    out_entry.segments.clear();
 
     tinyxml2::XMLDocument doc;
     tinyxml2::XMLError err = doc.LoadFile(file_path.c_str());
@@ -152,7 +152,8 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     {
         for (tinyxml2::XMLElement* trkseg = trk->FirstChildElement("trkseg"); trkseg; trkseg = trkseg->NextSiblingElement("trkseg"))
         {
-            const size_t seg_start_idx = out_entry.points.size();
+            TrackSegment segment;
+
             for (tinyxml2::XMLElement* trkpt = trkseg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
             {
                 TrackPoint point;
@@ -188,45 +189,27 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
                 if ((time_min == 0) || (point.timestamp < time_min)) time_min = point.timestamp;
                 if ((time_max == 0) || (point.timestamp > time_max)) time_max = point.timestamp;
 
-                // time spike filtering
-                const size_t pts = out_entry.points.size() - seg_start_idx;
-                if (pts >= 2) {
-                    // get two previous timestmps
-                    std::time_t t_prev_1 = out_entry.points.back().timestamp;
-                    std::time_t t_prev_2 = out_entry.points[out_entry.points.size() - 2].timestamp;
-
-                    if (point.timestamp < t_prev_1) {
-                        if (point.timestamp > t_prev_2) {
-                            // t_prev_1 was a forward spike
-                            out_entry.points.pop_back();
-                        } else {
-                            // current point is a backward spike
-                            continue; 
-                        }
-                    }
-                }
-                else if (pts == 1) {
-                    if (point.timestamp < out_entry.points.back().timestamp) {
-                        // current point is a backward spike (forward cannot be detected with just one previous point)
-                        continue;
-                    }
-                }
-
-                // append valid point to list
-                out_entry.points.push_back(std::move(point));
+                // append valid point to current segment
+                segment.points.push_back(std::move(point));
             }
+
+            // skip empty segments
+            if (segment.points.empty()) continue;
+
+            // append valid segments; update stats
+            out_entry.stats.pt_count += static_cast<int>(segment.points.size());
+            out_entry.segments.push_back(std::move(segment));
         }
     }
 
     /* Handle errors and stats */
 
-    if (out_entry.points.empty()) {
+    if (out_entry.segments.empty()) {
         wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - no valid points found", file_path.c_str());
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
     // update basic stats for UI
-    out_entry.stats.pt_count = (int)out_entry.points.size();
     out_entry.stats.time_min = time_min;
     out_entry.stats.time_max = time_max;
 
@@ -243,66 +226,55 @@ FileError MrFileParser::Process(const Files& files, Track& out_track, FileProces
     out_track = Track();
     out_stats = FileProcessStats();
 
-    std::vector<TrackPoint> all_points;
-
-    // get total number of points to reserve memory
-    size_t pts = 0;
-    for (const auto& entry : files.entries) {
-        if (entry.is_checked) {
-            pts += entry.points.size();
-        }
-    }
-    all_points.reserve(pts);
-
-    // join all points from checked files into flat vector
+    /* Loop through all checked file entries */
     for (const auto& entry : files.entries) {
         if (!entry.is_checked) continue;
-        
-        for (const auto& pt : entry.points) {
-            TrackPoint p;
-            p.lat = pt.lat;
-            p.lon = pt.lon;
-            p.timestamp = pt.timestamp;
-            all_points.push_back(std::move(p));
+
+        /* Loop through all its segments */
+        for (const auto& seg : entry.segments) {
+            std::vector<TrackPoint> points = seg.points;
+
+            out_stats.pt_raw += static_cast<int>(points.size());
+
+            // remove local timestamp spikes in source order
+            out_stats.r_time_spike += FilterTimeSpikes(points);
+
+            // create chronological order within segment
+            SortPointsByTime(points);
+
+            // remove points with duplicated timestamps, keeps first occurence
+            out_stats.r_duplicated += DeduplicatePoints(points);
+
+            // remove points outside selected time range
+            out_stats.r_trimmed += TrimPointsByTime(points, trim_min, trim_max);
+
+            // split points into segments based on time/dist thresholds (SEGM)
+            out_stats.r_single_point += SegmentPoints(points, out_track);
         }
     }
 
-    out_stats.pt_raw = (int)all_points.size();
-
-    // sort all points by timestamp
-    SortPointsByTime(all_points);
-
-    // deduplicate and trim by time range, update stats
-    out_stats.r_duplicated = DeduplicatePoints(all_points);
-    out_stats.r_trimmed = TrimPointsByTime(all_points, trim_min, trim_max);
-
-    // check if any points remain after processing
-    if (all_points.empty()) {
-        wxLogMessage("MeteoRewind: [GPX] Process Failed: No points remain after trimming.");
-        return FileError::ERR_TRACKS_NOT_FOUND;
-    }
-
-    // segment points into `TrackSegments` and discard single-point segments
-    out_stats.r_single_point = SegmentPoints(all_points, out_track);
-
-    // check if any segments remain
+    // return error when no valid segment remains
     if (out_track.segments.empty()) {
-        wxLogMessage("MeteoRewind: [GPX] Process Failed: No valid multi-point segments remain.");
+        wxLogMessage("MeteoRewind: [GPX] Process Failed: No valid segments remain");
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
-    // update stats
+    // calculate final stats (seg/pt counts)
     out_stats.seg_count = static_cast<int>(out_track.segments.size());
-    out_stats.pt_count = static_cast<int>(all_points.size()) - out_stats.r_single_point;
+    for (const auto& segment : out_track.segments) {
+        out_stats.pt_count += static_cast<int>(segment.points.size());
+    }
 
-    // sample points for fetch and visualization
+    // sample processed track with time/dist thresholds (SMPL / PORT)
     out_track.sampled_points = SamplePoints(out_track);
+    out_stats.pt_sampled = static_cast<int>(out_track.sampled_points.size());
 
-    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, r_single=%d, r_trim=%d, r_dup=%d)",
+    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, r_spike=%d, r_single=%d, r_trim=%d, r_dup=%d)",
                  out_stats.seg_count,
                  out_stats.pt_count,
                  out_stats.pt_raw,
-                 static_cast<int>(out_track.sampled_points.size()),
+                 out_stats.pt_sampled,
+                 out_stats.r_time_spike,
                  out_stats.r_single_point,
                  out_stats.r_trimmed,
                  out_stats.r_duplicated);
@@ -313,7 +285,7 @@ FileError MrFileParser::Process(const Files& files, Track& out_track, FileProces
 FileError MrFileParser::Export(const Track& track, const std::string& file_path)
 {
     if (track.segments.empty()) {
-        wxLogMessage("MeteoRewind [GPX]: Export Failed: No tracks to export.");
+        wxLogMessage("MeteoRewind [GPX]: Export Failed: No tracks to export");
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
@@ -366,13 +338,49 @@ FileError MrFileParser::Export(const Track& track, const std::string& file_path)
     return FileError::OK;
 }
 
+int MrFileParser::FilterTimeSpikes(std::vector<TrackPoint>& points)
+{
+    const size_t size_before = points.size();
+    size_t write_idx = 0;
+
+    // rebuild the sequence in place while comparing each point with accepted predecessors
+    for (size_t read_idx = 0; read_idx < points.size(); read_idx++) {
+        const std::time_t curr_time = points[read_idx].timestamp;
+
+        // get two previous timestamps
+        if ((write_idx >= 2) && (curr_time < points[write_idx - 1].timestamp)) {
+            // current point is a backward spike
+            if (curr_time <= points[write_idx - 2].timestamp) continue;
+
+            // previous point was a forward spike
+            write_idx--;
+        }
+
+        if ((write_idx == 1) && (curr_time < points[0].timestamp)) {
+            // current point is a backward spike (forward cannot be detected with just one previous point)
+            continue;
+        }
+
+        // append valid point to compacted list
+        if (write_idx != read_idx) {
+            points[write_idx] = std::move(points[read_idx]);
+        }
+        write_idx++;
+    }
+
+    points.resize(write_idx);
+
+    return static_cast<int>(size_before - points.size());
+}
+
 void MrFileParser::SortPointsByTime(std::vector<TrackPoint>& points)
 {
     auto compare_by_time = [](const TrackPoint& a, const TrackPoint& b) {
         return a.timestamp < b.timestamp;
     };
 
-    std::sort(points.begin(), points.end(), compare_by_time);
+    // preserve source order between points with equal timestamps
+    std::stable_sort(points.begin(), points.end(), compare_by_time);
 }
 
 int MrFileParser::DeduplicatePoints(std::vector<TrackPoint>& points)
@@ -383,6 +391,7 @@ int MrFileParser::DeduplicatePoints(std::vector<TrackPoint>& points)
         return a.timestamp == b.timestamp;
     };
 
+    // remove adjacent equal timestamps after stable sorting
     auto it = std::unique(points.begin(), points.end(), is_duplicate);
     points.erase(it, points.end());
 

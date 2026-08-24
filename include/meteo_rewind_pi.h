@@ -258,6 +258,9 @@ private:
     // Commits a complete parse/process result received from the file worker
     void FileOpCompleted(wxThreadEvent& event);
 
+    // Synchronizes renderer data after the model track changes
+    void SyncVisDataWithTrack();
+
     // Plugin's current user settings; manages configurable parameters; saves and loads config to/from file
     MrSettings       m_settings;
 

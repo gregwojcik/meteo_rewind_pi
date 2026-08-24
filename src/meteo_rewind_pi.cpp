@@ -560,8 +560,12 @@ void meteo_rewind_pi::RemoveFile(int file_id)
     // request file removal from model
     m_model.RemoveFileEntry(file_id);
 
+    SyncVisDataWithTrack();
+
     // notify UI to rebuild file list
     m_control_dialog->OnFileListChanged();
+
+    RequestRefresh(m_parent_window);
 }
 
 void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
@@ -572,6 +576,10 @@ void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
     }
 
     m_model.UpdateFileChecked(file_id, new_state);
+
+    SyncVisDataWithTrack();
+
+    RequestRefresh(m_parent_window);
 }
 
 FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_max)
@@ -682,21 +690,22 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
             switch (result->mode) {
                 case FileOpMode::Parse:
                     m_model.AddFileEntry(std::move(result->entry));
+                    SyncVisDataWithTrack();
                     break;
 
                 case FileOpMode::Process:
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
-                    m_model.SetVisParams(VisParams());
-                    m_vis_engine.ResetData(m_model.GetTrack());
+                    SyncVisDataWithTrack();
                     break;
             }
         }
         catch (const std::bad_alloc&) {
             if (result->mode == FileOpMode::Process) {
                 m_model.SetTrack(Track());
+                m_model.SetProcessStats(FileProcessStats());
                 m_model.SetVisParams(VisParams());
-                m_vis_engine.ResetData(m_model.GetTrack());
+                SyncVisDataWithTrack();
             }
 
             error = FileError::ERR_OUT_OF_MEMORY;
@@ -708,6 +717,11 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
 
     RequestRefresh(m_parent_window);
     m_control_dialog->OnFileOpCompleted(result->mode, error);
+}
+
+void meteo_rewind_pi::SyncVisDataWithTrack()
+{
+    m_vis_engine.ResetData(m_model.GetTrack());
 }
 
 void meteo_rewind_pi::UpdateVis(const VisParams& params)

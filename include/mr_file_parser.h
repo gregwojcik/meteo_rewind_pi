@@ -51,18 +51,21 @@ private:
     // Performs the requested operation and queues its complete result
     void WorkerThread(wxEvtHandler* owner, FileRequest request);
 
-    // Parse a single GPX file into an entry's points and basic stats
+    // Parse a single GPX file into raw track segments and basic stats
     FileError Parse(const std::string& file_path, FileEntry& out_entry);
 
-    // Process checked files: merge, sort, deduplicate, trim, segment and sample into a single Track
+    // Process each input segment: filter, sort, deduplicate, trim, segment and sample into a single Track
     FileError Process(const Files& files, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
 
     /* Helpers */
 
-    // Sort list of points by timestamp ascending
+    // Remove local forward and backward timestamp spikes, returns number of points removed
+    int FilterTimeSpikes(std::vector<TrackPoint>& points);
+
+    // Stable sort list of points by timestamp ascending
     void SortPointsByTime(std::vector<TrackPoint>& points);
 
-    // Remove duplicated and non-monotonic points from list, returns number of points removed
+    // Remove points with duplicated timestamps, returns number of points removed
     int DeduplicatePoints(std::vector<TrackPoint>& points);
 
     // Remove points outside of specified time range, returns number of points removed

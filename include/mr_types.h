@@ -190,13 +190,15 @@ struct FileParseStats {
 struct FileProcessStats {
 
     // Point counts (pre & post processing)
-    int pt_raw   = 0;
-    int pt_count = 0;
+    int pt_raw     = 0;
+    int pt_count   = 0;
+    int pt_sampled = 0;
 
     // Segment counts
     int seg_count = 0;
 
     // Rejection reasons
+    int r_time_spike   = 0;
     int r_duplicated   = 0;
     int r_trimmed      = 0;
     int r_single_point = 0;
@@ -204,11 +206,11 @@ struct FileProcessStats {
 
 // `FileEntry` - per-file entry managed by the plugin after scanning
 struct FileEntry {
-    int                     id = 0;     // id assigned by plugin, used for managing file (removal, check toggle)
-    std::string             filepath;   // full path to file  
-    FileParseStats          stats;      // results of parsing, contains basic stats for UI
-    std::vector<TrackPoint> points;     // parsed GPS points
-    bool                    is_checked = true; // flag whether file is selected for processing
+    int                       id = 0;            // id assigned by plugin, used for managing file (removal, check toggle)
+    std::string               filepath;          // full path to file
+    FileParseStats            stats;             // results of parsing, contains basic stats for UI
+    std::vector<TrackSegment> segments;          // parsed GPX track segments
+    bool                      is_checked = true; // flag whether file is selected for processing
 };
 
 // `Files` - container for all files managed by plugin

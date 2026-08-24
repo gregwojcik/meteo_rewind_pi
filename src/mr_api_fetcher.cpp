@@ -1,4 +1,8 @@
 #include <wx/log.h>
+#ifdef _WIN32
+#include <wx/filename.h>
+#include <wx/stdpaths.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -114,6 +118,11 @@ bool MrApiFetcher::TryFetch(wxEvtHandler* owner, FetchRequest request)
     }
 
     m_cancel_req = false;
+
+    if (!ResolveCaBundlePath()) {
+        m_is_fetching = false;
+        return false;
+    }
 
     wxLogMessage("MeteoRewind: [NET] Starting API call...");
 
@@ -396,15 +405,35 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
 /*              Curl Transfer               */
 /* **************************************** */
 
+bool MrApiFetcher::ResolveCaBundlePath()
+{
+#ifdef _WIN32
+    wxFileName ca_bundle(wxStandardPaths::Get().GetExecutablePath());
+    ca_bundle.SetFullName(wxT("curl-ca-bundle.crt"));
+
+    if (!ca_bundle.FileExists()) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: CA bundle not found: %s", ca_bundle.GetFullPath().c_str());
+        m_ca_bundle_path.clear();
+        return false;
+    }
+
+    m_ca_bundle_path = ca_bundle.GetFullPath().ToStdString();
+#endif
+
+    return true;
+}
+
 bool MrApiFetcher::ConfigureCurlHandle(CURL* curl, std::atomic<bool>* cancel_req, void* private_data)
 {
-    const std::array<CURLcode, 10> results = {
+    const std::array<CURLcode, 12> results = {
         curl_easy_setopt(curl, CURLOPT_USERAGENT, GetUserAgent()),
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback),
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L),
-        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L),
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L),
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L),
+        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L),
+        curl_easy_setopt(curl, CURLOPT_PROTOCOLS, static_cast<long>(CURLPROTO_HTTPS)),
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L),
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L),
+        curl_easy_setopt(curl, CURLOPT_SSLVERSION, static_cast<long>(CURL_SSLVERSION_TLSv1_2)),
         curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L),
         curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, ProgressCallback),
         curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancel_req),
@@ -417,6 +446,14 @@ bool MrApiFetcher::ConfigureCurlHandle(CURL* curl, std::atomic<bool>* cancel_req
         wxLogMessage("MeteoRewind: [NET] ERROR: Failed to configure curl handle: %s", curl_easy_strerror(result));
         return false;
     }
+
+#ifdef _WIN32
+    const CURLcode ca_result = curl_easy_setopt(curl, CURLOPT_CAINFO, m_ca_bundle_path.c_str());
+    if (ca_result != CURLE_OK) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: Failed to configure CA bundle: %s", curl_easy_strerror(ca_result));
+        return false;
+    }
+#endif
 
     return true;
 }

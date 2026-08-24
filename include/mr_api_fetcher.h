@@ -60,6 +60,9 @@ private:
     std::atomic<bool> m_cancel_req   = false;
     std::atomic<bool> m_shutdown_req = false;
 
+    // Absolute CA bundle path used by OpenSSL-backed Windows libcurl
+    std::string m_ca_bundle_path;
+
     /* Lifecycle */
 
     // Worker thread - performs API calls, parses responses, fires events to the main thread
@@ -69,6 +72,9 @@ private:
     bool FetchWeather(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats);
 
     /* Curl Transport */
+
+    // Resolves the CA bundle required by Windows libcurl
+    bool ResolveCaBundlePath();
 
     bool ConfigureCurlHandle(CURL* curl, std::atomic<bool>* cancel_req, void* private_data);
 

@@ -7,6 +7,7 @@
 #include "mr_file_parser.h"
 #include "mr_globals.h"
 #include "mr_utils.h"
+#include "mr_weather.h"
 
 #include "tinyxml2.h"
 
@@ -31,6 +32,7 @@ MrFileParser::~MrFileParser()
 
 bool MrFileParser::TryParse(wxEvtHandler* owner, std::string file_path)
 {
+    // create file request for parsing
     FileRequest request;
     request.mode = FileOpMode::Parse;
     request.file_path = std::move(file_path);
@@ -38,11 +40,13 @@ bool MrFileParser::TryParse(wxEvtHandler* owner, std::string file_path)
     return TryStart(owner, std::move(request));
 }
 
-bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, std::time_t trim_min, std::time_t trim_max)
+bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min, std::time_t trim_max)
 {
+    // create file request for processing
     FileRequest request;
     request.mode = FileOpMode::Process;
     request.files = &files;
+    request.weather = &weather;
     request.trim_min = trim_min;
     request.trim_max = trim_max;
 
@@ -104,7 +108,7 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
                 break;
 
             case FileOpMode::Process:
-                result.error = Process(*request.files, result.track, result.process_stats, request.trim_min, request.trim_max);
+                result.error = Process(*request.files, *request.weather, result.track, result.process_stats, request.trim_min, request.trim_max);
                 break;
         }
     }
@@ -221,7 +225,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     return FileError::OK;
 }
 
-FileError MrFileParser::Process(const Files& files, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max)
+FileError MrFileParser::Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max)
 {
     out_track = Track();
     out_stats = FileProcessStats();
@@ -266,7 +270,7 @@ FileError MrFileParser::Process(const Files& files, Track& out_track, FileProces
     }
 
     // sample processed track with time/dist thresholds (SMPL / PORT)
-    out_track.sampled_points = SamplePoints(out_track);
+    out_track.sampled_points = SamplePoints(out_track, weather);
     out_stats.pt_sampled = static_cast<int>(out_track.sampled_points.size());
 
     wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, r_spike=%d, r_single=%d, r_trim=%d, r_dup=%d)",
@@ -460,26 +464,48 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
     return discarded_pts;
 }
 
-std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track)
+std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track, const Weather& weather)
 {
     std::vector<PointIndex> sampled_points;
 
+    // loop over all track segments
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& seg = track.segments[segment_idx];
-
-        if (seg.points.empty()) continue;
-
         const size_t n = seg.points.size();
-        size_t anchor_idx = 0;
 
-        // select first point in segment
+        // always select first point in segment
         sampled_points.push_back({ segment_idx, 0 });
 
-        // loop over all points; select a new anchor after crossing the time or distance thresholds
-        for (size_t i = 1; i < n; i++) {
+        // loop over interior points; keep weather cache points, deduplicate prev points with no cache
+        for (size_t i = 1; i < (n - 1); i++) {
 
             const auto& curr_pt = seg.points[i];
-            const auto& anchor = seg.points[anchor_idx];
+
+            // check if current point has saved weather cache
+            if (weather.Find(curr_pt)) {
+                const auto& prev_sample = sampled_points.back();
+
+                if (prev_sample.point_idx != 0) {
+                    const auto& prev_pt = seg.points[prev_sample.point_idx];
+
+                    // check if prev point has saved weather cache;
+                    // if not, deduplicate on half time/distance thresholds
+                    if (!weather.Find(prev_pt)) {
+                        const double time_diff = std::difftime(curr_pt.timestamp, prev_pt.timestamp);
+                        const double dist_diff = HaversineDistance(prev_pt.lat, prev_pt.lon, curr_pt.lat, curr_pt.lon);
+
+                        if ((time_diff < SAMPLING_TIME_THRESHOLD_S / 2.0) && (dist_diff < SAMPLING_DIST_THRESHOLD_M / 2.0)) {
+                            sampled_points.pop_back();
+                        }
+                    }
+                }
+
+                // add current point to sampled list
+                sampled_points.push_back({ segment_idx, i });
+                continue;
+            }
+
+            const auto& anchor = seg.points[sampled_points.back().point_idx];
 
             const double time_diff = std::difftime(curr_pt.timestamp, anchor.timestamp);
             const double dist_diff = HaversineDistance(anchor.lat, anchor.lon, curr_pt.lat, curr_pt.lon);
@@ -490,34 +516,30 @@ std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track)
             // pass if within sampling thresholds
             if ((time_diff < SAMPLING_TIME_THRESHOLD_S) && (dist_diff < SAMPLING_DIST_THRESHOLD_M)) continue;
 
-            // select point and update anchor
+            // select point if is outside of both port and sampling thresholds
             sampled_points.push_back({ segment_idx, i });
-            anchor_idx = i;
         }
 
-        // end of segment; add last point and deduplicate within threshold
-        if (n <= 1) continue;
-
-        // select last point in segment (if not already sampled)
-        if (sampled_points.back().point_idx != (n - 1)) {
-            sampled_points.push_back({ segment_idx, n - 1 });
-        }
-
+        // deduplicate second to last point if in less than half the sampling thresholds and not cached
         const auto& last_pt = seg.points[n - 1];
+        const auto& prev_sample = sampled_points.back();
 
-        // remove the previous interior sample when the endpoint already covers it
-        const size_t prev_sample_idx = sampled_points.size() - 2;
-        const auto& prev_sample = sampled_points[prev_sample_idx];
-        if (prev_sample.point_idx == 0) continue;
+        if (prev_sample.point_idx != 0) {
+            const auto& prev_pt = seg.points[prev_sample.point_idx];
 
-        const auto& prev_pt = seg.points[prev_sample.point_idx];
-        
-        const double time_diff = std::difftime(last_pt.timestamp, prev_pt.timestamp);
-        const double dist_diff = HaversineDistance(prev_pt.lat, prev_pt.lon, last_pt.lat, last_pt.lon);
+            // continue only when not cached
+            if (!weather.Find(prev_pt)) {
+                const double time_diff = std::difftime(last_pt.timestamp, prev_pt.timestamp);
+                const double dist_diff = HaversineDistance(prev_pt.lat, prev_pt.lon, last_pt.lat, last_pt.lon);
 
-        if ((time_diff < SAMPLING_TIME_THRESHOLD_S / 2.0) && (dist_diff < SAMPLING_DIST_THRESHOLD_M / 2.0)) {
-            sampled_points.erase(sampled_points.begin() + prev_sample_idx);
+                if ((time_diff < SAMPLING_TIME_THRESHOLD_S / 2.0) && (dist_diff < SAMPLING_DIST_THRESHOLD_M / 2.0)) {
+                    sampled_points.pop_back();
+                }
+            }
         }
+
+        // always select last point in segment
+        sampled_points.push_back({ segment_idx, n - 1 });
     }
 
     return sampled_points;

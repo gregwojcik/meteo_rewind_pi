@@ -21,7 +21,7 @@ public:
     bool TryParse(wxEvtHandler* owner, std::string file_path);
 
     // Tries to process checked files in the worker thread
-    bool TryProcess(wxEvtHandler* owner, const Files& files, std::time_t trim_min = 0, std::time_t trim_max = 0);
+    bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min = 0, std::time_t trim_max = 0);
 
     // Returns true while parsing or processing is in progress
     bool IsWorking() const { return m_is_working; }
@@ -55,7 +55,7 @@ private:
     FileError Parse(const std::string& file_path, FileEntry& out_entry);
 
     // Process each input segment: filter, sort, deduplicate, trim, segment and sample into a single Track
-    FileError Process(const Files& files, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
+    FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
 
     /* Helpers */
 
@@ -75,7 +75,7 @@ private:
     int SegmentPoints(std::vector<Point>& points, Track& out_track);
 
     // Select track points using distance and time sampling thresholds
-    std::vector<PointIndex> SamplePoints(const Track& track);
+    std::vector<PointIndex> SamplePoints(const Track& track, const Weather& weather);
 };
 
 #endif  // MR_FILE_PARSER_H

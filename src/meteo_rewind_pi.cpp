@@ -590,7 +590,7 @@ FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_m
     }
 
     // run processing in worker thread
-    if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), trim_min, trim_max)) {
+    if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), m_model.GetWeather(), trim_min, trim_max)) {
         return FileError::ERR_INTERNAL;
     }
 

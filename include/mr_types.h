@@ -12,6 +12,8 @@
 
 #include <wx/string.h>
 
+class Weather;
+
 
 /* **************************************** */
 /*             Common Types                 */
@@ -242,6 +244,7 @@ struct FileRequest {
 
     // process input
     const Files* files = nullptr;
+    const Weather* weather = nullptr;
     std::time_t trim_min = 0;
     std::time_t trim_max = 0;
 };

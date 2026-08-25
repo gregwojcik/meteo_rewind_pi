@@ -4,25 +4,29 @@
 #include "mr_types.h"
 #include "TexFont.h"
 
+#include <optional>
 #include <vector>
 #include <wx/bitmap.h>
 #include <wx/gdicmn.h>
 
 class MrImgEngine;
+class MrModel;
 class MrSettings;
+class Weather;
 class PlugIn_ViewPort;
 class wxDC;
 
 class MrVisEngine {
 public:
-    MrVisEngine(MrImgEngine& img_engine, const MrSettings& settings);
+    MrVisEngine(const MrModel& model, MrImgEngine& img_engine, const MrSettings& settings);
     ~MrVisEngine();
 
     /* **************************************** */
     /*              Data Lifecycle              */
     /* **************************************** */
-    void ResetData(const Track& track);
+    void ResetData();
 
+    void InvalidateWeather();
     void InvalidateScalar();
     void InvalidateVector();
     void InvalidateSymbol();
@@ -42,19 +46,19 @@ private:
     /* **************************************** */
     /*             Data Preparation             */
     /* **************************************** */
-    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale);
+    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, float obj_scale);
 
-    void PrepareScalarData(const Track& track, const VisParams& params);
-    void PrepareVectorData(const Track& track, const VisParams& params);
-    void PrepareSymbolData(const Track& track, const VisParams& params);
+    void PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params);
+    void PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params);
+    void PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params);
     void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
     void PrepareSelection(const VisParams& params, float chart_scale, float obj_scale);
 
     /* **************************************** */
     /*                Rendering                 */
     /* **************************************** */
-    void RenderProgressGL(const Track& track, float gl_vis_width) const;
-    void RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const;
+    void RenderProgressGL(const Track& track, const Weather& weather, float gl_vis_width) const;
+    void RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather, int vis_width) const;
 
     void RenderHoveredPointGL(float obj_scale) const;
     void RenderHoveredPointDC(wxDC& dc, float obj_scale) const;
@@ -78,10 +82,13 @@ public:
     /* **************************************** */
     /*              Main Renderers              */
     /* **************************************** */
-    void RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale);
-    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale);
+    void RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale);
+    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale);
 
 private:
+    // Plugin data model used by the main renderers
+    const MrModel& m_model;
+
     // Image resources used by the main renderers
     MrImgEngine& m_img_engine;
 

@@ -10,7 +10,7 @@
 
 #include "mr_types.h"
 
-// Fired once per successfully fetched point; carries FetchPayload as event payload
+// Fired once per successfully fetched point; carries WeatherRecord as event payload
 wxDECLARE_EVENT(EVT_FETCH_READY, wxThreadEvent);
 
 // Fired once when the entire fetch loop finishes
@@ -19,7 +19,7 @@ wxDECLARE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
 /**
  * Class for asynchronous fetching of weather data from external API.
  * Performs API calls inside an owned std::thread using curl_multi.
- * For each successfully fetched point fires EVT_FETCH_READY with a prepared FetchPayload.
+ * For each successfully fetched point fires EVT_FETCH_READY with a prepared WeatherRecord.
  * When done, fires EVT_FETCH_COMPLETE to the main thread.
  */
 class MrApiFetcher {

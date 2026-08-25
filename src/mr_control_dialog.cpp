@@ -700,9 +700,16 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     }
 
     if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
-        m_btn_fetch->SetLabel(wxT("Get Weather Data"));
+        const bool has_weather = m_model.HasTrackWeather();
+        const bool has_missing = m_model.HasMissingTrackWeather();
+
+        // update fetch button label if there is any weather date already in model
+        m_btn_fetch->SetLabel((has_weather && has_missing)
+            ? wxT("Get Missing Data")
+            : wxT("Get Weather Data"));
+
         ResetVisSelections();
-        ToggleVisSection(false);
+        ToggleVisSection(has_weather);
     }
 
     if (error != FileError::OK) {
@@ -724,11 +731,11 @@ void MrControlDialog::OnFetchStarted()
 void MrControlDialog::OnFetchCompleted(FetchError error)
 {
     ToggleFileControls(true);
-    ToggleVisSection(true);
+    ToggleVisSection(m_model.HasTrackWeather());
     BuildScalarChoices();
     BuildVectorChoices();
 
-    if (m_model.HasMissingWeatherData()) {
+    if (m_model.HasMissingTrackWeather()) {
         m_btn_fetch->SetLabel(wxT("Get Missing Data"));
     }
     else {
@@ -879,7 +886,7 @@ void MrControlDialog::ToggleTrackActions(bool state)
     const bool has_track = !m_model.GetTrack().segments.empty();
 
     m_btn_export->Enable(state && has_track);
-    m_btn_fetch->Enable(state && has_track && m_model.HasMissingWeatherData());
+    m_btn_fetch->Enable(state && has_track && m_model.HasMissingTrackWeather());
 }
 
 void MrControlDialog::ToggleVisSection(bool state)

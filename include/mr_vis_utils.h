@@ -7,11 +7,11 @@ class MrSettings;
 
 /* Colors */
 VisColor GetScalarColor(ScalarParam param, double value);
-VisColor GetFetchProgressColor(const TrackPoint& pt);
+VisColor GetFetchProgressColor(bool has_weather);
 
 /* Values */
-bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val);
-bool TryGetVectorValue(const TrackPoint& pt, VectorParam param, double& out_val, double& out_dir);
+bool TryGetScalarValue(const WeatherData& data, ScalarParam param, double& out_val);
+bool TryGetVectorValue(const WeatherData& data, VectorParam param, double& out_val, double& out_dir);
 
 double ConvertScalarValue(ScalarParam param, double value, const MrSettings& settings);
 double ConvertVectorValue(VectorParam param, double value, const MrSettings& settings);
@@ -23,7 +23,7 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings);
 wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings);
 
 /* Helpers */
-double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx);
+double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx, size_t last_idx, size_t point_idx);
 double GetVectorDrawDirection(VectorParam param, double direction);
 
 /* Chart Scale */

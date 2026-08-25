@@ -54,7 +54,7 @@ enum class MrApiFetcher::ApiEndpoint {
 
 struct MrApiFetcher::FetchJob {
 
-    FetchPoint  fetch_pt;
+    Point       point;
 
     ApiEndpoint api_endpoint = ApiEndpoint::Basic;
 
@@ -280,13 +280,13 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
 
             if (m_cancel_req) break; // break before starting the next job
 
-            const FetchPoint& fp = request.points[curr_pt + i];
+            const Point& pt = request.points[curr_pt + i];
             FetchJob& job = job_pool[i];
             CURL* curl = handles.easy[i];
 
             job          = FetchJob();
-            job.fraction = static_cast<double>(fp.timestamp % HOUR_SEC) / HOUR_SEC;
-            job.fetch_pt = fp;
+            job.fraction = static_cast<double>(pt.timestamp % HOUR_SEC) / HOUR_SEC;
+            job.point    = pt;
 
             if (!StartCurlTransfer(handles.multi, curl, job, ApiEndpoint::Basic, out_stats)) {
                 wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start transfer for point %zu", curr_pt + i);
@@ -381,13 +381,13 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
 
                 if (m_shutdown_req) break; // break before sending the event
 
-                FetchPayload payload;
-                payload.index   = job.fetch_pt.index;
-                payload.weather = job.weather;
+                WeatherRecord record;
+                record.point = job.point;
+                record.weather = job.weather;
 
                 // send event with payload to main thread
                 auto evt = std::make_unique<wxThreadEvent>(EVT_FETCH_READY);
-                evt->SetPayload(payload);
+                evt->SetPayload(record);
                 wxQueueEvent(owner, evt.release());
 
                 out_stats.pt_ok++;
@@ -466,14 +466,14 @@ bool MrApiFetcher::StartCurlTransfer(CURLM* multi, CURL* curl, FetchJob& job, Ap
     job.http_code = 0;
 
     // calculate 2h window for given timestamp
-    std::time_t curr_full_hour = job.fetch_pt.timestamp - (job.fetch_pt.timestamp % HOUR_SEC);
+    std::time_t curr_full_hour = job.point.timestamp - (job.point.timestamp % HOUR_SEC);
     std::time_t next_full_hour = curr_full_hour + HOUR_SEC;
 
     std::string fetch_min = FormatTimestamp(curr_full_hour, "%Y-%m-%dT%H:00");
     std::string fetch_max = FormatTimestamp(next_full_hour, "%Y-%m-%dT%H:00");
 
     // build URL
-    job.url = BuildApiUrl(api_endpoint, job.fetch_pt.lat, job.fetch_pt.lon, fetch_min.c_str(), fetch_max.c_str());
+    job.url = BuildApiUrl(api_endpoint, job.point.lat, job.point.lon, fetch_min.c_str(), fetch_max.c_str());
 
     if (job.url.empty()) {
         return false;

@@ -249,7 +249,7 @@ private:
     // Starts a prepared fetch request; common entry point for controller fetch operations
     bool StartFetch(FetchRequest request);
 
-    // Handles writing fetched data to `m_track` after each point is fetched
+    // Handles actions after single point is fetched; updates model with fetched weather data
     void PointFetched(wxThreadEvent& event);
 
     // Handles actions after fetch is completed
@@ -274,7 +274,7 @@ private:
     wxTimer          m_zoom_timer;
 
     MrImgEngine      m_img_engine;
-    MrVisEngine      m_vis_engine{m_img_engine, m_settings};
+    MrVisEngine      m_vis_engine{m_model, m_img_engine, m_settings};
 
     double  m_cursor_lat;
     double  m_cursor_lon;

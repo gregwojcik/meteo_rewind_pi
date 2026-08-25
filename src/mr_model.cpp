@@ -1,5 +1,8 @@
 #include "mr_model.h"
 
+#include <algorithm>
+#include <new>
+
 void MrModel::InvalidateTrack()
 {
     m_track = Track();
@@ -52,42 +55,60 @@ bool MrModel::HasCheckedFiles() const
     return false;
 }
 
-bool MrModel::HasMissingWeatherData() const
+bool MrModel::StoreWeather(WeatherRecord record)
 {
-    // loop over sampled points, return true if any point has no weather data
+    try {
+        return m_weather.Insert(std::move(record.point), std::move(record.weather));
+    }
+    catch (const std::bad_alloc&) {
+        return false;
+    }
+}
+
+bool MrModel::HasTrackWeather() const
+{
     for (const auto& index : m_track.sampled_points) {
         const auto& pt = m_track.segments[index.segment_idx].points[index.point_idx];
-        if (!pt.weather.has_value()) return true;
+        if (m_weather.Find(pt)) return true;
     }
 
     return false;
 }
 
-std::vector<FetchPoint> MrModel::GetFetchPoints() const
+bool MrModel::HasMissingTrackWeather() const
 {
-    std::vector<FetchPoint> pts;
-    
-    pts.reserve(m_track.sampled_points.size());
-
     for (const auto& index : m_track.sampled_points) {
-        const TrackPoint& pt = m_track.segments[index.segment_idx].points[index.point_idx];
-        if (pt.weather.has_value()) continue;
-
-        pts.push_back({ index, pt.lat, pt.lon, pt.timestamp });
+        const auto& pt = m_track.segments[index.segment_idx].points[index.point_idx];
+        if (!m_weather.Find(pt)) return true;
     }
 
-    return pts;
+    return false;
 }
 
-void MrModel::UpdateTrackPointWeather(const PointIndex& index, WeatherData data)
+std::vector<Point> MrModel::GetMissingWeatherPoints() const
 {
-    // validate & set segment
-    if (index.segment_idx >= m_track.segments.size()) return;
-    auto& seg = m_track.segments[index.segment_idx];
+    std::vector<Point> points;
+    points.reserve(m_track.sampled_points.size());
 
-    // validate & set point
-    if (index.point_idx >= seg.points.size()) return;
-    TrackPoint& pt = seg.points[index.point_idx];
-    
-    pt.weather = std::move(data);
+    for (const auto& index : m_track.sampled_points) {
+        const auto& pt = m_track.segments[index.segment_idx].points[index.point_idx];
+
+        // if already has weather -> skip
+        if (m_weather.Find(pt)) continue;
+
+        // else, add to vector for fetch
+        points.push_back(pt);
+    }
+
+    auto compare = [](const Point& a, const Point& b) {
+        if (a.timestamp != b.timestamp) return a.timestamp < b.timestamp;
+        if (a.lat != b.lat) return a.lat < b.lat;
+        return a.lon < b.lon;
+    };
+
+    // sort (time->lat->lon) and remove duplicates
+    std::sort(points.begin(), points.end(), compare);
+    points.erase(std::unique(points.begin(), points.end()), points.end());
+
+    return points;
 }

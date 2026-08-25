@@ -2,9 +2,11 @@
 
 #include "mr_globals.h"
 #include "mr_img_engine.h"
+#include "mr_model.h"
 #include "mr_settings.h"
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
+#include "mr_weather.h"
 #include "ocpn_plugin.h"
 
 #include <cmath>
@@ -327,8 +329,9 @@ wxPen CreateVisPen(const wxColour& color, int width)
 } // namespace
 
 
-MrVisEngine::MrVisEngine(MrImgEngine& img_engine, const MrSettings& settings)
-    : m_img_engine(img_engine),
+MrVisEngine::MrVisEngine(const MrModel& model, MrImgEngine& img_engine, const MrSettings& settings)
+    : m_model(model),
+      m_img_engine(img_engine),
       m_settings(settings)
 {
 }
@@ -344,16 +347,15 @@ MrVisEngine::~MrVisEngine()
 
 /* Resets and initializes visualization data after track replacement
 
- Takes:
-   - `const Track& track`
-
  Updates:
    - `m_vis_data` for the new track
    - `m_hovered_point` to nullopt
    - all visualization data flags to false
 */
-void MrVisEngine::ResetData(const Track& track)
+void MrVisEngine::ResetData()
 {
+    const auto& track = m_model.GetTrack();
+
     m_vis_data = VisData();
     m_vis_data.segments.resize(track.segments.size());
     m_vis_data.sampled_points = track.sampled_points;
@@ -372,6 +374,14 @@ void MrVisEngine::ResetData(const Track& track)
     m_is_vector_valid = false;
     m_is_symbol_valid = false;
     m_is_viewport_valid = false;
+    m_is_selection_valid = false;
+}
+
+void MrVisEngine::InvalidateWeather()
+{
+    m_is_scalar_valid = false;
+    m_is_vector_valid = false;
+    m_is_symbol_valid = false;
     m_is_selection_valid = false;
 }
 
@@ -456,16 +466,17 @@ bool MrVisEngine::SetHoveredPoint(const std::optional<PointIndex>& point)
  Takes:
    - `PlugIn_ViewPort& vp`
    - `const Track& track`
+   - `const Weather& weather`
    - `const VisParams& params`
    - `float obj_scale`
 
  Requests preparation of invalidated data required by the current visualization mode.
 */
-void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale)
+void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, float obj_scale)
 {
-    if (!m_is_scalar_valid) PrepareScalarData(track, params);
-    if (!m_is_vector_valid) PrepareVectorData(track, params);
-    if (!m_is_symbol_valid) PrepareSymbolData(track, params);
+    if (!m_is_scalar_valid) PrepareScalarData(track, weather, params);
+    if (!m_is_vector_valid) PrepareVectorData(track, weather, params);
+    if (!m_is_symbol_valid) PrepareSymbolData(track, weather, params);
     if (!m_is_viewport_valid) PrepareViewportData(vp, track, params);
     if (!m_is_selection_valid) PrepareSelection(params, vp.chart_scale, obj_scale);
 }
@@ -474,6 +485,7 @@ void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const V
 
  Takes:
    - `const Track& track`
+   - `const Weather& weather`
    - `const VisParams& params`
 
  Updates:
@@ -481,7 +493,7 @@ void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const V
    - `scalar_colors` for each track scalar and track point
    - `scalar_ranges` for each scalar
 */
-void MrVisEngine::PrepareScalarData(const Track& track, const VisParams& params)
+void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params)
 {
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -527,7 +539,8 @@ void MrVisEngine::PrepareScalarData(const Track& track, const VisParams& params)
 
                 // get the current sampled value
                 double curr_val = 0.0;
-                const bool curr_val_ok = TryGetScalarValue(pts[i], scalar, curr_val);
+                const WeatherData* data = weather.Find(pts[i]);
+                const bool curr_val_ok = data && TryGetScalarValue(*data, scalar, curr_val);
 
                 // update scalar value range for legend
                 if (curr_val_ok) {
@@ -585,12 +598,13 @@ void MrVisEngine::PrepareScalarData(const Track& track, const VisParams& params)
 
  Takes:
    - `const Track& track`
+   - `const Weather& weather`
    - `const VisParams& params`
 
  Updates:
    - `vector_val`, `vector_dir`, `vector_icon_idx` for each track point
 */
-void MrVisEngine::PrepareVectorData(const Track& track, const VisParams& params)
+void MrVisEngine::PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params)
 {
     const bool use_vector = params.GetVectorCount() == 1;
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -609,8 +623,9 @@ void MrVisEngine::PrepareVectorData(const Track& track, const VisParams& params)
         for (const auto& index : track.sampled_points) {
             const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
             auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+            const WeatherData* data = weather.Find(pt);
 
-            if (!TryGetVectorValue(pt, params.vector, vis_pt.vector_val, vis_pt.vector_dir)) {
+            if ((!data) || (!TryGetVectorValue(*data, params.vector, vis_pt.vector_val, vis_pt.vector_dir))) {
                 vis_pt.vector_val = nan;
                 vis_pt.vector_dir = nan;
                 continue;
@@ -631,12 +646,13 @@ void MrVisEngine::PrepareVectorData(const Track& track, const VisParams& params)
 
  Takes:
    - `const Track& track`
+   - `const Weather& weather`
    - `const VisParams& params`
 
  Updates:
    - `symbol_icon_idx` for each track point
 */
-void MrVisEngine::PrepareSymbolData(const Track& track, const VisParams& params)
+void MrVisEngine::PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params)
 {
     const bool use_weather_code = params.GetSymbolCount() == 1;
 
@@ -651,11 +667,11 @@ void MrVisEngine::PrepareSymbolData(const Track& track, const VisParams& params)
     if (use_weather_code) {
         for (const auto& index : track.sampled_points) {
             const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
-            if (!pt.weather.has_value()) continue;
+            const WeatherData* data = weather.Find(pt);
+            if (!data) continue;
 
             auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
-            const auto& weather = pt.weather.value();
-            MrImgEngine::TryGetWeatherCodeIconIndex(weather.weather_code, weather.is_day, vis_pt.symbol_icon_idx);
+            MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, data->is_day, vis_pt.symbol_icon_idx);
         }
     }
 
@@ -820,7 +836,7 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
 /*                Rendering                 */
 /* **************************************** */
 
-void MrVisEngine::RenderProgressGL(const Track& track, float gl_vis_width) const
+void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, float gl_vis_width) const
 {
     /* Track segments */
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
@@ -846,7 +862,7 @@ void MrVisEngine::RenderProgressGL(const Track& track, float gl_vis_width) const
     for (const auto& index : track.sampled_points) {
         const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
         const auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
-        const auto col = GetFetchProgressColor(pt);
+        const auto col = GetFetchProgressColor(weather.Find(pt) != nullptr);
 
         glColor4ub(col.r, col.g, col.b, col.a);
         glVertex2f(static_cast<GLfloat>(vis_pt.x), static_cast<GLfloat>(vis_pt.y));
@@ -855,7 +871,7 @@ void MrVisEngine::RenderProgressGL(const Track& track, float gl_vis_width) const
     glEnd();
 }
 
-void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) const
+void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather, int vis_width) const
 {
     /* Track segments */
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
@@ -877,7 +893,7 @@ void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, int vis_width) 
     for (const auto& index : track.sampled_points) {
         const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
         const auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
-        const auto col = GetFetchProgressColor(pt);
+        const auto col = GetFetchProgressColor(weather.Find(pt) != nullptr);
         const wxColour wx_col(col.r, col.g, col.b, col.a);
 
         dc.SetPen(wxPen(wx_col, 1));
@@ -1489,8 +1505,12 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
 /*              Main Renderers              */
 /* **************************************** */
 
-void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale)
+void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale)
 {
+    const auto& track = m_model.GetTrack();
+    const auto& weather = m_model.GetWeather();
+    const auto& params = m_model.GetVisParams();
+
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
     /* Vis Mode */
@@ -1500,7 +1520,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const V
     const size_t symbol_count = params.GetSymbolCount();
 
     /* Data Preparation */
-    UpdateVisData(vp, track, params, obj_scale);
+    UpdateVisData(vp, track, weather, params, obj_scale);
     if (((vector_count > 0) || (symbol_count > 0)) && (!m_img_engine.AreTexturesValid())) {
         const int img_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
         m_img_engine.PrepareTextures(img_size);
@@ -1536,7 +1556,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const V
     DrawTrackMarkersGL(track, m_vis_data, track_marker_width);
 
     if (scalar_count == 0) {
-        RenderProgressGL(track, gl_vis_width);
+        RenderProgressGL(track, weather, gl_vis_width);
     }
     else {
         RenderScalarsGL(scalars, scalar_count, scalar_offset, gl_vis_width, gl_und_width);
@@ -1562,8 +1582,12 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, const Track& track, const V
     glPopAttrib();
 }
 
-void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& track, const VisParams& params, float obj_scale, double gui_scale)
+void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale)
 {
+    const auto& track = m_model.GetTrack();
+    const auto& weather = m_model.GetWeather();
+    const auto& params = m_model.GetVisParams();
+
     /* Vis Mode */
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
     const size_t scalar_count = params.GetScalarCount();
@@ -1571,7 +1595,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& trac
     const size_t symbol_count = params.GetSymbolCount();
 
     /* Data Preparation */
-    UpdateVisData(vp, track, params, obj_scale);
+    UpdateVisData(vp, track, weather, params, obj_scale);
     if (((vector_count > 0) || (symbol_count > 0)) && (!m_img_engine.AreBitmapsValid())) {
         const int img_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
         m_img_engine.PrepareBitmaps(img_size);
@@ -1602,7 +1626,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, const Track& trac
     DrawTrackMarkersDC(dc, track, m_vis_data, track_marker_width);
 
     if (scalar_count == 0) {
-        RenderProgressDC(dc, track, vis_width);
+        RenderProgressDC(dc, track, weather, vis_width);
     }
     else {
         RenderScalarsDC(dc, scalars, scalar_count, scalar_offset, vis_width);

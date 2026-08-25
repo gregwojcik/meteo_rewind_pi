@@ -7,7 +7,6 @@
 #include <ctime>
 #include <cmath>
 #include <limits>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -114,25 +113,25 @@ struct WeatherData {
     double ocean_current_direction = std::numeric_limits<double>::quiet_NaN();  // deg
 };
 
-// `TrackPoint` - a single GPS point
-struct TrackPoint {
+// `Point` - represents a single track point
+struct Point {
 
-    // Populated by GPX Parser
-    double      lat        = std::numeric_limits<double>::quiet_NaN();
-    double      lon        = std::numeric_limits<double>::quiet_NaN();
-    std::time_t timestamp  = 0;
+    double      lat       = std::numeric_limits<double>::quiet_NaN();
+    double      lon       = std::numeric_limits<double>::quiet_NaN();
 
-    // Populated by interpolated API weather data (empty = no data)
-    std::optional<WeatherData> weather;
-};
+    std::time_t timestamp = 0;
 
-// `TrackSegment` - an ordered collection of TrackPoints forming a continuous path
-struct TrackSegment {
-    std::vector<TrackPoint> points;
+    bool operator==(const Point& other) const
+    {
+        return (lat == other.lat)
+            && (lon == other.lon)
+            && (timestamp == other.timestamp);
+    }
 };
 
 // `PointIndex` - identifies a track point by its segment and point indices
 struct PointIndex {
+
     size_t segment_idx = 0;
     size_t point_idx = 0;
 
@@ -142,10 +141,24 @@ struct PointIndex {
     }
 };
 
+// `TrackSegment` - an ordered collection of Points forming a continuous path
+struct TrackSegment {
+
+    std::vector<Point> points;
+};
+
 // `Track` - a single combined route, split into segments by time/distance gaps
 struct Track {
+
     std::vector<TrackSegment> segments;
     std::vector<PointIndex> sampled_points;
+};
+
+// `WeatherRecord` - complete weather data associated with a canonical point
+struct WeatherRecord {
+
+    Point       point;
+    WeatherData weather;
 };
 
 
@@ -264,23 +277,10 @@ enum class FetchError {
     ERR_INTERNAL
 };
 
-// `FetchPoint` - a single point scheduled for API fetch; built by the controller
-struct FetchPoint {
-
-    // track point index used to update the model
-    PointIndex index;
-
-    // point data for URL
-    double      lat;
-    double      lon;
-    std::time_t timestamp;
-};
-
 // `FetchRequest` - parameters for a fetch operation
 struct FetchRequest {
 
-    // points to process
-    std::vector<FetchPoint> points;
+    std::vector<Point> points;
 };
 
 // `DataFetchStats` - statistics of API fetching operation
@@ -302,21 +302,10 @@ struct DataFetchStats {
     bool f_multi = false;
 };
 
-// `FetchPayload` - payload transferred from worker to main thread for every fetched point
-struct FetchPayload {
-
-    // track point index in the track
-    PointIndex index;
-
-    // complete interpolated weather for the point
-    WeatherData weather;
-};
-
 // `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
 struct FetchResult {
 
     FetchError error;
-
     DataFetchStats stats;
 };
 

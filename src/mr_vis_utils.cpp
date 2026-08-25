@@ -268,14 +268,11 @@ VisColor GetScalarColor(ScalarParam param, double value)
     return InterpolateGradient(gradient, steps, value);
 }
 
-VisColor GetFetchProgressColor(const TrackPoint& pt)
+VisColor GetFetchProgressColor(bool has_weather)
 {
-    // green = full data, both APIs
-    if (pt.weather.has_value()) {
-        return { 0, 255, 0, 255 };
-    }
-    // red = no data, no fetch or failed
-    return { 255, 0, 0, 255 };
+    return has_weather
+        ? VisColor{ 0, 255, 0, 255 }
+        : VisColor{ 255, 0, 0, 255 };
 }
 
 
@@ -283,75 +280,71 @@ VisColor GetFetchProgressColor(const TrackPoint& pt)
 /*                  Values                  */
 /* **************************************** */
 
-bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
+bool TryGetScalarValue(const WeatherData& data, ScalarParam param, double& out_val)
 {
-    if (!pt.weather.has_value()) return false;
-
-    const auto& weather = pt.weather.value();
-
     switch (param) {
         case ScalarParam::Temperature:
-            out_val = weather.temperature_2m;
+            out_val = data.temperature_2m;
             break;
 
         case ScalarParam::WindSpeed:
-            out_val = weather.wind_speed_10m;
+            out_val = data.wind_speed_10m;
             break;
 
         case ScalarParam::WindGusts:
-            out_val = weather.wind_gusts_10m;
+            out_val = data.wind_gusts_10m;
             break;
 
         case ScalarParam::SeaLevelPressure:
-            out_val = weather.pressure_msl;
+            out_val = data.pressure_msl;
             break;
 
         case ScalarParam::CloudCover:
-            out_val = weather.cloud_cover;
+            out_val = data.cloud_cover;
             break;
 
         case ScalarParam::Rain:
-            out_val = weather.rain;
+            out_val = data.rain;
             break;
 
         case ScalarParam::Snowfall:
-            out_val = weather.snowfall;
+            out_val = data.snowfall;
             break;
 
         case ScalarParam::WaveHeight:
-            out_val = weather.wave_height;
+            out_val = data.wave_height;
             break;
 
         case ScalarParam::WavePeriod:
-            out_val = weather.wave_period;
+            out_val = data.wave_period;
             break;
 
         case ScalarParam::WindWaveHeight:
-            out_val = weather.wind_wave_height;
+            out_val = data.wind_wave_height;
             break;
 
         case ScalarParam::WindWavePeriod:
-            out_val = weather.wind_wave_period;
+            out_val = data.wind_wave_period;
             break;
 
         case ScalarParam::SwellWaveHeight:
-            out_val = weather.swell_wave_height;
+            out_val = data.swell_wave_height;
             break;
 
         case ScalarParam::SwellWavePeriod:
-            out_val = weather.swell_wave_period;
+            out_val = data.swell_wave_period;
             break;
 
         case ScalarParam::SeaSurfaceTemperature:
-            out_val = weather.sea_surface_temperature;
+            out_val = data.sea_surface_temperature;
             break;
 
         case ScalarParam::SeaLevelHeightMSL:
-            out_val = weather.sea_level_height_msl;
+            out_val = data.sea_level_height_msl;
             break;
 
         case ScalarParam::OceanCurrentVelocity:
-            out_val = weather.ocean_current_velocity;
+            out_val = data.ocean_current_velocity;
             break;
 
         default:
@@ -361,36 +354,32 @@ bool TryGetScalarValue(const TrackPoint& pt, ScalarParam param, double& out_val)
     return std::isfinite(out_val);
 }
 
-bool TryGetVectorValue(const TrackPoint& pt, VectorParam param, double& out_val, double& out_dir)
+bool TryGetVectorValue(const WeatherData& data, VectorParam param, double& out_val, double& out_dir)
 {
-    if (!pt.weather.has_value()) return false;
-
-    const auto& weather = pt.weather.value();
-
     switch (param) {
         case VectorParam::Wind:
-            out_val = weather.wind_speed_10m;
-            out_dir = weather.wind_direction_10m;
+            out_val = data.wind_speed_10m;
+            out_dir = data.wind_direction_10m;
             break;
 
         case VectorParam::Wave:
-            out_val = weather.wave_height;
-            out_dir = weather.wave_direction;
+            out_val = data.wave_height;
+            out_dir = data.wave_direction;
             break;
 
         case VectorParam::WindWave:
-            out_val = weather.wind_wave_height;
-            out_dir = weather.wind_wave_direction;
+            out_val = data.wind_wave_height;
+            out_dir = data.wind_wave_direction;
             break;
 
         case VectorParam::Swell:
-            out_val = weather.swell_wave_height;
-            out_dir = weather.swell_wave_direction;
+            out_val = data.swell_wave_height;
+            out_dir = data.swell_wave_direction;
             break;
 
         case VectorParam::OceanCurrent:
-            out_val = weather.ocean_current_velocity;
-            out_dir = weather.ocean_current_direction;
+            out_val = data.ocean_current_velocity;
+            out_dir = data.ocean_current_direction;
             break;
 
         default:
@@ -529,7 +518,7 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
 /*                 Helpers                  */
 /* **************************************** */
 
-double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx)
+double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx, size_t last_idx, size_t point_idx)
 {
     // calculate time-based interpolation fraction between two relevant weather samples
     const double first_to_last_timespan = std::difftime(points[last_idx].timestamp, points[first_idx].timestamp);

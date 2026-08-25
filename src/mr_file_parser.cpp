@@ -156,7 +156,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
 
             for (tinyxml2::XMLElement* trkpt = trkseg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
             {
-                TrackPoint point;
+                Point point;
                 out_entry.stats.pt_raw++;
 
                 // <lat> / <lon> & skip invalid points
@@ -232,7 +232,7 @@ FileError MrFileParser::Process(const Files& files, Track& out_track, FileProces
 
         /* Loop through all its segments */
         for (const auto& seg : entry.segments) {
-            std::vector<TrackPoint> points = seg.points;
+            std::vector<Point> points = seg.points;
 
             out_stats.pt_raw += static_cast<int>(points.size());
 
@@ -338,7 +338,7 @@ FileError MrFileParser::Export(const Track& track, const std::string& file_path)
     return FileError::OK;
 }
 
-int MrFileParser::FilterTimeSpikes(std::vector<TrackPoint>& points)
+int MrFileParser::FilterTimeSpikes(std::vector<Point>& points)
 {
     const size_t size_before = points.size();
     size_t write_idx = 0;
@@ -373,9 +373,9 @@ int MrFileParser::FilterTimeSpikes(std::vector<TrackPoint>& points)
     return static_cast<int>(size_before - points.size());
 }
 
-void MrFileParser::SortPointsByTime(std::vector<TrackPoint>& points)
+void MrFileParser::SortPointsByTime(std::vector<Point>& points)
 {
-    auto compare_by_time = [](const TrackPoint& a, const TrackPoint& b) {
+    auto compare_by_time = [](const Point& a, const Point& b) {
         return a.timestamp < b.timestamp;
     };
 
@@ -383,11 +383,11 @@ void MrFileParser::SortPointsByTime(std::vector<TrackPoint>& points)
     std::stable_sort(points.begin(), points.end(), compare_by_time);
 }
 
-int MrFileParser::DeduplicatePoints(std::vector<TrackPoint>& points)
+int MrFileParser::DeduplicatePoints(std::vector<Point>& points)
 {
     int size_before = (int)points.size();
 
-    auto is_duplicate = [](const TrackPoint& a, const TrackPoint& b) {
+    auto is_duplicate = [](const Point& a, const Point& b) {
         return a.timestamp == b.timestamp;
     };
 
@@ -398,11 +398,11 @@ int MrFileParser::DeduplicatePoints(std::vector<TrackPoint>& points)
     return size_before - (int)points.size();
 }
 
-int MrFileParser::TrimPointsByTime(std::vector<TrackPoint>& points, std::time_t trim_min, std::time_t trim_max)
+int MrFileParser::TrimPointsByTime(std::vector<Point>& points, std::time_t trim_min, std::time_t trim_max)
 {
     int size_before = (int)points.size();
 
-    auto is_outside_range = [&](const TrackPoint& pt) {
+    auto is_outside_range = [&](const Point& pt) {
         if ((pt.timestamp < trim_min) || (pt.timestamp > trim_max)) {
             return true;
         }
@@ -415,7 +415,7 @@ int MrFileParser::TrimPointsByTime(std::vector<TrackPoint>& points, std::time_t 
     return size_before - (int)points.size();
 }
 
-int MrFileParser::SegmentPoints(std::vector<TrackPoint>& points, Track& out_track)
+int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
 {
     if (points.empty()) return 0;
 
@@ -427,8 +427,8 @@ int MrFileParser::SegmentPoints(std::vector<TrackPoint>& points, Track& out_trac
 
     // check all next points for time/dist thresholds to determine if they belong to the current segment or a new one
     for (size_t i = 1; i < points.size(); i++) {
-        const TrackPoint& prev = curr_seg.points.back();
-        const TrackPoint& curr = points[i];
+        const Point& prev = curr_seg.points.back();
+        const Point& curr = points[i];
 
         double time_diff = std::difftime(curr.timestamp, prev.timestamp);
         double dist_diff = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);

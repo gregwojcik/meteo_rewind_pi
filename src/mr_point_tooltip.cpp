@@ -106,14 +106,14 @@ MrPointTooltip::~MrPointTooltip()
 }
 
 /* Sets header and content for tooltip */
-void MrPointTooltip::SetPoint(const TrackPoint& pt, const VisParams& params)
+void MrPointTooltip::SetPoint(const Point& pt, const WeatherData* data, const VisParams& params)
 {
     SetHeader(pt);
-    SetContent(pt, params);
+    SetContent(data, params);
 }
 
 /* Takes track point and sets the header text; formats timestamp and coordinates */
-void MrPointTooltip::SetHeader(const TrackPoint& pt)
+void MrPointTooltip::SetHeader(const Point& pt)
 {
     const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M").c_str());
 
@@ -125,8 +125,8 @@ void MrPointTooltip::SetHeader(const TrackPoint& pt)
     ));
 }
 
-/* Takes track point and vis params and sets content text; shows current params and their values at point */
-void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
+/* Takes weather data and vis params and sets content text; shows current params and their values at point */
+void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params)
 {
     const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
 
@@ -148,7 +148,7 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
         }
 
         double value = 0.0;
-        if (!TryGetScalarValue(pt, scalar, value)) {
+        if ((!data) || (!TryGetScalarValue(*data, scalar, value))) {
             m_values[row_idx]->SetLabel(wxT("No data"));
             row_idx++;
             continue;
@@ -170,7 +170,7 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
         double value = 0.0;
         double direction = 0.0;
 
-        if (!TryGetVectorValue(pt, params.vector, value, direction)) {
+        if ((!data) || (!TryGetVectorValue(*data, params.vector, value, direction))) {
             m_values[row_idx]->SetLabel(wxT("No data"));
         }
         else {
@@ -190,11 +190,11 @@ void MrPointTooltip::SetContent(const TrackPoint& pt, const VisParams& params)
             m_icons[row_idx]->SetBitmap(m_img_engine.GetWeatherCodeParamIcon());
         }
 
-        if ((!pt.weather.has_value()) || (pt.weather->weather_code < 0)) {
+        if ((!data) || (data->weather_code < 0)) {
             m_values[row_idx]->SetLabel(wxT("No data"));
         }
         else {
-            const int weather_code = pt.weather->weather_code;
+            const int weather_code = data->weather_code;
             const wxString description = GetWeatherCodeDescription(weather_code);
             const wxString value = description.empty()
                 ? wxString::Format(wxT("%d"), weather_code)

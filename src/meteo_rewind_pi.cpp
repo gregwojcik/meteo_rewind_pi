@@ -361,8 +361,9 @@ bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
     else {
         if (hover_changed) {
             const auto& index = hovered_point.value();
-            const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
-            m_point_tooltip->SetPoint(pt, params);
+            const auto& point = track.segments[index.segment_idx].points[index.point_idx];
+            const WeatherData* data = m_model.GetWeather().Find(point);
+            m_point_tooltip->SetPoint(point, data, params);
         }
 
         m_point_tooltip->ShowAtCursor(event.GetPosition(), m_gui_scale);
@@ -503,7 +504,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis_engine.RenderTrackGL(*vp, m_model.GetTrack(), m_model.GetVisParams(), m_obj_scale, m_gui_scale);
+    m_vis_engine.RenderTrackGL(*vp, m_obj_scale, m_gui_scale);
 
     return true;
 }
@@ -515,7 +516,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
-    m_vis_engine.RenderTrackDC(dc, *vp, m_model.GetTrack(), m_model.GetVisParams(), m_obj_scale, m_gui_scale);
+    m_vis_engine.RenderTrackDC(dc, *vp, m_obj_scale, m_gui_scale);
 
     return true;
 }
@@ -634,7 +635,16 @@ void meteo_rewind_pi::CancelFetch()
 bool meteo_rewind_pi::FetchWeather()
 {
     // prepare sampled points with no weather data
-    std::vector<FetchPoint> pts = m_model.GetFetchPoints();
+    std::vector<Point> pts;
+
+    try {
+        pts = m_model.GetMissingWeatherPoints();
+    }
+    catch (const std::bad_alloc&) {
+        wxLogMessage("MeteoRewind: [NET] ERROR: Failed to prepare weather request");
+        return false;
+    }
+
     if (pts.empty()) return false;
 
     // build fetch request and start fetch
@@ -658,26 +668,30 @@ bool meteo_rewind_pi::StartFetch(FetchRequest request)
 
 void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
 {
-    FetchPayload payload = event.GetPayload<FetchPayload>();
+    WeatherRecord record = event.GetPayload<WeatherRecord>();
 
-    m_model.UpdateTrackPointWeather(payload.index, std::move(payload.weather));
+    // save fetched weather record to model
+    if (!m_model.StoreWeather(std::move(record))) {
+        wxLogMessage("MeteoRewind: [CACHE] ERROR: Weather data could not be saved");
+        return;
+    }
 
     RequestRefresh(m_parent_window);
 }
 
 void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
 {
-    const FetchResult result = event.GetPayload<FetchResult>();
+    FetchResult result = event.GetPayload<FetchResult>();
 
-    const FetchError error = result.error;
+    // update stats; trigger vis rebuilding; release fetch slot and reset cancel flag
     m_model.SetFetchStats(result.stats);
-
-    // release the logical fetch slot only after all preceding point payloads were handled
+    m_vis_engine.InvalidateWeather();
     m_api_fetcher.FinishFetch();
 
     RequestRefresh(m_parent_window);
 
-    m_control_dialog->OnFetchCompleted(error);
+    // notify control dialog (UI)
+    m_control_dialog->OnFetchCompleted(result.error);
 }
 
 void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
@@ -721,7 +735,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
 
 void meteo_rewind_pi::SyncVisDataWithTrack()
 {
-    m_vis_engine.ResetData(m_model.GetTrack());
+    m_vis_engine.ResetData();
 }
 
 void meteo_rewind_pi::UpdateVis(const VisParams& params)

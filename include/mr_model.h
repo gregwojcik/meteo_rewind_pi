@@ -2,6 +2,7 @@
 #define MR_MODEL_H
 
 #include "mr_types.h"
+#include "mr_weather.h"
 
 class MrModel {
 public:
@@ -31,22 +32,22 @@ public:
     const Track& GetTrack() const { return m_track; }
     void SetTrack(Track&& track) { m_track = std::move(track); }
 
-    // Checks if there are any sampled points that do not have weather data yet
-    bool HasMissingWeatherData() const;
-
     /* **************************************** */
     /*           Weather & Fetching             */
     /* **************************************** */
 
+    // Weather cache getter and mutation
+    const Weather& GetWeather() const { return m_weather; }
+    bool StoreWeather(WeatherRecord record);
+
+    // Weather availability for sampled points in the current track
+    bool HasTrackWeather() const;
+    bool HasMissingTrackWeather() const;
+    std::vector<Point> GetMissingWeatherPoints() const;
+
     // Fetch stats setter/getter
     const DataFetchStats& GetFetchStats() const { return m_fetch_stats; }
     void SetFetchStats(const DataFetchStats& stats) { m_fetch_stats = stats; }
-
-    // Returns a list of all sampled track points that do not have weather data yet
-    std::vector<FetchPoint> GetFetchPoints() const;
-
-    // Updates fetched weather for a track point
-    void UpdateTrackPointWeather(const PointIndex& index, WeatherData data);
 
     /* **************************************** */
     /*              Visualization               */
@@ -61,8 +62,9 @@ private:
     void InvalidateTrack();
 
     // Main data structures for the plugin
-    Track m_track;
-    Files m_files;
+    Track   m_track;
+    Files   m_files;
+    Weather m_weather;
 
     // Iterator for unique file IDs
     int m_next_file_id = 1;

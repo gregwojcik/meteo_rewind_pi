@@ -391,7 +391,7 @@ FileError MrFileParser::Export(const Track& track, const Weather& weather, const
 
             // write cached weather fields if available
             const WeatherData* weather_data = weather.Find(pt);
-            if ((weather_data) && (WriteExportExtensions(doc, trkpt, *weather_data))) {
+            if ((weather_data) && (WriteWeatherExtensions(doc, trkpt, *weather_data))) {
                 has_weather = true;
             }
 
@@ -451,7 +451,7 @@ void MrFileParser::WriteExportMetadata(tinyxml2::XMLDocument& doc, tinyxml2::XML
 }
 
 /* Writes extensions with weather data for exported GPX files. */
-bool MrFileParser::WriteExportExtensions(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* trkpt, const WeatherData& weather)
+bool MrFileParser::WriteWeatherExtensions(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* trkpt, const WeatherData& weather)
 {
     bool has_fields = false;
 

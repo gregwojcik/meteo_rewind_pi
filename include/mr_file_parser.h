@@ -71,7 +71,7 @@ private:
     static void WriteExportMetadata(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* gpx, bool has_weather);
 
     // Write available weather fields to a GPX track point
-    static bool WriteExportExtensions(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* trkpt, const WeatherData& weather);
+    static bool WriteWeatherExtensions(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* trkpt, const WeatherData& weather);
 
     // Remove local forward and backward timestamp spikes, returns number of points removed
     int FilterTimeSpikes(std::vector<Point>& points);

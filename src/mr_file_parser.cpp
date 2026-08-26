@@ -53,6 +53,17 @@ bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, const Wea
     return TryStart(owner, std::move(request));
 }
 
+bool MrFileParser::TryExport(wxEvtHandler* owner, const Track& track, std::string file_path)
+{
+    // create file request for exporting
+    FileRequest request;
+    request.mode = FileOpMode::Export;
+    request.file_path = std::move(file_path);
+    request.track = &track;
+
+    return TryStart(owner, std::move(request));
+}
+
 bool MrFileParser::TryStart(wxEvtHandler* owner, FileRequest request)
 {
     // checks if a file operation is already in progress; if not, claims the slot
@@ -109,6 +120,10 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
 
             case FileOpMode::Process:
                 result.error = Process(*request.files, *request.weather, result.track, result.process_stats, request.trim_min, request.trim_max);
+                break;
+
+            case FileOpMode::Export:
+                result.error = Export(*request.track, request.file_path);
                 break;
         }
     }

@@ -108,7 +108,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     {
         wxBoxSizer* file_btn_row = new wxBoxSizer(wxHORIZONTAL);
         
-        m_btn_add_file = new wxButton(data_page, wxID_ANY, wxT("(+) Add File..."));
+        m_btn_add_file = new wxButton(data_page, wxID_ANY, wxT("(+) Add File"));
         
         m_btn_remove_file = new wxButton(data_page, wxID_ANY, wxT("(-) Remove File"));
         m_btn_remove_file->Enable(false);
@@ -505,6 +505,12 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
 {
     if (!m_plugin) return;
 
+    // set label while file dialog is active
+    const wxString export_label = m_btn_export->GetLabel();
+    m_btn_export->SetLabel(wxT("Exporting..."));
+    m_btn_export->Refresh();
+    m_btn_export->Update();
+
     wxFileDialog dlg(
         this,
         wxT("Save GPX file"),
@@ -513,12 +519,17 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
         wxT("GPX files (*.gpx)|*.gpx"),
         wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
 
-    if (dlg.ShowModal() == wxID_CANCEL) return;
+    // if file dialog canceled, reset label to default and return early
+    if (dlg.ShowModal() == wxID_CANCEL) {
+        m_btn_export->SetLabel(export_label);
+        return;
+    }
 
     // request track export from controller; read error
     const FileError error = m_plugin->ExportTracks(dlg.GetPath());
     if (error == FileError::OK) return;
 
+    m_btn_export->SetLabel(export_label);
     ShowFileOpError(FileOpMode::Export, error);
 }
 
@@ -687,8 +698,10 @@ void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
 
 void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 {
-    m_btn_add_file->SetLabel(wxT("(+) Add File..."));
+    // return default labels
+    m_btn_add_file->SetLabel(wxT("(+) Add File"));
     m_btn_process->SetLabel(wxT("Process Files"));
+    m_btn_export->SetLabel(wxT("Export to GPX"));
 
     ToggleFileControls(true);
 

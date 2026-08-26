@@ -236,10 +236,10 @@ struct Files {
 // `FileRequest` - parameters passed to the file worker
 struct FileRequest {
 
-    // operation mode (Parse & Process - async, Export - sync)
+    // asynchronous operation mode
     FileOpMode mode;
 
-    // parse input
+    // parse/export input
     std::string file_path;
 
     // process input
@@ -247,6 +247,9 @@ struct FileRequest {
     const Weather* weather = nullptr;
     std::time_t trim_min = 0;
     std::time_t trim_max = 0;
+
+    // export input
+    const Track* track = nullptr;
 };
 
 // `FileResult` - complete result transferred from file worker to the main thread

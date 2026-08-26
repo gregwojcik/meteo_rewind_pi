@@ -23,7 +23,10 @@ public:
     // Tries to process checked files in the worker thread
     bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min = 0, std::time_t trim_max = 0);
 
-    // Returns true while parsing or processing is in progress
+    // Tries to export processed track in the worker thread
+    bool TryExport(wxEvtHandler* owner, const Track& track, std::string file_path);
+
+    // Returns true while a file operation is in progress
     bool IsWorking() const { return m_is_working; }
 
     // Releases the logical operation slot after its completion event is handled
@@ -32,11 +35,8 @@ public:
     // Joins the worker when called; cleans up internal state
     void Shutdown();
 
-    // Export track to GPX file
-    FileError Export(const Track& track, const std::string& file_path);
-
 private:
-    // Worker thread for asynchronous parsing and processing
+    // Worker thread for asynchronous file operations
     std::thread m_worker;
 
     /* Flags */
@@ -56,6 +56,9 @@ private:
 
     // Process each input segment: filter, sort, deduplicate, trim, segment and sample into a single Track
     FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
+
+    // Export processed track to a GPX file
+    FileError Export(const Track& track, const std::string& file_path);
 
     /* Helpers */
 

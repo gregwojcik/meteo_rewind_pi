@@ -609,13 +609,14 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
-    try {
-        return m_file_parser.Export(m_model.GetTrack(), filepath.ToStdString());
+    // run exporting in worker thread
+    if (!m_file_parser.TryExport(m_worker_handler, m_model.GetTrack(), filepath.ToStdString())) {
+        return FileError::ERR_INTERNAL;
     }
-    catch (const std::bad_alloc&) {
-        wxLogMessage("MeteoRewind: [GPX] ERROR: Export ran out of memory");
-        return FileError::ERR_OUT_OF_MEMORY;
-    }
+
+    m_control_dialog->OnFileOpStarted(FileOpMode::Export);
+
+    return FileError::OK;
 }
 
 bool meteo_rewind_pi::IsFetching() const
@@ -711,6 +712,9 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
                     SyncVisDataWithTrack();
+                    break;
+
+                case FileOpMode::Export:
                     break;
             }
         }

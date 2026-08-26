@@ -166,6 +166,7 @@ struct FileProcessStats {
     int pt_raw     = 0;
     int pt_count   = 0;
     int pt_sampled = 0;
+    int pt_cached  = 0;
 
     // Segment counts
     int seg_count = 0;

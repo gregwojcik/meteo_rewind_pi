@@ -345,14 +345,15 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
     }
 
     // sample processed track with time/dist thresholds (SMPL / PORT)
-    out_track.sampled_points = SamplePoints(out_track, weather);
+    out_track.sampled_points = SamplePoints(out_track, weather, out_stats.pt_cached);
     out_stats.pt_sampled = static_cast<int>(out_track.sampled_points.size());
 
-    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, r_spike=%d, r_single=%d, r_trim=%d, r_dup=%d)",
+    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, cached=%d, r_spike=%d, r_single=%d, r_trim=%d, r_dup=%d)",
                  out_stats.seg_count,
                  out_stats.pt_count,
                  out_stats.pt_raw,
                  out_stats.pt_sampled,
+                 out_stats.pt_cached,
                  out_stats.r_time_spike,
                  out_stats.r_single_point,
                  out_stats.r_trimmed,
@@ -667,7 +668,7 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
     return discarded_pts;
 }
 
-std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track, const Weather& weather)
+std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track, const Weather& weather, int& cached_count)
 {
     std::vector<PointIndex> sampled_points;
 
@@ -678,6 +679,7 @@ std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track, const Wea
 
         // always select first point in segment
         sampled_points.push_back({ segment_idx, 0 });
+        if (weather.Find(seg.points[0])) ++cached_count;
 
         // loop over interior points; keep weather cache points, deduplicate prev points with no cache
         for (size_t i = 1; i < (n - 1); i++) {
@@ -705,6 +707,7 @@ std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track, const Wea
 
                 // add current point to sampled list
                 sampled_points.push_back({ segment_idx, i });
+                ++cached_count;
                 continue;
             }
 
@@ -743,6 +746,7 @@ std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track, const Wea
 
         // always select last point in segment
         sampled_points.push_back({ segment_idx, n - 1 });
+        if (weather.Find(last_pt)) ++cached_count;
     }
 
     return sampled_points;

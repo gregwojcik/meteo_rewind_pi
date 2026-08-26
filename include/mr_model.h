@@ -2,7 +2,6 @@
 #define MR_MODEL_H
 
 #include "mr_types.h"
-#include "mr_weather.h"
 
 class MrModel {
 public:

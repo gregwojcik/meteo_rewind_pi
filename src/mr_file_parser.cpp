@@ -7,8 +7,6 @@
 #include "mr_file_parser.h"
 #include "mr_globals.h"
 #include "mr_utils.h"
-#include "mr_weather.h"
-
 #include "tinyxml2.h"
 
 #include <algorithm>

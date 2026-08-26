@@ -6,7 +6,6 @@
 #include "mr_settings.h"
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
-#include "mr_weather.h"
 #include "ocpn_plugin.h"
 
 #include <cmath>

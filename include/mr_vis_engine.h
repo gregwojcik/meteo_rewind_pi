@@ -12,7 +12,6 @@
 class MrImgEngine;
 class MrModel;
 class MrSettings;
-class Weather;
 class PlugIn_ViewPort;
 class wxDC;
 

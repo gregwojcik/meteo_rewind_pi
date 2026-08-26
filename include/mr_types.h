@@ -8,52 +8,14 @@
 #include <cmath>
 #include <limits>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <wx/string.h>
 
-class Weather;
-
-
 /* **************************************** */
 /*             Common Types                 */
 /* **************************************** */
-// `WeatherData` - interpolated weather parameters for a single track point
-struct WeatherData {
-
-    // Historical - atmospheric
-    double temperature_2m          = std::numeric_limits<double>::quiet_NaN();  // deg C
-    double pressure_msl            = std::numeric_limits<double>::quiet_NaN();  // hPa
-    double cloud_cover             = std::numeric_limits<double>::quiet_NaN();  // %
-    double rain                    = std::numeric_limits<double>::quiet_NaN();  // mm
-    double snowfall                = std::numeric_limits<double>::quiet_NaN();  // cm
-
-    // Historical - weather code
-    int    weather_code            = -1;                                        // WMO code
-    int    is_day                  = -1;                                        // 0/1 flag
-
-    // Historical - wind
-    double wind_speed_10m          = std::numeric_limits<double>::quiet_NaN();  // kt
-    double wind_direction_10m      = std::numeric_limits<double>::quiet_NaN();  // deg
-    double wind_gusts_10m          = std::numeric_limits<double>::quiet_NaN();  // kt
-
-    // Marine - waves
-    double wave_height             = std::numeric_limits<double>::quiet_NaN();  // m
-    double wave_direction          = std::numeric_limits<double>::quiet_NaN();  // deg
-    double wave_period             = std::numeric_limits<double>::quiet_NaN();  // s
-    double wind_wave_height        = std::numeric_limits<double>::quiet_NaN();  // m
-    double wind_wave_direction     = std::numeric_limits<double>::quiet_NaN();  // deg
-    double wind_wave_period        = std::numeric_limits<double>::quiet_NaN();  // s
-    double swell_wave_height       = std::numeric_limits<double>::quiet_NaN();  // m
-    double swell_wave_direction    = std::numeric_limits<double>::quiet_NaN();  // deg
-    double swell_wave_period       = std::numeric_limits<double>::quiet_NaN();  // s
-
-    // Marine - ocean
-    double sea_surface_temperature = std::numeric_limits<double>::quiet_NaN();  // deg C
-    double sea_level_height_msl    = std::numeric_limits<double>::quiet_NaN();  // m
-    double ocean_current_velocity  = std::numeric_limits<double>::quiet_NaN();  // kt
-    double ocean_current_direction = std::numeric_limits<double>::quiet_NaN();  // deg
-};
 
 // `Point` - represents a single track point
 struct Point {
@@ -94,6 +56,62 @@ struct Track {
 
     std::vector<TrackSegment> segments;
     std::vector<PointIndex> sampled_points;
+};
+
+// `WeatherData` - interpolated weather parameters for a single track point
+struct WeatherData {
+
+    // Historical - atmospheric
+    double temperature_2m          = std::numeric_limits<double>::quiet_NaN();  // °C
+    double pressure_msl            = std::numeric_limits<double>::quiet_NaN();  // hPa
+    double cloud_cover             = std::numeric_limits<double>::quiet_NaN();  // %
+    double rain                    = std::numeric_limits<double>::quiet_NaN();  // mm
+    double snowfall                = std::numeric_limits<double>::quiet_NaN();  // cm
+
+    // Historical - weather code
+    int    weather_code            = -1;                                        // WMO code
+    int    is_day                  = -1;                                        // 0/1 flag
+
+    // Historical - wind
+    double wind_speed_10m          = std::numeric_limits<double>::quiet_NaN();  // kt
+    double wind_direction_10m      = std::numeric_limits<double>::quiet_NaN();  // °
+    double wind_gusts_10m          = std::numeric_limits<double>::quiet_NaN();  // kt
+
+    // Marine - waves
+    double wave_height             = std::numeric_limits<double>::quiet_NaN();  // m
+    double wave_direction          = std::numeric_limits<double>::quiet_NaN();  // °
+    double wave_period             = std::numeric_limits<double>::quiet_NaN();  // s
+    double wind_wave_height        = std::numeric_limits<double>::quiet_NaN();  // m
+    double wind_wave_direction     = std::numeric_limits<double>::quiet_NaN();  // °
+    double wind_wave_period        = std::numeric_limits<double>::quiet_NaN();  // s
+    double swell_wave_height       = std::numeric_limits<double>::quiet_NaN();  // m
+    double swell_wave_direction    = std::numeric_limits<double>::quiet_NaN();  // °
+    double swell_wave_period       = std::numeric_limits<double>::quiet_NaN();  // s
+
+    // Marine - ocean
+    double sea_surface_temperature = std::numeric_limits<double>::quiet_NaN();  // °C
+    double sea_level_height_msl    = std::numeric_limits<double>::quiet_NaN();  // m
+    double ocean_current_velocity  = std::numeric_limits<double>::quiet_NaN();  // kt
+    double ocean_current_direction = std::numeric_limits<double>::quiet_NaN();  // °
+};
+
+// `Weather` - session weather cache keyed by canonical track points
+class Weather {
+public:
+    const WeatherData* Find(const Point& point) const;
+    bool Insert(Point point, WeatherData data);
+    std::size_t Size() const { return m_weather.size(); }
+
+private:
+    struct PointHash {
+        std::size_t operator()(const Point& point) const;
+
+    private:
+        static std::size_t Mix(std::size_t hash);
+    };
+
+    // Weather data cache; <K-Point, V-WeatherData>, hashed with PointHash
+    std::unordered_map<Point, WeatherData, PointHash> m_weather;
 };
 
 // `WeatherRecord` - complete weather data associated with a canonical point
@@ -202,6 +220,7 @@ struct FileResult {
     // parse result
     FileEntry entry;
     // FileParseStats parse_stats; // already in entry.stats
+    std::vector<WeatherRecord> weather;
 
     // process result
     Track track;

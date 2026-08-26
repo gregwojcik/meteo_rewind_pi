@@ -205,7 +205,6 @@ set(HDRS
 	include/mr_types.h
 	include/mr_file_parser.h
 	include/mr_model.h
-	include/mr_weather.h
 	include/mr_control_dialog.h
 	include/mr_point_tooltip.h
 	include/mr_api_fetcher.h

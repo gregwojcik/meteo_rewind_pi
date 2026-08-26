@@ -65,6 +65,15 @@ bool MrModel::StoreWeather(WeatherRecord record)
     }
 }
 
+bool MrModel::StoreWeatherBatch(std::vector<WeatherRecord> records)
+{
+    for (auto& record : records) {
+        if (!StoreWeather(std::move(record))) return false;
+    }
+
+    return true;
+}
+
 bool MrModel::HasTrackWeather() const
 {
     for (const auto& index : m_track.sampled_points) {

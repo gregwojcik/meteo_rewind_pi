@@ -164,7 +164,7 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
         switch (request.mode) {
 
             case FileOpMode::Parse:
-                result.error = Parse(request.file_path, result.entry);
+                result.error = Parse(request.file_path, result.entry, result.weather);
                 break;
 
             case FileOpMode::Process:
@@ -178,6 +178,7 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
     }
     catch (const std::bad_alloc&) {
         result.entry = FileEntry();
+        result.weather = std::vector<WeatherRecord>();
         result.track = Track();
         result.error = FileError::ERR_OUT_OF_MEMORY;
         wxLogMessage("MeteoRewind: [GPX] ERROR: File worker ran out of memory");
@@ -190,11 +191,12 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
     wxQueueEvent(owner, complete_evt.release());
 }
 
-FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry)
+FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather)
 {
     out_entry.filepath = file_path;
     out_entry.stats = FileParseStats();
     out_entry.segments.clear();
+    out_weather.clear();
 
     tinyxml2::XMLDocument doc;
     tinyxml2::XMLError err = doc.LoadFile(file_path.c_str());
@@ -256,6 +258,15 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
                 // update global time range
                 if ((time_min == 0) || (point.timestamp < time_min)) time_min = point.timestamp;
                 if ((time_max == 0) || (point.timestamp > time_max)) time_max = point.timestamp;
+
+                // read weather extension if exists
+                WeatherData weather_data;
+                if (ReadWeatherExtensions(trkpt, weather_data)) {
+                    WeatherRecord record;
+                    record.point = point;
+                    record.weather = std::move(weather_data);
+                    out_weather.push_back(std::move(record));
+                }
 
                 // append valid point to current segment
                 segment.points.push_back(std::move(point));
@@ -498,6 +509,40 @@ bool MrFileParser::WriteWeatherExtensions(tinyxml2::XMLDocument& doc, tinyxml2::
     trkpt->InsertEndChild(extensions);
 
     return true;
+}
+
+/* Reads extensions with weather data from imported GPX files. */
+bool MrFileParser::ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherData& out_weather)
+{
+    tinyxml2::XMLElement* extensions = trkpt->FirstChildElement("extensions");
+    if (!extensions) return false;
+
+    tinyxml2::XMLElement* weather_el = extensions->FirstChildElement("mr:weather");
+    if (!weather_el) return false;
+
+    bool has_fields = false;
+
+    // read existing double fields; invalid vals are left as NaN
+    for (const auto& field : WEATHER_DOUBLE_FIELDS) {
+        double value;
+        if (weather_el->QueryDoubleAttribute(field.name, &value) != tinyxml2::XML_SUCCESS) continue;
+        if (!std::isfinite(value)) continue;
+
+        out_weather.*(field.member) = value;
+        has_fields = true;
+    }
+
+    // read existing int fields; invalid vals are left as -1
+    for (const auto& field : WEATHER_INT_FIELDS) {
+        int value;
+        if (weather_el->QueryIntAttribute(field.name, &value) != tinyxml2::XML_SUCCESS) continue;
+        if (value < 0) continue;
+
+        out_weather.*(field.member) = value;
+        has_fields = true;
+    }
+
+    return has_fields;
 }
 
 int MrFileParser::FilterTimeSpikes(std::vector<Point>& points)

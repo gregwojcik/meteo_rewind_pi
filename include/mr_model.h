@@ -38,6 +38,7 @@ public:
     // Weather cache getter and mutation
     const Weather& GetWeather() const { return m_weather; }
     bool StoreWeather(WeatherRecord record);
+    bool StoreWeatherBatch(std::vector<WeatherRecord> records);
 
     // Weather availability for sampled points in the current track
     bool HasTrackWeather() const;

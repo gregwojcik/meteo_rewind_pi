@@ -38,6 +38,8 @@
 
 // returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();
+// Returns the full plugin version
+std::string GetPluginVersion();
 
 // Converts ISO 8601 UTC date-time into std::time_t
 std::time_t IsoToTimestamp(const char* iso_datetime);

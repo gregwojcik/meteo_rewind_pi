@@ -14,7 +14,7 @@ class XMLDocument;
 class XMLElement;
 }
 
-// Fired once when parsing or processing finishes; carries shared_ptr<FileResult>
+// Fired once when a file operation finishes; carries shared_ptr<FileResult>
 wxDECLARE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
 
 class MrFileParser {
@@ -56,8 +56,8 @@ private:
     // Performs the requested operation and queues its complete result
     void WorkerThread(wxEvtHandler* owner, FileRequest request);
 
-    // Parse a single GPX file into raw track segments and basic stats
-    FileError Parse(const std::string& file_path, FileEntry& out_entry);
+    // Parse a single GPX file into raw track segments, weather records and basic stats
+    FileError Parse(const std::string& file_path, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
     // Process each input segment: filter, sort, deduplicate, trim, segment and sample into a single Track
     FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
@@ -72,6 +72,9 @@ private:
 
     // Write available weather fields to a GPX track point
     static bool WriteWeatherExtensions(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* trkpt, const WeatherData& weather);
+
+    // Read available weather fields from a GPX track point
+    static bool ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherData& out_weather);
 
     // Remove local forward and backward timestamp spikes, returns number of points removed
     int FilterTimeSpikes(std::vector<Point>& points);

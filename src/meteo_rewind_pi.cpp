@@ -705,6 +705,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
             switch (result->mode) {
                 case FileOpMode::Parse:
                     m_model.AddFileEntry(std::move(result->entry));
+                    m_model.StoreWeatherBatch(std::move(result->weather));
                     SyncVisDataWithTrack();
                     break;
 

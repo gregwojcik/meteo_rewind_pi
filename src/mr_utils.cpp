@@ -16,6 +16,14 @@ const char* GetUserAgent()
     return user_agent.c_str();
 }
 
+std::string GetPluginVersion()
+{
+    return std::to_string(PLUGIN_VERSION_MAJOR) + "." +
+           std::to_string(PLUGIN_VERSION_MINOR) + "." +
+           std::to_string(PLUGIN_VERSION_PATCH) + "." +
+           std::to_string(PLUGIN_VERSION_TWEAK);
+}
+
 std::time_t IsoToTimestamp(const char* iso_datetime)
 {
     if (!iso_datetime) return 0;

@@ -9,6 +9,11 @@
 #include <string>
 #include <thread>
 
+namespace tinyxml2 {
+class XMLDocument;
+class XMLElement;
+}
+
 // Fired once when parsing or processing finishes; carries shared_ptr<FileResult>
 wxDECLARE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
 
@@ -24,7 +29,7 @@ public:
     bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min = 0, std::time_t trim_max = 0);
 
     // Tries to export processed track in the worker thread
-    bool TryExport(wxEvtHandler* owner, const Track& track, std::string file_path);
+    bool TryExport(wxEvtHandler* owner, const Track& track, const Weather& weather, std::string file_path);
 
     // Returns true while a file operation is in progress
     bool IsWorking() const { return m_is_working; }
@@ -58,9 +63,15 @@ private:
     FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
 
     // Export processed track to a GPX file
-    FileError Export(const Track& track, const std::string& file_path);
+    FileError Export(const Track& track, const Weather& weather, const std::string& file_path);
 
     /* Helpers */
+
+    // Write export information and canonical weather units to GPX metadata
+    static void WriteExportMetadata(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* gpx, bool has_weather);
+
+    // Write available weather fields to a GPX track point
+    static bool WriteExportExtensions(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* trkpt, const WeatherData& weather);
 
     // Remove local forward and backward timestamp spikes, returns number of points removed
     int FilterTimeSpikes(std::vector<Point>& points);

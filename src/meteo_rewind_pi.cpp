@@ -610,7 +610,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
     }
 
     // run exporting in worker thread
-    if (!m_file_parser.TryExport(m_worker_handler, m_model.GetTrack(), filepath.ToStdString())) {
+    if (!m_file_parser.TryExport(m_worker_handler, m_model.GetTrack(), m_model.GetWeather(), filepath.ToStdString())) {
         return FileError::ERR_INTERNAL;
     }
 

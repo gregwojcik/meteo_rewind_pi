@@ -243,13 +243,13 @@ struct FileRequest {
     std::string file_path;
 
     // process input
-    const Files* files = nullptr;
-    const Weather* weather = nullptr;
     std::time_t trim_min = 0;
     std::time_t trim_max = 0;
 
-    // export input
+    // pointers to data for process & export
+    const Files* files = nullptr;
     const Track* track = nullptr;
+    const Weather* weather = nullptr;
 };
 
 // `FileResult` - complete result transferred from file worker to the main thread

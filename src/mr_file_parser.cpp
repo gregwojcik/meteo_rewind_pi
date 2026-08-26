@@ -21,6 +21,55 @@
 
 wxDEFINE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
 
+/* GPX Weather Fields */
+
+struct WeatherDoubleField {
+
+    const char* name;
+    const char* unit;
+
+    double WeatherData::* member;
+};
+
+struct WeatherIntField {
+
+    const char* name;
+    const char* unit;
+
+    int WeatherData::* member;
+};
+
+static constexpr const char* METEO_REWIND_REPO = "https://github.com/gregwojcik/meteo_rewind_pi";
+
+static constexpr WeatherDoubleField WEATHER_DOUBLE_FIELDS[] = {
+    { "temperature_2m",          "°C",  &WeatherData::temperature_2m },
+    { "pressure_msl",            "hPa", &WeatherData::pressure_msl },
+    { "cloud_cover",             "%",   &WeatherData::cloud_cover },
+    { "rain",                    "mm",  &WeatherData::rain },
+    { "snowfall",                "cm",  &WeatherData::snowfall },
+    { "wind_speed_10m",          "kt",  &WeatherData::wind_speed_10m },
+    { "wind_direction_10m",      "°",   &WeatherData::wind_direction_10m },
+    { "wind_gusts_10m",          "kt",  &WeatherData::wind_gusts_10m },
+    { "wave_height",             "m",   &WeatherData::wave_height },
+    { "wave_direction",          "°",   &WeatherData::wave_direction },
+    { "wave_period",             "s",   &WeatherData::wave_period },
+    { "wind_wave_height",        "m",   &WeatherData::wind_wave_height },
+    { "wind_wave_direction",     "°",   &WeatherData::wind_wave_direction },
+    { "wind_wave_period",        "s",   &WeatherData::wind_wave_period },
+    { "swell_wave_height",       "m",   &WeatherData::swell_wave_height },
+    { "swell_wave_direction",    "°",   &WeatherData::swell_wave_direction },
+    { "swell_wave_period",       "s",   &WeatherData::swell_wave_period },
+    { "sea_surface_temperature", "°C",  &WeatherData::sea_surface_temperature },
+    { "sea_level_height_msl",    "m",   &WeatherData::sea_level_height_msl },
+    { "ocean_current_velocity",  "kt",  &WeatherData::ocean_current_velocity },
+    { "ocean_current_direction", "°",   &WeatherData::ocean_current_direction }
+};
+
+static constexpr WeatherIntField WEATHER_INT_FIELDS[] = {
+    { "weather_code", "WMO", &WeatherData::weather_code },
+    { "is_day",       "0/1", &WeatherData::is_day }
+};
+
 MrFileParser::MrFileParser()
 {
 }
@@ -53,13 +102,14 @@ bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, const Wea
     return TryStart(owner, std::move(request));
 }
 
-bool MrFileParser::TryExport(wxEvtHandler* owner, const Track& track, std::string file_path)
+bool MrFileParser::TryExport(wxEvtHandler* owner, const Track& track, const Weather& weather, std::string file_path)
 {
     // create file request for exporting
     FileRequest request;
     request.mode = FileOpMode::Export;
     request.file_path = std::move(file_path);
     request.track = &track;
+    request.weather = &weather;
 
     return TryStart(owner, std::move(request));
 }
@@ -123,7 +173,7 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
                 break;
 
             case FileOpMode::Export:
-                result.error = Export(*request.track, request.file_path);
+                result.error = Export(*request.track, *request.weather, request.file_path);
                 break;
         }
     }
@@ -301,7 +351,7 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
     return FileError::OK;
 }
 
-FileError MrFileParser::Export(const Track& track, const std::string& file_path)
+FileError MrFileParser::Export(const Track& track, const Weather& weather, const std::string& file_path)
 {
     if (track.segments.empty()) {
         wxLogMessage("MeteoRewind [GPX]: Export Failed: No tracks to export");
@@ -321,6 +371,7 @@ FileError MrFileParser::Export(const Track& track, const std::string& file_path)
     doc.InsertEndChild(gpx);
 
     tinyxml2::XMLElement* trk = doc.NewElement("trk");
+    bool has_weather = false;
 
     for (const auto& seg : track.segments) {
         tinyxml2::XMLElement* trkseg = doc.NewElement("trkseg");
@@ -338,11 +389,19 @@ FileError MrFileParser::Export(const Track& track, const std::string& file_path)
             time_el->SetText(ts.c_str());
             trkpt->InsertEndChild(time_el);
 
+            // write cached weather fields if available
+            const WeatherData* weather_data = weather.Find(pt);
+            if ((weather_data) && (WriteExportExtensions(doc, trkpt, *weather_data))) {
+                has_weather = true;
+            }
+
             trkseg->InsertEndChild(trkpt);
         }
         trk->InsertEndChild(trkseg);
     }
     gpx->InsertEndChild(trk);
+
+    WriteExportMetadata(doc, gpx, has_weather);
 
     // save track to file
     tinyxml2::XMLError err = doc.SaveFile(file_path.c_str());
@@ -355,6 +414,88 @@ FileError MrFileParser::Export(const Track& track, const std::string& file_path)
     wxLogMessage("MeteoRewind [GPX]: Export OK, File: %s", file_path.c_str());
 
     return FileError::OK;
+}
+
+/* Writes plugin's metadata for exported GPX files. */
+void MrFileParser::WriteExportMetadata(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* gpx, bool has_weather)
+{
+    tinyxml2::XMLElement* metadata = doc.NewElement("metadata");
+
+    // add plugin's info
+    tinyxml2::XMLElement* desc = doc.NewElement("desc");
+    desc->SetText("GPX processed by OpenCPN's plugin MeteoRewind. Link below (v)");
+    metadata->InsertEndChild(desc);
+
+    // add plugin's repo
+    tinyxml2::XMLElement* link = doc.NewElement("link");
+    link->SetAttribute("href", METEO_REWIND_REPO);
+    metadata->InsertEndChild(link);
+
+    // add weather units if we write extensions with weather
+    if (has_weather) {
+        tinyxml2::XMLElement* extensions = doc.NewElement("extensions");
+        tinyxml2::XMLElement* units = doc.NewElement("mr:units");
+
+        for (const auto& field : WEATHER_DOUBLE_FIELDS) {
+            units->SetAttribute(field.name, field.unit);
+        }
+        for (const auto& field : WEATHER_INT_FIELDS) {
+            units->SetAttribute(field.name, field.unit);
+        }
+
+        extensions->InsertEndChild(units);
+        metadata->InsertEndChild(extensions);
+    }
+
+    gpx->InsertFirstChild(metadata);
+}
+
+/* Writes extensions with weather data for exported GPX files. */
+bool MrFileParser::WriteExportExtensions(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* trkpt, const WeatherData& weather)
+{
+    bool has_fields = false;
+
+    // check if there is any field to export; if not, return early
+    for (const auto& field : WEATHER_DOUBLE_FIELDS) {
+        if (std::isfinite(weather.*(field.member))) {
+            has_fields = true;
+            break;
+        }
+    }
+    if (!has_fields) {
+        for (const auto& field : WEATHER_INT_FIELDS) {
+            if (weather.*(field.member) >= 0) {
+                has_fields = true;
+                break;
+            }
+        }
+    }
+
+    if (!has_fields) return false;
+
+    tinyxml2::XMLElement* extensions = doc.NewElement("extensions");
+    tinyxml2::XMLElement* weather_el = doc.NewElement("mr:weather");
+
+    // write double fields if value is finite
+    for (const auto& field : WEATHER_DOUBLE_FIELDS) {
+        const double value = weather.*(field.member);
+        if (!std::isfinite(value)) continue;
+
+        weather_el->SetAttribute(field.name, value);
+    }
+
+    // write int fields if value is non-negative
+    for (const auto& field : WEATHER_INT_FIELDS) {
+        const int value = weather.*(field.member);
+        if (value < 0) continue;
+
+        weather_el->SetAttribute(field.name, value);
+    }
+
+    extensions->InsertEndChild(weather_el);
+    trkpt->InsertEndChild(extensions);
+
+    return true;
 }
 
 int MrFileParser::FilterTimeSpikes(std::vector<Point>& points)

@@ -3,7 +3,7 @@
 
 #include <wx/string.h>
 
-#include "mr_types.h"
+#include "mr_units.h"
 
 class MrSettings {
 public:

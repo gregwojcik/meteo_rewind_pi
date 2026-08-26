@@ -18,66 +18,6 @@ class Weather;
 /* **************************************** */
 /*             Common Types                 */
 /* **************************************** */
-
-// `UnitPreset` - predefined sets of user-facing units
-enum class UnitPreset {
-    Nautical,
-    Metric,
-    Imperial,
-    Custom
-};
-
-// `TempUnit` - supported temperature units
-enum class TempUnit {
-    CELSIUS,
-    FAHRENHEIT
-};
-
-// `SpeedUnit` - supported speed units
-enum class SpeedUnit {
-    KT,
-    KMPH,
-    MPS,
-    MPH
-};
-
-// `DistUnit` - supported horizontal distance units
-enum class DistUnit {
-    NM,
-    KM,
-    M,
-    MI
-};
-
-// `HeightUnit` - supported vertical length units
-enum class HeightUnit {
-    M,
-    FT
-};
-
-// `RainUnit` - supported rainfall units
-enum class RainUnit {
-    MM,
-    INCH
-};
-
-// `SnowUnit` - supported snowfall units
-enum class SnowUnit {
-    CM,
-    INCH
-};
-
-// `PressUnit` - supported atmospheric pressure units
-enum class PressUnit {
-    HPA,
-    MMHG,
-    INHG
-};
-
-/* **************************************** */
-/*             Weather Data                 */
-/* **************************************** */
-
 // `WeatherData` - interpolated weather parameters for a single track point
 struct WeatherData {
 

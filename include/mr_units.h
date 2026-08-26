@@ -5,12 +5,70 @@
 #include <string>
 #include <wx/string.h>
 
-#include "mr_types.h"
+/* **************************************** */
+/*                Unit Types                */
+/* **************************************** */
+
+// `UnitPreset` - predefined sets of user-facing units
+enum class UnitPreset {
+    Nautical,
+    Metric,
+    Imperial,
+    Custom
+};
+
+// `TempUnit` - supported temperature units
+enum class TempUnit {
+    CELSIUS,
+    FAHRENHEIT
+};
+
+// `SpeedUnit` - supported speed units
+enum class SpeedUnit {
+    KT,
+    KMPH,
+    MPS,
+    MPH
+};
+
+// `DistUnit` - supported horizontal distance units
+enum class DistUnit {
+    NM,
+    KM,
+    M,
+    MI
+};
+
+// `HeightUnit` - supported vertical length units
+enum class HeightUnit {
+    M,
+    FT
+};
+
+// `RainUnit` - supported rainfall units
+enum class RainUnit {
+    MM,
+    INCH
+};
+
+// `SnowUnit` - supported snowfall units
+enum class SnowUnit {
+    CM,
+    INCH
+};
+
+// `PressUnit` - supported atmospheric pressure units
+enum class PressUnit {
+    HPA,
+    MMHG,
+    INHG
+};
 
 
 /* **************************************** */
 /*             Unit Conversions             */
 /* **************************************** */
+
 double ConvertTempUnit(double value, TempUnit from, TempUnit to);
 double ConvertSpeedUnit(double value, SpeedUnit from, SpeedUnit to);
 double ConvertDistUnit(double value, DistUnit from, DistUnit to);
@@ -23,6 +81,7 @@ double ConvertPressUnit(double value, PressUnit from, PressUnit to);
 /* **************************************** */
 /*             Unit Definitions             */
 /* **************************************** */
+
 template <typename Unit>
 struct UnitDef {
     Unit unit;

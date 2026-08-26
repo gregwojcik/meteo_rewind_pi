@@ -40,6 +40,7 @@ struct WeatherIntField {
 };
 
 static constexpr const char* METEO_REWIND_REPO = "https://github.com/gregwojcik/meteo_rewind_pi";
+static constexpr const char* METEO_REWIND_GPX_SCHEMA = "https://github.com/gregwojcik/meteo_rewind_pi/blob/main/docs/gpx_schemas/v1";
 
 static constexpr WeatherDoubleField WEATHER_DOUBLE_FIELDS[] = {
     { "temperature_2m",          "°C",  &WeatherData::temperature_2m },
@@ -423,7 +424,7 @@ void MrFileParser::WriteExportMetadata(tinyxml2::XMLDocument& doc, tinyxml2::XML
 
     // add plugin's info
     tinyxml2::XMLElement* desc = doc.NewElement("desc");
-    desc->SetText("GPX processed by OpenCPN's plugin MeteoRewind. Link below (v)");
+    desc->SetText(("GPX processed by OpenCPN's plugin MeteoRewind (" + GetPluginVersion() + ")").c_str());
     metadata->InsertEndChild(desc);
 
     // add plugin's repo
@@ -433,6 +434,9 @@ void MrFileParser::WriteExportMetadata(tinyxml2::XMLDocument& doc, tinyxml2::XML
 
     // add weather units if we write extensions with weather
     if (has_weather) {
+        // add namespace & link to MR gpx schema
+        gpx->SetAttribute("xmlns:mr", METEO_REWIND_GPX_SCHEMA);
+
         tinyxml2::XMLElement* extensions = doc.NewElement("extensions");
         tinyxml2::XMLElement* units = doc.NewElement("mr:units");
 

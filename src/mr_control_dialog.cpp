@@ -130,10 +130,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxSize(-1, FILE_LIST_MIN_HEIGHT), wxLC_REPORT | wxLC_SINGLE_SEL);
         m_file_list->EnableCheckBoxes(true);
 
-        m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 170);
-        m_file_list->InsertColumn(1, wxT("Start Date"), wxLIST_FORMAT_LEFT, 110);
-        m_file_list->InsertColumn(2, wxT("End Date"), wxLIST_FORMAT_LEFT, 110);
-        m_file_list->InsertColumn(3, wxT("Points"), wxLIST_FORMAT_LEFT, 80);
+        m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 190);
+        m_file_list->InsertColumn(1, wxT("Start Time UTC"), wxLIST_FORMAT_LEFT, 155);
+        m_file_list->InsertColumn(2, wxT("End Time UTC"), wxLIST_FORMAT_LEFT, 155);
 
         file_sizer->Add(m_file_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
@@ -788,9 +787,8 @@ void MrControlDialog::UpdateFileListContent()
 
         // build file list based on plugin's file entries
         m_file_list->CheckItem(idx, entry.is_checked);
-        m_file_list->SetItem(idx, 1, wxString::FromUTF8(FormatTimestamp(entry.stats.time_min, "%d-%m-%Y").c_str()));
-        m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.stats.time_max, "%d-%m-%Y").c_str()));
-        m_file_list->SetItem(idx, 3, wxString::Format(wxT("%d"), entry.stats.pt_count));
+        m_file_list->SetItem(idx, 1, wxString::FromUTF8(FormatTimestamp(entry.stats.time_min, "%d.%m.%Y %H:%M").c_str()));
+        m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.stats.time_max, "%d.%m.%Y %H:%M").c_str()));
     }
 }
 

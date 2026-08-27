@@ -105,6 +105,9 @@ private:
     // Handles file check toggle in file list, updates controller and UI state
     void OnFileCheckToggle(wxListEvent& event);
 
+    // Handles file list column click, updates sorting
+    void OnFileColumnClick(wxListEvent& event);
+
     // Handles `Process` button, triggers GPX parsing and processing in controller
     void OnProcessFiles(wxCommandEvent& event);
 
@@ -133,6 +136,7 @@ private:
 
     void UpdateFileListContent();
     void UpdateFileListHeight();
+    void UpdateFileListSort();
     void UpdateTracksSummary();
     void UpdateDateRange();
 
@@ -152,6 +156,8 @@ private:
 
     void ShowFileOpError(FileOpMode op_mode, FileError error);
     void ShowFetchError(FetchError error);
+
+    static int wxCALLBACK CompareFileListItems(wxIntPtr first_id, wxIntPtr second_id, wxIntPtr sort_data);
 };
 
 #endif // MR_CONTROL_DIALOG_H

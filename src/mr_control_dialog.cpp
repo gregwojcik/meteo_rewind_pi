@@ -1,5 +1,3 @@
-#include <algorithm>
-
 #include <wx/sizer.h>
 #include <wx/statbox.h>
 #include <wx/stattext.h>
@@ -377,6 +375,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_file_list->Bind(wxEVT_LIST_ITEM_DESELECTED, &MrControlDialog::OnFileSelectionChanged, this);
     m_file_list->Bind(wxEVT_LIST_ITEM_CHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_ITEM_UNCHECKED, &MrControlDialog::OnFileCheckToggle, this);
+    m_file_list->Bind(wxEVT_LIST_COL_CLICK, &MrControlDialog::OnFileColumnClick, this);
 
     m_btn_process->Bind(wxEVT_BUTTON, &MrControlDialog::OnProcessFiles, this);
     m_btn_export->Bind(wxEVT_BUTTON, &MrControlDialog::OnExportTracks, this);
@@ -483,6 +482,16 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
     ToggleTrackActions();
     ResetVisSelections();
     ToggleVisSection(false);
+}
+
+void MrControlDialog::OnFileColumnClick(wxListEvent& event)
+{
+    const int col = event.GetColumn();
+    const bool is_asc = m_file_list->GetUpdatedAscendingSortIndicator(col);
+
+    // show visual sort indicator and update sort order
+    m_file_list->ShowSortIndicator(col, is_asc);
+    UpdateFileListSort();
 }
 
 void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
@@ -672,6 +681,7 @@ void MrControlDialog::OnFileListChanged()
     // rebuild controls derived from the current file list
     UpdateFileListContent();
     UpdateFileListHeight();
+    UpdateFileListSort();
     UpdateTracksSummary();
     UpdateDateRange();
     ToggleProcessButton();
@@ -805,6 +815,14 @@ void MrControlDialog::UpdateFileListHeight()
     }
 
     m_file_list->SetMinSize(wxSize(-1, list_height));
+}
+
+void MrControlDialog::UpdateFileListSort()
+{
+    // get current sort indicator; if no sort is set, return early
+    if (m_file_list->GetSortIndicator() < 0) return;
+
+    m_file_list->SortItems(&MrControlDialog::CompareFileListItems, reinterpret_cast<wxIntPtr>(this));
 }
 
 void MrControlDialog::UpdateTracksSummary()
@@ -1118,4 +1136,53 @@ void MrControlDialog::ShowFetchError(FetchError error)
     }
 
     wxMessageBox(msg, title, wxOK | icon, this);
+}
+
+int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr second_id, wxIntPtr sort_data)
+{
+    const auto* dialog = reinterpret_cast<const MrControlDialog*>(sort_data);
+    const auto& entries = dialog->m_model.GetFiles().entries;
+
+    const FileEntry* first_ptr = nullptr;
+    const FileEntry* second_ptr = nullptr;
+
+    // find file entries with given ids
+    for (const auto& entry : entries) {
+        if (entry.id == static_cast<int>(first_id)) first_ptr = &entry;
+        if (entry.id == static_cast<int>(second_id)) second_ptr = &entry;
+        if (first_ptr && second_ptr) break;
+    }
+
+    const auto& first = *first_ptr;
+    const auto& second = *second_ptr;
+
+    // compare entries based on set sort indicator (0 - filename, 1 - start time, 2 - end time)
+    int result = 0;
+    switch (dialog->m_file_list->GetSortIndicator()) {
+
+        case 0: {
+            const wxFileName first_path(wxString::FromUTF8(first.filepath.c_str()));
+            const wxFileName second_path(wxString::FromUTF8(second.filepath.c_str()));
+            result = first_path.GetFullName().CmpNoCase(second_path.GetFullName());
+            break;
+        }
+
+        case 1:
+            result = (first.stats.time_min > second.stats.time_min)
+                   - (first.stats.time_min < second.stats.time_min);
+            break;
+
+        case 2:
+            result = (first.stats.time_max > second.stats.time_max)
+                   - (first.stats.time_max < second.stats.time_max);
+            break;
+    }
+
+    // handle equal values (smaller file id wins)
+    if (result == 0) {
+        result = (first.id > second.id) - (first.id < second.id);
+    }
+
+    // return result based on sort type (asc/desc)
+    return dialog->m_file_list->IsAscendingSortIndicator() ? result : -result;
 }

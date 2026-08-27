@@ -424,6 +424,12 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
 {
     if (!m_plugin) return;
 
+    // set label while file dialog is active
+    const wxString import_label = m_btn_add_file->GetLabel();
+    m_btn_add_file->SetLabel(wxT("Selecting..."));
+    m_btn_add_file->Refresh();
+    m_btn_add_file->Update();
+
     wxFileDialog dlg(
         this,
         wxT("Select GPX File"),
@@ -432,14 +438,18 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
         wxT("GPX Files (*.gpx)|*.gpx|All Files (*.*)|*.*"),
         wxFD_OPEN | wxFD_FILE_MUST_EXIST);
 
-    if (dlg.ShowModal() != wxID_OK) return;
+    // if file dialog canceled, reset label to default and return early
+    if (dlg.ShowModal() != wxID_OK) {
+        m_btn_add_file->SetLabel(import_label);
+        return;
+    }
 
     // request file adding from controller; read error
     const FileError error = m_plugin->AddFile(dlg.GetPath());
+    if (error == FileError::OK) return;
 
-    if (error != FileError::OK) {
-        ShowFileOpError(FileOpMode::Parse, error);
-    }
+    m_btn_add_file->SetLabel(import_label);
+    ShowFileOpError(FileOpMode::Parse, error);
 }
 
 void MrControlDialog::OnRemoveFile(wxCommandEvent& event)
@@ -526,7 +536,7 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
 
     // set label while file dialog is active
     const wxString export_label = m_btn_export->GetLabel();
-    m_btn_export->SetLabel(wxT("Exporting..."));
+    m_btn_export->SetLabel(wxT("Selecting..."));
     m_btn_export->Refresh();
     m_btn_export->Update();
 
@@ -539,7 +549,7 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
         wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
 
     // if file dialog canceled, reset label to default and return early
-    if (dlg.ShowModal() == wxID_CANCEL) {
+    if (dlg.ShowModal() != wxID_OK) {
         m_btn_export->SetLabel(export_label);
         return;
     }

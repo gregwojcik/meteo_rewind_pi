@@ -11,6 +11,7 @@
 #include <wx/dateevt.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
+#include <wx/wupdlock.h>
 
 #ifdef __WXMSW__
 #include <wx/msw/wrapwin.h>
@@ -26,6 +27,11 @@
 
 namespace {
 
+/* Constants for file list */
+constexpr int FILE_LIST_MIN_ROWS = 3;
+constexpr int FILE_LIST_MIN_HEIGHT = 120;
+
+/* Custom ComboBox for parameter selection */
 #ifdef __WXMSW__
 class MrParamComboBox : public wxBitmapComboBox {
 public:
@@ -119,9 +125,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         file_sizer->Add(file_btn_row, 0, wxALL, 6);
     }
 
-    // `File list`, scrollable, fixed size (maybe to change later)
+    // `File list`, resizes to fit up to 10 rows
     {
-        m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxSize(-1, 120), wxLC_REPORT | wxLC_SINGLE_SEL);
+        m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxSize(-1, FILE_LIST_MIN_HEIGHT), wxLC_REPORT | wxLC_SINGLE_SEL);
         m_file_list->EnableCheckBoxes(true);
 
         m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 170);
@@ -661,8 +667,12 @@ void MrControlDialog::OnInfo(wxCommandEvent& event)
 
 void MrControlDialog::OnFileListChanged()
 {
+    // locks file list while rebuilding content to avoid flickering
+    wxWindowUpdateLocker update_lock(m_file_list);
+
     // rebuild controls derived from the current file list
-    UpdateFileList();
+    UpdateFileListContent();
+    UpdateFileListHeight();
     UpdateTracksSummary();
     UpdateDateRange();
     ToggleProcessButton();
@@ -675,6 +685,7 @@ void MrControlDialog::OnFileListChanged()
     // show or hide Add button based on file count limit
     m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
     GetSizer()->Layout();
+    GetSizer()->Fit(this);
 }
 
 void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
@@ -762,7 +773,7 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
 
 /* Helpers */
 
-void MrControlDialog::UpdateFileList()
+void MrControlDialog::UpdateFileListContent()
 {
     // remove all previous items from file list
     m_file_list->DeleteAllItems();
@@ -781,6 +792,21 @@ void MrControlDialog::UpdateFileList()
         m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.stats.time_max, "%d-%m-%Y").c_str()));
         m_file_list->SetItem(idx, 3, wxString::Format(wxT("%d"), entry.stats.pt_count));
     }
+}
+
+void MrControlDialog::UpdateFileListHeight()
+{
+    const int extra_rows = m_file_list->GetItemCount() - FILE_LIST_MIN_ROWS;
+    int list_height = FILE_LIST_MIN_HEIGHT;
+
+    if (extra_rows > 0) {
+        wxRect row_rect;
+        if (m_file_list->GetItemRect(0, row_rect)) {
+            list_height += extra_rows * row_rect.GetHeight();
+        }
+    }
+
+    m_file_list->SetMinSize(wxSize(-1, list_height));
 }
 
 void MrControlDialog::UpdateTracksSummary()

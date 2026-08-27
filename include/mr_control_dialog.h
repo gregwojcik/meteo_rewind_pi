@@ -131,7 +131,8 @@ private:
     /*            UI Update Helpers             */
     /* **************************************** */
 
-    void UpdateFileList();
+    void UpdateFileListContent();
+    void UpdateFileListHeight();
     void UpdateTracksSummary();
     void UpdateDateRange();
 

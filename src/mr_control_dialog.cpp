@@ -69,7 +69,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_file_list(nullptr),
       m_btn_add_file(nullptr),
       m_btn_remove_file(nullptr),
-      m_txt_tracks_summary(nullptr),
+      m_files_summary(nullptr),
       m_date_from(nullptr),
       m_date_to(nullptr),
       m_btn_process(nullptr),
@@ -129,19 +129,19 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_file_list->EnableCheckBoxes(true);
 
         m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 190);
-        m_file_list->InsertColumn(1, wxT("Start Time UTC"), wxLIST_FORMAT_LEFT, 155);
-        m_file_list->InsertColumn(2, wxT("End Time UTC"), wxLIST_FORMAT_LEFT, 155);
+        m_file_list->InsertColumn(1, wxT("Start Time (UTC)"), wxLIST_FORMAT_LEFT, 155);
+        m_file_list->InsertColumn(2, wxT("End Time (UTC)"), wxLIST_FORMAT_LEFT, 155);
 
         file_sizer->Add(m_file_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
-    // `Tracks Summary`, read-only text box, shows aggregated scan info from checked files
+    // `Tracks Summary`, shows aggregated scan info from checked files
     {
         wxStaticBoxSizer* summary_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Tracks Summary"));
 
-        m_txt_tracks_summary = new wxTextCtrl(data_page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 56), wxTE_MULTILINE | wxTE_READONLY | wxTE_NO_VSCROLL);
+        m_files_summary = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
         
-        summary_sizer->Add(m_txt_tracks_summary, 0, wxEXPAND | wxALL, 6);
+        summary_sizer->Add(m_files_summary, 0, wxEXPAND | wxALL, 6);
         file_sizer->Add(summary_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
@@ -346,6 +346,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     main_sizer->Add(notebook, 1, wxEXPAND | wxALL, 10);
 
+    // set section header fonts
     wxFont section_font = file_sizer->GetStaticBox()->GetFont();
     section_font.SetWeight(wxFONTWEIGHT_BOLD);
     file_sizer->GetStaticBox()->SetFont(section_font);
@@ -359,6 +360,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     // toggle visibility of sections at init
     ToggleVisSection(false);
+
+    // update controls on startup
+    UpdateFilesSummary();
 
     SetSizerAndFit(main_sizer);
 
@@ -473,15 +477,16 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
     // update file checked state in controller
     m_plugin->FileCheckToggle(file_id, is_checked);
 
-    // update controls derived from selected input files
-    UpdateTracksSummary();
+    // trigger updates to controls that depends on checked files
+    UpdateFilesSummary();
     UpdateDateRange();
-    ToggleProcessButton();
 
-    // update actions and visualization after invalidating the processed track
+    // toggle state of buttons that depend on checked files
+    ToggleProcessButton();
     ToggleTrackActions();
-    ResetVisSelections();
     ToggleVisSection(false);
+
+    ResetVisSelections();
 }
 
 void MrControlDialog::OnFileColumnClick(wxListEvent& event)
@@ -682,7 +687,7 @@ void MrControlDialog::OnFileListChanged()
     UpdateFileListContent();
     UpdateFileListHeight();
     UpdateFileListSort();
-    UpdateTracksSummary();
+    UpdateFilesSummary();
     UpdateDateRange();
     ToggleProcessButton();
 
@@ -825,25 +830,36 @@ void MrControlDialog::UpdateFileListSort()
     m_file_list->SortItems(&MrControlDialog::CompareFileListItems, reinterpret_cast<wxIntPtr>(this));
 }
 
-void MrControlDialog::UpdateTracksSummary()
+void MrControlDialog::UpdateFilesSummary()
 {
-    // aggregate scan stats from checked files only
-    int total_points   = 0;
+    // get file entries from model
+    const auto& entries = m_model.GetFiles().entries;
+
+    // if no entries, show label and return early
+    if (entries.empty()) {
+        m_files_summary->SetLabel(wxT("No files loaded..."));
+        return;
+    }
+
+    // get stats of all checked files 
+    int files_total = static_cast<int>(entries.size());
+    int files_selected = 0;
+    int pts_loaded = 0;
+    int pts_selected = 0;
     std::time_t range_min = 0;
     std::time_t range_max = 0;
 
-    bool any_checked = false;
-
     // loop over files, look for checked, sum stats and find time ranges
-    for (const auto& entry : m_model.GetFiles().entries) {
+    for (const auto& entry : entries) {
         if (!entry.is_checked) continue;
 
-        any_checked = true;
+        ++files_selected;
 
         const FileParseStats& s = entry.stats;
 
         // sum stats
-        total_points += s.pt_count;
+        pts_loaded += s.pt_raw;
+        pts_selected += s.pt_count;
 
         // find max time range
         if (range_min == 0 || (s.time_min < range_min)) {
@@ -854,23 +870,27 @@ void MrControlDialog::UpdateTracksSummary()
         }
     }
 
-    if (!any_checked) {
-        m_txt_tracks_summary->SetValue(wxT("No files selected..."));
-        return;
+    // create time range string; if no files, show "-"
+    wxString time_range = wxT("-");
+    if (files_selected > 0) {
+        // format time range
+        const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(range_min, "%d.%m.%Y %H:%M").c_str());
+        const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M").c_str());
+        time_range = wxString::Format(wxT("%s - %s"), time_min_str, time_max_str);
     }
 
-    // format time range
-    wxString time_min_str = wxString::FromUTF8(FormatTimestamp(range_min, "%d.%m.%Y %H:%M").c_str());
-    wxString time_max_str = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M").c_str());
-
     // build tracks summary
-    wxString summary = wxString::Format(wxT("Points: %d\nTime range: %s - %s"),
-                                        total_points,
-                                        time_min_str,
-                                        time_max_str);
+    const wxString summary = wxString::Format(
+        wxT("Files: %d selected / %d loaded\n")
+        wxT("Points: %d loaded / %d for processing\n")
+        wxT("Time range (UTC): %s"),
+        files_selected, files_total,
+        pts_loaded, pts_selected,
+        time_range
+    );
 
-    // set tracks summary
-    m_txt_tracks_summary->SetValue(summary);
+    // set files summary
+    m_files_summary->SetLabel(summary);
 }
 
 void MrControlDialog::UpdateDateRange()

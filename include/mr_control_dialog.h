@@ -5,7 +5,6 @@
 
 #include <wx/dialog.h>
 #include <wx/button.h>
-#include <wx/textctrl.h>
 #include <wx/listctrl.h>
 #include <wx/choice.h>
 #include <wx/bmpcbox.h>
@@ -62,7 +61,7 @@ private:
     wxListCtrl*       m_file_list;
     wxButton*         m_btn_add_file;
     wxButton*         m_btn_remove_file;
-    wxTextCtrl*       m_txt_tracks_summary;
+    wxStaticText*     m_files_summary;
     wxDatePickerCtrl* m_date_from;
     wxDatePickerCtrl* m_date_to;
     wxButton*         m_btn_process;
@@ -137,7 +136,7 @@ private:
     void UpdateFileListContent();
     void UpdateFileListHeight();
     void UpdateFileListSort();
-    void UpdateTracksSummary();
+    void UpdateFilesSummary();
     void UpdateDateRange();
 
     void UpdateUnitSelection();

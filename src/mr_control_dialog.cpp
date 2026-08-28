@@ -7,6 +7,7 @@
 #include <wx/filename.h>
 #include <wx/datectrl.h>
 #include <wx/dateevt.h>
+#include <wx/dcmemory.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
 #include <wx/timectrl.h>
@@ -73,7 +74,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_file_list(nullptr),
       m_btn_add_file(nullptr),
       m_btn_remove_file(nullptr),
-      m_files_summary(nullptr),
+      m_txt_files_summary(nullptr),
       m_chk_trim_start(nullptr),
       m_chk_trim_end(nullptr),
       m_date_trim_start(nullptr),
@@ -82,8 +83,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_time_trim_end(nullptr),
       m_btn_trim_reset(nullptr),
       m_btn_process(nullptr),
-      m_btn_export(nullptr),
+      m_bmp_weather_indctr(nullptr),
+      m_txt_weather_status(nullptr),
       m_btn_fetch(nullptr),
+      m_btn_export(nullptr),
       m_choice_scalar1(nullptr),
       m_choice_scalar2(nullptr),
       m_choice_vector(nullptr),
@@ -148,9 +151,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     {
         wxStaticBoxSizer* summary_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Tracks Summary"));
 
-        m_files_summary = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
+        m_txt_files_summary = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
         
-        summary_sizer->Add(m_files_summary, 0, wxEXPAND | wxALL, 6);
+        summary_sizer->Add(m_txt_files_summary, 0, wxEXPAND | wxALL, 6);
         file_sizer->Add(summary_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
@@ -176,7 +179,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
         // time trim time pickers
 #ifdef __WXMSW__
-        const wxSize time_picker_size = FromDIP(wxSize(50, -1));
+        const wxSize time_picker_size = FromDIP(wxSize(55, -1));
 #else
         const wxSize time_picker_size = wxDefaultSize;
 #endif
@@ -226,6 +229,19 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     /* Track Actions */
     wxStaticBoxSizer* api_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("3. Weather && Export"));
+
+    // `Weather Status`, shows weather coverage for processed track
+    {
+        wxBoxSizer* weather_status_row = new wxBoxSizer(wxHORIZONTAL);
+
+        m_bmp_weather_indctr = new wxStaticBitmap(data_page, wxID_ANY, wxBitmap(FromDIP(wxSize(16, 16))));
+        m_txt_weather_status = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
+
+        weather_status_row->Add(m_bmp_weather_indctr, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+        weather_status_row->Add(m_txt_weather_status, 1, wxALIGN_CENTER_VERTICAL);
+
+        api_sizer->Add(weather_status_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
+    }
 
     // `Fetch Data` button, enabled after file processing, triggers data fetching
     {
@@ -420,6 +436,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     // update controls on startup
     UpdateFilesSummary();
     UpdateTrimRange();
+    UpdateWeatherStatus();
 
     SetSizerAndFit(main_sizer);
 
@@ -550,6 +567,7 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
     // trigger updates to controls that depends on checked files
     UpdateFilesSummary();
     UpdateTrimRange();
+    UpdateWeatherStatus();
 
     // toggle state of buttons that depend on checked files
     ToggleProcessButton();
@@ -795,18 +813,20 @@ void MrControlDialog::OnFileListChanged()
     // locks file list while rebuilding content to avoid flickering
     wxWindowUpdateLocker update_lock(m_file_list);
 
-    // rebuild controls derived from the current file list
+    // update controls that depend on file list content
     UpdateFileListContent();
     UpdateFileListHeight();
     UpdateFileListSort();
     UpdateFilesSummary();
     UpdateTrimRange();
-    ToggleProcessButton();
+    UpdateWeatherStatus();
 
-    // update actions and visualization after invalidating the processed track
+    // toggle state of buttons that depend on file list content
+    ToggleProcessButton();
     ToggleTrackActions();
-    ResetVisSelections();
     ToggleVisSection(false);
+
+    ResetVisSelections();
 
     // show or hide Add button based on file count limit
     m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
@@ -846,24 +866,49 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     ToggleTrimControls(m_model.HasCheckedFiles());
     ToggleProcessButton();
 
-    if ((op_mode == FileOpMode::Parse) && (error == FileError::OK)) {
-        OnFileListChanged();
-    }
-    else {
-        ToggleTrackActions();
-    }
+    switch (op_mode) {
 
-    if ((op_mode == FileOpMode::Process) && (error == FileError::OK)) {
-        const bool has_weather = m_model.HasTrackWeather();
-        const bool has_missing = m_model.HasMissingTrackWeather();
+        case FileOpMode::Parse:
+            if (error == FileError::OK) {
+                OnFileListChanged();
+            }
+            else {
+                ToggleTrackActions();
+            }
+            break;
 
-        // update fetch button label if there is any weather date already in model
-        m_btn_fetch->SetLabel((has_weather && has_missing)
-            ? wxT("Get Missing Data")
-            : wxT("Get Weather Data"));
+        case FileOpMode::Process: {
+            ToggleTrackActions();
+            UpdateWeatherStatus();
 
-        ResetVisSelections();
-        ToggleVisSection(has_weather);
+            const bool has_track = !m_model.GetTrack().segments.empty();
+
+            // keep previous track and visualization after processing error
+            if (error != FileError::OK) {
+                if (!has_track) {
+                    m_btn_fetch->SetLabel(wxT("Get Weather Data"));
+                    ResetVisSelections();
+                    ToggleVisSection(false);
+                }
+                break;
+            }
+
+            const bool has_weather = m_model.HasTrackWeather();
+            const bool has_missing = m_model.HasMissingTrackWeather();
+
+            // update fetch button label if there is any weather data already in model
+            m_btn_fetch->SetLabel((has_weather && has_missing)
+                ? wxT("Get Missing Data")
+                : wxT("Get Weather Data"));
+
+            ResetVisSelections();
+            ToggleVisSection(has_weather);
+            break;
+        }
+
+        case FileOpMode::Export:
+            ToggleTrackActions();
+            break;
     }
 
     if (error != FileError::OK) {
@@ -883,6 +928,11 @@ void MrControlDialog::OnFetchStarted()
     ToggleVisSection(false);
 }
 
+void MrControlDialog::OnPointFetched()
+{
+    UpdateWeatherStatus();
+}
+
 void MrControlDialog::OnFetchCompleted(FetchError error)
 {
     ToggleFileControls(true);
@@ -900,6 +950,7 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
     }
 
     ToggleTrackActions();
+    UpdateWeatherStatus();
 
     ShowFetchError(error);
 }
@@ -956,7 +1007,7 @@ void MrControlDialog::UpdateFilesSummary()
 
     // if no entries, show label and return early
     if (entries.empty()) {
-        m_files_summary->SetLabel(wxT("No files loaded..."));
+        m_txt_files_summary->SetLabel(wxT("No files loaded..."));
         return;
     }
 
@@ -1009,7 +1060,7 @@ void MrControlDialog::UpdateFilesSummary()
     );
 
     // set files summary
-    m_files_summary->SetLabel(summary);
+    m_txt_files_summary->SetLabel(summary);
 }
 
 void MrControlDialog::UpdateTrimRange()
@@ -1090,6 +1141,61 @@ void MrControlDialog::UpdateTrimRange()
     m_time_trim_end->SetTime(dt_end.GetHour(), dt_end.GetMinute(), 0);
 
     ToggleTrimControls(true);
+}
+
+void MrControlDialog::UpdateWeatherStatus()
+{
+    const auto& track = m_model.GetTrack();
+    const int total = static_cast<int>(track.sampled_points.size());
+    wxColour indctr_color;
+
+    // gray = no track
+    if (total == 0) {
+        indctr_color = wxColour(128, 128, 128);
+        m_txt_weather_status->SetLabel(wxT("Coverage: No processed track..."));
+    }
+    else {
+        int fetched = 0;
+        const auto& weather = m_model.GetWeather();
+
+        // check how many sampled points has data in model
+        for (const auto& index : track.sampled_points) {
+            const auto& point = track.segments[index.segment_idx].points[index.point_idx];
+            if (weather.Find(point)) fetched++;
+        }
+
+        // red = no fetched pts
+        if (fetched == 0) {
+            indctr_color = wxColour(255, 0, 0);
+            m_txt_weather_status->SetLabel(wxString::Format(
+                wxT("Coverage: None (%d / %d points)"), fetched, total));
+        }
+        // yellow = partial fetch
+        else if (fetched < total) {
+            indctr_color = wxColour(220, 160, 0);
+            m_txt_weather_status->SetLabel(wxString::Format(
+                wxT("Coverage: Partial (%d / %d points)"), fetched, total));
+        }
+        // green = all points fetched
+        else {
+            indctr_color = wxColour(0, 160, 0);
+            m_txt_weather_status->SetLabel(wxString::Format(
+                wxT("Coverage: Complete (%d / %d points)"), fetched, total));
+        }
+    }
+
+    // draw bitmap dot for weather coverage
+    const wxSize indctr_size = FromDIP(wxSize(16, 16));
+    wxBitmap indctr_bitmap(indctr_size);
+    wxMemoryDC dc(indctr_bitmap);
+    dc.SetBackground(wxBrush(m_bmp_weather_indctr->GetParent()->GetBackgroundColour()));
+    dc.Clear();
+    dc.SetPen(*wxTRANSPARENT_PEN);
+    dc.SetBrush(wxBrush(indctr_color));
+    dc.DrawEllipse(1, 1, indctr_size.x - 2, indctr_size.y - 2);
+    dc.SelectObject(wxNullBitmap);
+
+    m_bmp_weather_indctr->SetBitmap(indctr_bitmap);
 }
 
 /* Updates selection in all unit choices; used on init and on preset change. */

@@ -677,6 +677,8 @@ void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
         return;
     }
 
+    m_control_dialog->OnPointFetched();
+    
     RequestRefresh(m_parent_window);
 }
 

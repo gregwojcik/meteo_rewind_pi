@@ -9,6 +9,7 @@
 #include <wx/choice.h>
 #include <wx/bmpcbox.h>
 #include <wx/checkbox.h>
+#include <wx/statbmp.h>
 #include <wx/stattext.h>
 #include <wx/string.h>
 #include <wx/datectrl.h>
@@ -39,6 +40,7 @@ public:
     void OnFileOpStarted(FileOpMode op_mode);
     void OnFileOpCompleted(FileOpMode op_mode, FileError error);
     void OnFetchStarted();
+    void OnPointFetched();
     void OnFetchCompleted(FetchError error);
 
 private:
@@ -62,7 +64,7 @@ private:
     wxListCtrl*       m_file_list;
     wxButton*         m_btn_add_file;
     wxButton*         m_btn_remove_file;
-    wxStaticText*     m_files_summary;
+    wxStaticText*     m_txt_files_summary;
     wxCheckBox*       m_chk_trim_start;
     wxCheckBox*       m_chk_trim_end;
     wxDatePickerCtrl* m_date_trim_start;
@@ -71,6 +73,8 @@ private:
     wxTimePickerCtrl* m_time_trim_end;
     wxButton*         m_btn_trim_reset;
     wxButton*         m_btn_process;
+    wxStaticBitmap*   m_bmp_weather_indctr;
+    wxStaticText*     m_txt_weather_status;
     wxButton*         m_btn_fetch;
     wxButton*         m_btn_export;
 
@@ -150,6 +154,7 @@ private:
     void UpdateFileListSort();
     void UpdateFilesSummary();
     void UpdateTrimRange();
+    void UpdateWeatherStatus();
 
     void UpdateUnitSelection();
 

@@ -403,8 +403,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     // behavior options
     wxStaticBoxSizer* behavior_sizer = new wxStaticBoxSizer(wxVERTICAL, settings_page, wxT("Behavior"));
     {
-        m_chk_open_vis_after_fetch = new wxCheckBox(
-            settings_page, wxID_ANY, wxT("Open \"Visualization\" page after weather download completes."));
+        m_chk_open_vis_after_fetch = new wxCheckBox(settings_page, wxID_ANY, wxT("Open \"Visualization\" page after weather fetch completes."));
         m_chk_open_vis_after_fetch->SetValue(m_settings.GetOpenVisAfterFetch());
 
         behavior_sizer->Add(m_chk_open_vis_after_fetch, 0, wxALL, 6);
@@ -1018,7 +1017,7 @@ void MrControlDialog::UpdateFileListHeight()
         }
     }
 
-    m_file_list->SetMinSize(wxSize(-1, list_height));
+    m_file_list->SetMinSize(wxSize(m_file_list->GetSize().GetWidth(), list_height));
 }
 
 void MrControlDialog::UpdateFileListSort()

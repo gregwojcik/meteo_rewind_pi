@@ -110,12 +110,12 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
 
     /* ************************* */
-    /* TAB 1 - Data & Fetch      */
+    /* TAB 1 - Tracks & Weather  */
     /* ************************* */
     wxBoxSizer* data_sizer = new wxBoxSizer(wxVERTICAL);
 
     /* Files */
-    wxStaticBoxSizer* file_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Track Files"));
+    wxStaticBoxSizer* file_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("1. Track Files"));
 
     // `Add` and `Remove` buttons row
     {
@@ -155,7 +155,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     }
 
     /* Processing */
-    wxStaticBoxSizer* process_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Track Processing"));
+    wxStaticBoxSizer* process_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("2. Track Processing"));
 
     // `Time Trim Range`, optional start and end boundaries in UTC
     {
@@ -216,25 +216,16 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         ToggleTrimControls(false);
     }
 
-    // `Process Files` button, parses checked files and triggers sampling
+    // `Process Selected Files` button, parses checked files and triggers sampling
     {
-        m_btn_process = new wxButton(data_page, wxID_ANY, wxT("Process Files"));
+        m_btn_process = new wxButton(data_page, wxID_ANY, wxT("Process Selected Files"));
         m_btn_process->Enable(false);
 
         process_sizer->Add(m_btn_process, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
-    // `Export Tracks` button, exports processed track to a GPX file
-    {
-        m_btn_export = new wxButton(data_page, wxID_ANY, wxT("Export to GPX"));
-        m_btn_export->Enable(false);
-
-        process_sizer->Add(m_btn_export, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
-    }
-
-
-    /* API */
-    wxStaticBoxSizer* api_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Weather Data"));
+    /* Track Actions */
+    wxStaticBoxSizer* api_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("3. Weather && Export"));
 
     // `Fetch Data` button, enabled after file processing, triggers data fetching
     {
@@ -242,6 +233,14 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_btn_fetch->Enable(false);
 
         api_sizer->Add(m_btn_fetch, 0, wxEXPAND | wxALL, 6);
+    }
+
+    // `Export Tracks` button, exports processed track to a GPX file
+    {
+        m_btn_export = new wxButton(data_page, wxID_ANY, wxT("Export Track to GPX..."));
+        m_btn_export->Enable(false);
+
+        api_sizer->Add(m_btn_export, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
     data_sizer->Add(file_sizer, 0, wxEXPAND | wxALL, 10);
@@ -396,7 +395,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     /* ************************* */
     /*          Layout           */
     /* ************************* */
-    notebook->AddPage(data_page, wxT(" Data && Fetch "), true);
+    notebook->AddPage(data_page, wxT(" Tracks && Weather "), true);
     notebook->AddPage(vis_page, wxT(" Visualization "));
     notebook->AddPage(settings_page, wxT(" Settings "));
 
@@ -839,9 +838,9 @@ void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
 void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 {
     // return default labels
-    m_btn_add_file->SetLabel(wxT("(+) Add File"));
-    m_btn_process->SetLabel(wxT("Process Files"));
-    m_btn_export->SetLabel(wxT("Export to GPX"));
+    m_btn_add_file->SetLabel(wxT("(+) Add File..."));
+    m_btn_process->SetLabel(wxT("Process Selected Files"));
+    m_btn_export->SetLabel(wxT("Export Track to GPX..."));
 
     ToggleFileControls(true);
     ToggleTrimControls(m_model.HasCheckedFiles());

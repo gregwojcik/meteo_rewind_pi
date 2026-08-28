@@ -58,7 +58,7 @@ private:
     /*              UI Components               */
     /* **************************************** */
 
-    // Page 1 - Data & Fetch
+    // Page 1 - Tracks & Weather
     wxListCtrl*       m_file_list;
     wxButton*         m_btn_add_file;
     wxButton*         m_btn_remove_file;

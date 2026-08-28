@@ -404,7 +404,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     wxStaticBoxSizer* behavior_sizer = new wxStaticBoxSizer(wxVERTICAL, settings_page, wxT("Behavior"));
     {
         m_chk_open_vis_after_fetch = new wxCheckBox(
-            settings_page, wxID_ANY, wxT("Open Visualization after weather download completes"));
+            settings_page, wxID_ANY, wxT("Open \"Visualization\" page after weather download completes."));
         m_chk_open_vis_after_fetch->SetValue(m_settings.GetOpenVisAfterFetch());
 
         behavior_sizer->Add(m_chk_open_vis_after_fetch, 0, wxALL, 6);

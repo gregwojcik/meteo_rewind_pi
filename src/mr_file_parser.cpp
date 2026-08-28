@@ -611,7 +611,7 @@ int MrFileParser::TrimPointsByTime(std::vector<Point>& points, std::time_t trim_
     int size_before = (int)points.size();
 
     auto is_outside_range = [&](const Point& pt) {
-        if ((pt.timestamp < trim_min) || (pt.timestamp > trim_max)) {
+        if ((pt.timestamp < trim_min) || (pt.timestamp >= trim_max)) {
             return true;
         }
         return false;

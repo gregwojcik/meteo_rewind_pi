@@ -12,6 +12,7 @@
 #include <wx/stattext.h>
 #include <wx/string.h>
 #include <wx/datectrl.h>
+#include <wx/timectrl.h>
 
 class meteo_rewind_pi;
 class MrModel;
@@ -62,8 +63,13 @@ private:
     wxButton*         m_btn_add_file;
     wxButton*         m_btn_remove_file;
     wxStaticText*     m_files_summary;
-    wxDatePickerCtrl* m_date_from;
-    wxDatePickerCtrl* m_date_to;
+    wxCheckBox*       m_chk_trim_start;
+    wxCheckBox*       m_chk_trim_end;
+    wxDatePickerCtrl* m_date_trim_start;
+    wxDatePickerCtrl* m_date_trim_end;
+    wxTimePickerCtrl* m_time_trim_start;
+    wxTimePickerCtrl* m_time_trim_end;
+    wxButton*         m_btn_trim_reset;
     wxButton*         m_btn_process;
     wxButton*         m_btn_fetch;
     wxButton*         m_btn_export;
@@ -107,6 +113,12 @@ private:
     // Handles file list column click, updates sorting
     void OnFileColumnClick(wxListEvent& event);
 
+    // Handles trim boundary toggle, enables or disables corresponding controls
+    void OnTrimToggle(wxCommandEvent& event);
+
+    // Handles trim range reset, restores range from checked files
+    void OnTrimReset(wxCommandEvent& event);
+
     // Handles `Process` button, triggers GPX parsing and processing in controller
     void OnProcessFiles(wxCommandEvent& event);
 
@@ -137,12 +149,13 @@ private:
     void UpdateFileListHeight();
     void UpdateFileListSort();
     void UpdateFilesSummary();
-    void UpdateDateRange();
+    void UpdateTrimRange();
 
     void UpdateUnitSelection();
 
     void ToggleFileControls(bool state);
-    void ToggleProcessButton();
+    void ToggleTrimControls(bool state);
+    void ToggleProcessButton(bool state = true);
     void ToggleTrackActions(bool state = true);
     void ToggleVisSection(bool state);
 

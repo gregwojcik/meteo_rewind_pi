@@ -26,7 +26,7 @@ public:
     bool TryParse(wxEvtHandler* owner, std::string file_path);
 
     // Tries to process checked files in the worker thread
-    bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min = 0, std::time_t trim_max = 0);
+    bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min, std::time_t trim_max);
 
     // Tries to export processed track in the worker thread
     bool TryExport(wxEvtHandler* owner, const Track& track, const Weather& weather, std::string file_path);
@@ -85,7 +85,7 @@ private:
     // Remove points with duplicated timestamps, returns number of points removed
     int DeduplicatePoints(std::vector<Point>& points);
 
-    // Remove points outside of specified time range, returns number of points removed
+    // Remove points outside of specified [start, end) time range, returns number of points removed
     int TrimPointsByTime(std::vector<Point>& points, std::time_t trim_min, std::time_t trim_max);
 
     // Split list of points into segments by specified time and distance, returns number of points removed

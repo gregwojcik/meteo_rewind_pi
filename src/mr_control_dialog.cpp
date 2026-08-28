@@ -9,10 +9,14 @@
 #include <wx/dateevt.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
+#include <wx/timectrl.h>
 #include <wx/wupdlock.h>
+
+#include <limits>
 
 #ifdef __WXMSW__
 #include <wx/msw/wrapwin.h>
+#include <commctrl.h>
 #endif
 
 #include "meteo_rewind_pi.h"
@@ -70,8 +74,13 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_btn_add_file(nullptr),
       m_btn_remove_file(nullptr),
       m_files_summary(nullptr),
-      m_date_from(nullptr),
-      m_date_to(nullptr),
+      m_chk_trim_start(nullptr),
+      m_chk_trim_end(nullptr),
+      m_date_trim_start(nullptr),
+      m_date_trim_end(nullptr),
+      m_time_trim_start(nullptr),
+      m_time_trim_end(nullptr),
+      m_btn_trim_reset(nullptr),
       m_btn_process(nullptr),
       m_btn_export(nullptr),
       m_btn_fetch(nullptr),
@@ -145,20 +154,66 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         file_sizer->Add(summary_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
-    // `Analysis range` date pickers row
+    /* Processing */
+    wxStaticBoxSizer* process_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Track Processing"));
+
+    // `Time Trim Range`, optional start and end boundaries in UTC
     {
-        file_sizer->AddSpacer(6);
-        wxBoxSizer* date_row = new wxBoxSizer(wxHORIZONTAL);
+        process_sizer->Add(
+            new wxStaticText(data_page, wxID_ANY, wxT("Time trim range (UTC):")),
+            0, wxLEFT | wxRIGHT | wxTOP, 6);
 
-        date_row->Add(new wxStaticText(data_page, wxID_ANY, wxT("From:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
-        m_date_from = new wxDatePickerCtrl(data_page, wxID_ANY);
-        date_row->Add(m_date_from, 1, wxRIGHT, 12);
+        wxBoxSizer* range_row = new wxBoxSizer(wxHORIZONTAL);
+        wxFlexGridSizer* range_grid = new wxFlexGridSizer(2, 3, 6, 6);
 
-        date_row->Add(new wxStaticText(data_page, wxID_ANY, wxT("To:")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
-        m_date_to = new wxDatePickerCtrl(data_page, wxID_ANY);
-        date_row->Add(m_date_to, 1);
+        // time trim checkboxes
+        m_chk_trim_start = new wxCheckBox(data_page, wxID_ANY, wxT("Start:"));
+        m_chk_trim_end = new wxCheckBox(data_page, wxID_ANY, wxT("End:"));
 
-        file_sizer->Add(date_row, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);
+        // time trim calendars
+        m_date_trim_start = new wxDatePickerCtrl(data_page, wxID_ANY, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DROPDOWN | wxDP_SHOWCENTURY);
+        m_date_trim_end = new wxDatePickerCtrl(data_page, wxID_ANY, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DROPDOWN | wxDP_SHOWCENTURY);
+
+        // time trim time pickers
+#ifdef __WXMSW__
+        const wxSize time_picker_size = FromDIP(wxSize(50, -1));
+#else
+        const wxSize time_picker_size = wxDefaultSize;
+#endif
+        m_time_trim_start = new wxTimePickerCtrl(data_page, wxID_ANY, wxDefaultDateTime, wxDefaultPosition, time_picker_size);
+        m_time_trim_end = new wxTimePickerCtrl(data_page, wxID_ANY, wxDefaultDateTime, wxDefaultPosition, time_picker_size);
+
+        // time trim reset button
+        m_btn_trim_reset = new wxButton(data_page, wxID_ANY, wxT("Reset Range"));
+
+        // disable "Today" section in calendars
+#ifdef __WXMSW__
+        const LRESULT start_calendar_style = ::SendMessage(static_cast<HWND>(m_date_trim_start->GetHandle()), DTM_GETMCSTYLE, 0, 0);
+        ::SendMessage(static_cast<HWND>(m_date_trim_start->GetHandle()), DTM_SETMCSTYLE, 0,
+            start_calendar_style | MCS_NOTODAY);
+
+        const LRESULT end_calendar_style = ::SendMessage(static_cast<HWND>(m_date_trim_end->GetHandle()), DTM_GETMCSTYLE, 0, 0);
+        ::SendMessage(static_cast<HWND>(m_date_trim_end->GetHandle()), DTM_SETMCSTYLE, 0,
+            end_calendar_style | MCS_NOTODAY);
+#endif
+
+        // add and align controls in grid
+        range_grid->Add(m_chk_trim_start, 0, wxALIGN_CENTER_VERTICAL);
+        range_grid->Add(m_date_trim_start, 0, wxALIGN_CENTER_VERTICAL);
+        range_grid->Add(m_time_trim_start, 0, wxALIGN_CENTER_VERTICAL);
+        range_grid->Add(m_chk_trim_end, 0, wxALIGN_CENTER_VERTICAL);
+        range_grid->Add(m_date_trim_end, 0, wxALIGN_CENTER_VERTICAL);
+        range_grid->Add(m_time_trim_end, 0, wxALIGN_CENTER_VERTICAL);
+
+        range_row->Add(range_grid, 0, wxALIGN_CENTER_VERTICAL);
+        range_row->AddStretchSpacer(1);
+
+        range_row->Add(m_btn_trim_reset, 0, wxALIGN_CENTER_VERTICAL);
+        range_row->AddStretchSpacer(1);
+
+        process_sizer->Add(range_row, 0, wxEXPAND | wxALL, 6);
+
+        ToggleTrimControls(false);
     }
 
     // `Process Files` button, parses checked files and triggers sampling
@@ -166,7 +221,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_btn_process = new wxButton(data_page, wxID_ANY, wxT("Process Files"));
         m_btn_process->Enable(false);
 
-        file_sizer->Add(m_btn_process, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
+        process_sizer->Add(m_btn_process, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
     // `Export Tracks` button, exports processed track to a GPX file
@@ -174,7 +229,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_btn_export = new wxButton(data_page, wxID_ANY, wxT("Export to GPX"));
         m_btn_export->Enable(false);
 
-        file_sizer->Add(m_btn_export, 0, wxEXPAND | wxALL, 6);
+        process_sizer->Add(m_btn_export, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
 
@@ -190,6 +245,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     }
 
     data_sizer->Add(file_sizer, 0, wxEXPAND | wxALL, 10);
+    data_sizer->Add(process_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
     data_sizer->Add(api_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
     data_page->SetSizer(data_sizer);
 
@@ -350,6 +406,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     wxFont section_font = file_sizer->GetStaticBox()->GetFont();
     section_font.SetWeight(wxFONTWEIGHT_BOLD);
     file_sizer->GetStaticBox()->SetFont(section_font);
+    process_sizer->GetStaticBox()->SetFont(section_font);
     api_sizer->GetStaticBox()->SetFont(section_font);
     layers_sizer->GetStaticBox()->SetFont(section_font);
     units_sizer->GetStaticBox()->SetFont(section_font);
@@ -363,6 +420,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     // update controls on startup
     UpdateFilesSummary();
+    UpdateTrimRange();
 
     SetSizerAndFit(main_sizer);
 
@@ -381,6 +439,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_file_list->Bind(wxEVT_LIST_ITEM_UNCHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_COL_CLICK, &MrControlDialog::OnFileColumnClick, this);
 
+    m_chk_trim_start->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
+    m_chk_trim_end->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
+    m_btn_trim_reset->Bind(wxEVT_BUTTON, &MrControlDialog::OnTrimReset, this);
     m_btn_process->Bind(wxEVT_BUTTON, &MrControlDialog::OnProcessFiles, this);
     m_btn_export->Bind(wxEVT_BUTTON, &MrControlDialog::OnExportTracks, this);
 
@@ -489,7 +550,7 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
 
     // trigger updates to controls that depends on checked files
     UpdateFilesSummary();
-    UpdateDateRange();
+    UpdateTrimRange();
 
     // toggle state of buttons that depend on checked files
     ToggleProcessButton();
@@ -509,22 +570,64 @@ void MrControlDialog::OnFileColumnClick(wxListEvent& event)
     UpdateFileListSort();
 }
 
+void MrControlDialog::OnTrimToggle(wxCommandEvent&)
+{
+    ToggleTrimControls(true);
+}
+
+void MrControlDialog::OnTrimReset(wxCommandEvent&)
+{
+    UpdateTrimRange();
+}
+
 void MrControlDialog::OnProcessFiles(wxCommandEvent& event)
 {
     if (!m_plugin) return;
 
-    // read date range from pickers and pass to trim fields before parsing
-    wxDateTime dt_from = m_date_from->GetValue();
-    wxDateTime dt_to   = m_date_to->GetValue();
+    /* Determine trim range */
 
-    // trim_max covers the full selected day (end of day = 23:59:59)
-    dt_to.SetHour(23); dt_to.SetMinute(59); dt_to.SetSecond(59);
+    // read date and time from controls
+    wxDateTime date_start = m_date_trim_start->GetValue();
+    wxDateTime date_end = m_date_trim_end->GetValue();
+    wxDateTime time_start = m_time_trim_start->GetValue();
+    wxDateTime time_end = m_time_trim_end->GetValue();
 
-    const std::time_t t_min = dt_from.IsValid() ? (std::time_t)dt_from.GetTicks() : 0;
-    const std::time_t t_max = dt_to.IsValid() ? (std::time_t)dt_to.GetTicks() : 0;
+    // unchecked boundaries remain open
+    std::time_t trim_start = 0;
+    std::time_t trim_end = std::numeric_limits<std::time_t>::max();
 
-    // request file processing from controller; read error
-    const FileError error = m_plugin->ProcessFiles(t_min, t_max);
+    // combine enabled date and time boundaries in UTC
+    if (m_chk_trim_start->GetValue()) {
+        date_start.SetHour(time_start.GetHour())
+                  .SetMinute(time_start.GetMinute())
+                  .SetSecond(0)
+                  .SetMillisecond(0);
+        date_start.MakeFromUTC();
+        trim_start = static_cast<std::time_t>(date_start.GetTicks());
+    }
+
+    if (m_chk_trim_end->GetValue()) {
+        date_end.SetHour(time_end.GetHour())
+                .SetMinute(time_end.GetMinute())
+                .SetSecond(0)
+                .SetMillisecond(0);
+        date_end.MakeFromUTC();
+        trim_end = static_cast<std::time_t>(date_end.GetTicks());
+    }
+
+    // if time trim range is invalid, show warning and return early
+    if (trim_start >= trim_end) {
+        wxMessageBox(
+            wxT("Start time must be earlier than end time."),
+            wxT("Invalid Time Trim Range"),
+            wxOK | wxICON_WARNING,
+            this);
+        return;
+    }
+
+    /* Run processing */
+
+    const FileError error = m_plugin->ProcessFiles(trim_start, trim_end);
     if (error == FileError::OK) return;
 
     ShowFileOpError(FileOpMode::Process, error);
@@ -698,7 +801,7 @@ void MrControlDialog::OnFileListChanged()
     UpdateFileListHeight();
     UpdateFileListSort();
     UpdateFilesSummary();
-    UpdateDateRange();
+    UpdateTrimRange();
     ToggleProcessButton();
 
     // update actions and visualization after invalidating the processed track
@@ -715,6 +818,8 @@ void MrControlDialog::OnFileListChanged()
 void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
 {
     ToggleFileControls(false);
+    ToggleTrimControls(false);
+    ToggleProcessButton(false);
     ToggleTrackActions(false);
 
     if (op_mode == FileOpMode::Parse) {
@@ -739,6 +844,8 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     m_btn_export->SetLabel(wxT("Export to GPX"));
 
     ToggleFileControls(true);
+    ToggleTrimControls(m_model.HasCheckedFiles());
+    ToggleProcessButton();
 
     if ((op_mode == FileOpMode::Parse) && (error == FileError::OK)) {
         OnFileListChanged();
@@ -769,16 +876,19 @@ void MrControlDialog::OnFetchStarted()
 {
     ResetVisSelections();
     ToggleFileControls(false);
+    ToggleTrimControls(false);
+    ToggleProcessButton(false);
     ToggleTrackActions(false);
     m_btn_fetch->SetLabel(wxT("Cancel"));
     m_btn_fetch->Enable(true);
-    m_btn_process->Enable(false);
     ToggleVisSection(false);
 }
 
 void MrControlDialog::OnFetchCompleted(FetchError error)
 {
     ToggleFileControls(true);
+    ToggleTrimControls(m_model.HasCheckedFiles());
+    ToggleProcessButton();
     ToggleVisSection(m_model.HasTrackWeather());
     BuildScalarChoices();
     BuildVectorChoices();
@@ -903,29 +1013,84 @@ void MrControlDialog::UpdateFilesSummary()
     m_files_summary->SetLabel(summary);
 }
 
-void MrControlDialog::UpdateDateRange()
+void MrControlDialog::UpdateTrimRange()
 {
-    // find min/max time across all checked files and reset date pickers
+    // find time range across all checked files
     std::time_t range_min = 0;
     std::time_t range_max = 0;
+    bool has_range = false;
 
     for (const auto& entry : m_model.GetFiles().entries) {
         if (!entry.is_checked) continue;
 
         const FileParseStats& s = entry.stats;
-        if (range_min == 0 || (s.time_min != 0 && s.time_min < range_min))
+
+        // first checked file entry; set min/max
+        if (!has_range) {
             range_min = s.time_min;
-        if (s.time_max > range_max)
             range_max = s.time_max;
+            has_range = true;
+            continue;
+        }
+
+        // next entries; update min/max
+        if (s.time_min < range_min) range_min = s.time_min;
+        if (s.time_max > range_max) range_max = s.time_max;
     }
 
-    if (range_min == 0) return;
+    // clear and disable trim controls when no files are checked
+    if (!has_range) {
+        m_date_trim_start->SetRange(wxDefaultDateTime, wxDefaultDateTime);
+        m_date_trim_end->SetRange(wxDefaultDateTime, wxDefaultDateTime);
 
-    wxDateTime dt_from((time_t)range_min);
-    wxDateTime dt_to((time_t)range_max);
+#ifdef __WXMSW__
+        // display disabled native date/time pickers as empty
+        ::SendMessage(static_cast<HWND>(m_date_trim_start->GetHandle()), DTM_SETFORMAT, 0, reinterpret_cast<LPARAM>(L"' '"));
+        ::SendMessage(static_cast<HWND>(m_date_trim_end->GetHandle()), DTM_SETFORMAT, 0, reinterpret_cast<LPARAM>(L"' '"));
+        ::SendMessage(static_cast<HWND>(m_time_trim_start->GetHandle()), DTM_SETFORMAT, 0, reinterpret_cast<LPARAM>(L"' '"));
+        ::SendMessage(static_cast<HWND>(m_time_trim_end->GetHandle()), DTM_SETFORMAT, 0, reinterpret_cast<LPARAM>(L"' '"));
+#endif
 
-    m_date_from->SetValue(dt_from);
-    m_date_to->SetValue(dt_to);
+        m_chk_trim_start->SetValue(false);
+        m_chk_trim_end->SetValue(false);
+        m_time_trim_start->SetTime(0, 0, 0);
+        m_time_trim_end->SetTime(0, 0, 0);
+
+        ToggleTrimControls(false);
+        return;
+    }
+
+    wxDateTime dt_start(range_min);
+    wxDateTime dt_end(range_max);
+
+    // display UTC values with minute precision
+    dt_start.MakeUTC();
+    dt_end.MakeUTC();
+    dt_start.SetSecond(0).SetMillisecond(0);
+    dt_end.SetSecond(0).SetMillisecond(0).Add(wxTimeSpan::Minute());
+
+    const wxDateTime date_start = dt_start.GetDateOnly();
+    const wxDateTime date_end = dt_end.GetDateOnly();
+
+#ifdef __WXMSW__
+    // restore date display and show native time pickers without seconds
+    ::SendMessage(static_cast<HWND>(m_date_trim_start->GetHandle()), DTM_SETFORMAT, 0, 0);
+    ::SendMessage(static_cast<HWND>(m_date_trim_end->GetHandle()), DTM_SETFORMAT, 0, 0);
+    ::SendMessage(static_cast<HWND>(m_time_trim_start->GetHandle()), DTM_SETFORMAT, 0, reinterpret_cast<LPARAM>(L"HH':'mm"));
+    ::SendMessage(static_cast<HWND>(m_time_trim_end->GetHandle()), DTM_SETFORMAT, 0, reinterpret_cast<LPARAM>(L"HH':'mm"));
+#endif
+
+    // set calendar range & values
+    m_date_trim_start->SetRange(date_start, date_end);
+    m_date_trim_end->SetRange(date_start, date_end);
+    m_date_trim_start->SetValue(date_start);
+    m_date_trim_end->SetValue(date_end);
+
+    // set time values
+    m_time_trim_start->SetTime(dt_start.GetHour(), dt_start.GetMinute(), 0);
+    m_time_trim_end->SetTime(dt_end.GetHour(), dt_end.GetMinute(), 0);
+
+    ToggleTrimControls(true);
 }
 
 /* Updates selection in all unit choices; used on init and on preset change. */
@@ -944,25 +1109,33 @@ void MrControlDialog::UpdateUnitSelection()
 void MrControlDialog::ToggleFileControls(bool state)
 {
     m_file_list->Enable(state);
-    m_date_from->Enable(state);
-    m_date_to->Enable(state);
     m_btn_add_file->Enable(state);
 
     if (!state) {
         m_btn_remove_file->Enable(false);
-        m_btn_process->Enable(false);
         return;
     }
 
     const long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
     m_btn_remove_file->Enable(idx >= 0);
-
-    ToggleProcessButton();
 }
 
-void MrControlDialog::ToggleProcessButton()
+void MrControlDialog::ToggleTrimControls(bool state)
 {
-    m_btn_process->Enable(m_model.HasCheckedFiles());
+    m_chk_trim_start->Enable(state);
+    m_chk_trim_end->Enable(state);
+
+    m_date_trim_start->Enable(state && m_chk_trim_start->GetValue());
+    m_time_trim_start->Enable(state && m_chk_trim_start->GetValue());
+    m_date_trim_end->Enable(state && m_chk_trim_end->GetValue());
+    m_time_trim_end->Enable(state && m_chk_trim_end->GetValue());
+
+    m_btn_trim_reset->Enable(state);
+}
+
+void MrControlDialog::ToggleProcessButton(bool state)
+{
+    m_btn_process->Enable(state && m_model.HasCheckedFiles());
 }
 
 void MrControlDialog::ToggleTrackActions(bool state)

@@ -71,6 +71,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_model(model),
       m_img_engine(img_engine),
       m_settings(settings),
+      m_notebook(nullptr),
       m_file_list(nullptr),
       m_btn_add_file(nullptr),
       m_btn_remove_file(nullptr),
@@ -99,17 +100,18 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_choice_rain_unit(nullptr),
       m_choice_snow_unit(nullptr),
       m_choice_press_unit(nullptr),
+      m_chk_open_vis_after_fetch(nullptr),
       m_btn_info(nullptr)
 {
 
     /* Main sizer */
     wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
-    wxNotebook* notebook = new wxNotebook(this, wxID_ANY);
+    m_notebook = new wxNotebook(this, wxID_ANY);
 
     /* Pages */
-    wxPanel* data_page = new wxPanel(notebook);
-    wxPanel* vis_page = new wxPanel(notebook);
-    wxPanel* settings_page = new wxPanel(notebook);
+    wxPanel* data_page = new wxPanel(m_notebook);
+    wxPanel* vis_page = new wxPanel(m_notebook);
+    wxPanel* settings_page = new wxPanel(m_notebook);
 
 
     /* ************************* */
@@ -398,6 +400,17 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     settings_sizer->Add(units_sizer, 0, wxEXPAND | wxALL, 10);
 
+    // behavior options
+    wxStaticBoxSizer* behavior_sizer = new wxStaticBoxSizer(wxVERTICAL, settings_page, wxT("Behavior"));
+    {
+        m_chk_open_vis_after_fetch = new wxCheckBox(
+            settings_page, wxID_ANY, wxT("Open Visualization after weather download completes"));
+        m_chk_open_vis_after_fetch->SetValue(m_settings.GetOpenVisAfterFetch());
+
+        behavior_sizer->Add(m_chk_open_vis_after_fetch, 0, wxALL, 6);
+        settings_sizer->Add(behavior_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+    }
+
     // `Info` button
     {
         m_btn_info = new wxButton(settings_page, wxID_ANY, wxT("More Info"));
@@ -411,11 +424,11 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     /* ************************* */
     /*          Layout           */
     /* ************************* */
-    notebook->AddPage(data_page, wxT(" Tracks && Weather "), true);
-    notebook->AddPage(vis_page, wxT(" Visualization "));
-    notebook->AddPage(settings_page, wxT(" Settings "));
+    m_notebook->AddPage(data_page, wxT(" Tracks && Weather "), true);
+    m_notebook->AddPage(vis_page, wxT(" Visualization "));
+    m_notebook->AddPage(settings_page, wxT(" Settings "));
 
-    main_sizer->Add(notebook, 1, wxEXPAND | wxALL, 10);
+    main_sizer->Add(m_notebook, 1, wxEXPAND | wxALL, 10);
 
     // set section header fonts
     wxFont section_font = file_sizer->GetStaticBox()->GetFont();
@@ -425,6 +438,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     api_sizer->GetStaticBox()->SetFont(section_font);
     layers_sizer->GetStaticBox()->SetFont(section_font);
     units_sizer->GetStaticBox()->SetFont(section_font);
+    behavior_sizer->GetStaticBox()->SetFont(section_font);
 
     // build choices for scalar and vector parameters
     BuildScalarChoices();
@@ -476,6 +490,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_choice_rain_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_choice_snow_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_choice_press_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
+    m_chk_open_vis_after_fetch->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnOpenVisAfterFetchChanged, this);
 
     m_btn_info->Bind(wxEVT_BUTTON, &MrControlDialog::OnInfo, this);
 }
@@ -796,6 +811,14 @@ void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
     UpdateUnitSelection();
 }
 
+void MrControlDialog::OnOpenVisAfterFetchChanged(wxCommandEvent& event)
+{
+    MrSettings settings = m_settings;
+    settings.SetOpenVisAfterFetch(m_chk_open_vis_after_fetch->GetValue());
+
+    m_plugin->SetSettings(settings);
+}
+
 void MrControlDialog::OnInfo(wxCommandEvent& event)
 {
     wxMessageBox(
@@ -953,6 +976,12 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
     UpdateWeatherStatus();
 
     ShowFetchError(error);
+
+    if (m_settings.GetOpenVisAfterFetch()) {
+        if (error == FetchError::OK && m_model.HasTrackWeather() && !m_model.HasMissingTrackWeather()) {
+            m_notebook->SetSelection(1);
+        }
+    }
 }
 
 /* Helpers */

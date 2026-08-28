@@ -19,6 +19,7 @@ class meteo_rewind_pi;
 class MrModel;
 class MrImgEngine;
 class MrSettings;
+class wxNotebook;
 
 template <typename Unit>
 struct UnitDef;
@@ -60,6 +61,8 @@ private:
     /*              UI Components               */
     /* **************************************** */
 
+    wxNotebook* m_notebook;
+
     // Page 1 - Tracks & Weather
     wxListCtrl*       m_file_list;
     wxButton*         m_btn_add_file;
@@ -93,6 +96,7 @@ private:
     wxChoice* m_choice_rain_unit;
     wxChoice* m_choice_snow_unit;
     wxChoice* m_choice_press_unit;
+    wxCheckBox* m_chk_open_vis_after_fetch;
     wxButton* m_btn_info;
 
     /* **************************************** */
@@ -139,6 +143,9 @@ private:
     // Handles unit options change (sinle & preset);
     void OnUnitChanged(wxCommandEvent& event);
     void OnUnitPresetChanged(wxCommandEvent& event);
+
+    // Handles behavior settings change
+    void OnOpenVisAfterFetchChanged(wxCommandEvent& event);
 
     // Handles `More Info` button, shows additional info about plugin
     // (TODO 1: fill content)

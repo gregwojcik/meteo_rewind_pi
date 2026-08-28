@@ -20,6 +20,13 @@ public:
     bool LoadSettings(const wxString& plugin_dir);
 
     /* **************************************** */
+    /*                Behavior                  */
+    /* **************************************** */
+
+    bool GetOpenVisAfterFetch() const { return m_open_vis_after_fetch; }
+    void SetOpenVisAfterFetch(bool state) { m_open_vis_after_fetch = state; }
+
+    /* **************************************** */
     /*             Unit Management              */
     /* **************************************** */
 
@@ -64,6 +71,9 @@ private:
     RainUnit   m_rain_unit   = RainUnit::MM;
     SnowUnit   m_snow_unit   = SnowUnit::CM;
     PressUnit  m_press_unit  = PressUnit::HPA;
+
+    // Behavior
+    bool m_open_vis_after_fetch = false;
 };
 
 #endif // MR_SETTINGS_H

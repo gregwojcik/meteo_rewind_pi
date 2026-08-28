@@ -12,7 +12,7 @@
 
 namespace {
 
-constexpr int SETTINGS_VERSION = 3;
+constexpr int SETTINGS_VERSION = 4;
 
 /* Returns string value from JSON object; missing or invalid values return empty string. */
 std::string GetStringValue(const nlohmann::json& object, const char* key)
@@ -45,6 +45,9 @@ bool MrSettings::SaveSettings(const wxString& plugin_dir) const
         { "rain", GetUnitIdForUnit(m_rain_unit, RAIN_UNITS) },
         { "snowfall", GetUnitIdForUnit(m_snow_unit, SNOW_UNITS) },
         { "pressure", GetUnitIdForUnit(m_press_unit, PRESS_UNITS) }
+    };
+    settings["behavior"] = {
+        { "open_vis_after_fetch", m_open_vis_after_fetch }
     };
 
     // get filepath and format contents
@@ -115,7 +118,13 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
 
     MrSettings loaded;
 
-    // read and load units from JSON; when missing/invalid, retain defaults
+    /* Settings loading:
+     * - for each setting, check if it exists and is valid; if so, load it
+     * - if a setting is missing or invalid, retain the default value
+     * - this allows for backward compatibility with older settings files
+    */
+
+    /* Units */
     const auto units_it = settings.find("units");
     if ((units_it != settings.end()) && (units_it->is_object())) {
         const auto& units = *units_it;
@@ -134,6 +143,17 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
             GetUnitForUnitId(GetStringValue(units, "snowfall"), loaded.GetSnowUnit(), SNOW_UNITS));
         loaded.SetPressUnit(
             GetUnitForUnitId(GetStringValue(units, "pressure"), loaded.GetPressUnit(), PRESS_UNITS));
+    }
+
+    /** Behavior */
+    const auto behavior_it = settings.find("behavior");
+    if ((behavior_it != settings.end()) && (behavior_it->is_object())) {
+
+        const auto open_vis_it = behavior_it->find("open_vis_after_fetch");
+
+        if ((open_vis_it != behavior_it->end()) && (open_vis_it->is_boolean())) {
+            loaded.SetOpenVisAfterFetch(open_vis_it->get<bool>());
+        }
     }
 
     *this = loaded;
@@ -214,7 +234,8 @@ bool MrSettings::IsSameUnitSet(const MrSettings& other) const
 bool MrSettings::operator==(const MrSettings& other) const
 {
     // Add future non-unit settings here so this remains a full-state comparison.
-    return IsSameUnitSet(other);
+    return IsSameUnitSet(other)
+        && (m_open_vis_after_fetch == other.m_open_vis_after_fetch);
 }
 
 bool MrSettings::operator!=(const MrSettings& other) const

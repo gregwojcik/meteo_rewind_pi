@@ -30,6 +30,8 @@ public:
     // Track setter/getter
     const Track& GetTrack() const { return m_track; }
     void SetTrack(Track&& track) { m_track = std::move(track); }
+    
+    bool HasTrack() const { return !m_track.segments.empty(); }
 
     /* **************************************** */
     /*           Weather & Fetching             */

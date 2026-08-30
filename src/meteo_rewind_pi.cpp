@@ -341,11 +341,9 @@ bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
         || (params.GetVectorCount() > 0)
         || (params.GetSymbolCount() > 0);
 
-    const bool has_track = (!track.segments.empty());
-
     const bool can_hit_test =
         (m_btpDialog)
-        && (has_track)
+        && (m_model.HasTrack())
         && (has_vis_param);
 
     std::optional<PointIndex> hovered_point;
@@ -500,7 +498,7 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
 bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority){
 
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
+    if (!m_btpDialog || !m_model.HasTrack() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
@@ -512,7 +510,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
 bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, int canvasIndex, int priority)
 {
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || m_model.GetTrack().segments.empty() || !vp || !vp->bValid) return false;
+    if (!m_btpDialog || !m_model.HasTrack() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
@@ -607,15 +605,16 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
 
     // check if there is any data to export based on export mode
     switch (exp_mode) {
-        case ExportMode::Processed: {
-            if (m_model.GetTrack().segments.empty()) {
+
+        case ExportMode::Source: {
+            if (!m_model.HasCheckedFiles()) {
                 return FileError::ERR_TRACKS_NOT_FOUND;
             }
             break;
         }
 
-        case ExportMode::Source: {
-            if (!m_model.HasCheckedFiles()) {
+        case ExportMode::Processed: {
+            if (!m_model.HasTrack()) {
                 return FileError::ERR_TRACKS_NOT_FOUND;
             }
             break;

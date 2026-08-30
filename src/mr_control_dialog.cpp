@@ -1002,8 +1002,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 
             // keep previous track and visualization after processing error
             if (error != FileError::OK) {
-                const bool has_track = !m_model.GetTrack().segments.empty();
-                if (!has_track) {
+                if (!m_model.HasTrack()) {
                     m_btn_fetch->SetLabel(wxT("Get Weather Data"));
                     ResetVisSelections();
                     ToggleVisSection(false);
@@ -1332,7 +1331,7 @@ void MrControlDialog::UpdateWeatherStatus()
 
 void MrControlDialog::UpdateExportMode()
 {
-    const bool has_track = !m_model.GetTrack().segments.empty();
+    const bool has_track = m_model.HasTrack();
 
     // reset "Processed" mode options if no track is available
     if (!has_track) {
@@ -1391,13 +1390,12 @@ void MrControlDialog::ToggleProcessButton(bool state)
 
 void MrControlDialog::ToggleFetchButton(bool state)
 {
-    const bool has_track = !m_model.GetTrack().segments.empty();
-    m_btn_fetch->Enable(state && has_track && m_model.HasMissingTrackWeather());
+    m_btn_fetch->Enable(state && m_model.HasTrack() && m_model.HasMissingTrackWeather());
 }
 
 void MrControlDialog::ToggleExportSection(bool state)
 {
-    const bool has_track = !m_model.GetTrack().segments.empty();
+    const bool has_track = m_model.HasTrack();
     const bool has_sources = m_model.HasCheckedFiles();
 
     m_radbtn_exp_prc_mode->Enable(state && has_track);

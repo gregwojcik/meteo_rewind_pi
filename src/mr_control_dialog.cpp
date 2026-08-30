@@ -126,7 +126,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     {
         wxBoxSizer* file_btn_row = new wxBoxSizer(wxHORIZONTAL);
         
-        m_btn_add_file = new wxButton(data_page, wxID_ANY, wxT("(+) Add File"));
+        m_btn_add_file = new wxButton(data_page, wxID_ANY, wxT("(+) Add File..."));
         
         m_btn_remove_file = new wxButton(data_page, wxID_ANY, wxT("(-) Remove File"));
         m_btn_remove_file->Enable(false);
@@ -149,9 +149,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         file_sizer->Add(m_file_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
-    // `Tracks Summary`, shows aggregated scan info from checked files
+    // `Track Summary`, shows aggregated scan info from checked files
     {
-        wxStaticBoxSizer* summary_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Tracks Summary"));
+        wxStaticBoxSizer* summary_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Track Summary"));
 
         m_txt_files_summary = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
         
@@ -403,7 +403,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     // behavior options
     wxStaticBoxSizer* behavior_sizer = new wxStaticBoxSizer(wxVERTICAL, settings_page, wxT("Behavior"));
     {
-        m_chk_open_vis_after_fetch = new wxCheckBox(settings_page, wxID_ANY, wxT("Open \"Visualization\" page after weather fetch completes."));
+        m_chk_open_vis_after_fetch = new wxCheckBox(settings_page, wxID_ANY, wxT("Open \"Visualization\" page after weather download."));
         m_chk_open_vis_after_fetch->SetValue(m_settings.GetOpenVisAfterFetch());
 
         behavior_sizer->Add(m_chk_open_vis_after_fetch, 0, wxALL, 6);
@@ -1035,7 +1035,7 @@ void MrControlDialog::UpdateFilesSummary()
 
     // if no entries, show label and return early
     if (entries.empty()) {
-        m_txt_files_summary->SetLabel(wxT("No files loaded..."));
+        m_txt_files_summary->SetLabel(wxT("No files loaded."));
         return;
     }
 
@@ -1180,7 +1180,7 @@ void MrControlDialog::UpdateWeatherStatus()
     // gray = no track
     if (total == 0) {
         indctr_color = wxColour(128, 128, 128);
-        m_txt_weather_status->SetLabel(wxT("Coverage: No processed track..."));
+        m_txt_weather_status->SetLabel(wxT("Coverage: No track processed."));
     }
     else {
         int fetched = 0;

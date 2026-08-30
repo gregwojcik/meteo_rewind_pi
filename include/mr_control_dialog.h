@@ -9,9 +9,11 @@
 #include <wx/choice.h>
 #include <wx/bmpcbox.h>
 #include <wx/checkbox.h>
+#include <wx/radiobut.h>
 #include <wx/statbmp.h>
 #include <wx/stattext.h>
 #include <wx/string.h>
+#include <wx/textctrl.h>
 #include <wx/datectrl.h>
 #include <wx/timectrl.h>
 
@@ -24,9 +26,10 @@ class wxNotebook;
 template <typename Unit>
 struct UnitDef;
 
-enum class FetchError;
-enum class FileError;
 enum class FileOpMode;
+enum class FileError;
+enum class ExportMode;
+enum class FetchError;
 
 class MrControlDialog : public wxDialog {
 public:
@@ -79,7 +82,6 @@ private:
     wxStaticBitmap*   m_bmp_weather_indctr;
     wxStaticText*     m_txt_weather_status;
     wxButton*         m_btn_fetch;
-    wxButton*         m_btn_export;
 
     // Page 2 - Visualization
     wxBitmapComboBox* m_choice_scalar1;
@@ -87,7 +89,15 @@ private:
     wxBitmapComboBox* m_choice_vector;
     wxCheckBox*       m_chk_weather_code;
 
-    // Page 3 - Settings
+    // Page 3 - Export
+    wxRadioButton* m_radbtn_exp_prc_mode;
+    wxRadioButton* m_radbtn_exp_src_mode;
+    wxCheckBox* m_chk_exp_name;
+    wxTextCtrl* m_txt_exp_name;
+    wxCheckBox* m_chk_exp_weather;
+    wxButton*   m_btn_export;
+
+    // Page 4 - Settings
     wxChoice* m_choice_unit_preset;
     wxChoice* m_choice_temp_unit;
     wxChoice* m_choice_speed_unit;
@@ -130,15 +140,19 @@ private:
     // Handles `Process` button, triggers GPX parsing and processing in controller
     void OnProcessFiles(wxCommandEvent& event);
 
-    // Handles `Export Tracks` button, opens save dialog and exports merged GPX
-    void OnExportTracks(wxCommandEvent& event);
-
     // Handles `Fetch` button, triggers data fetching in controller    
     void OnFetchWeather(wxCommandEvent& event);
 
     // Handles visualization options change, updates UI and notifies controller
     void OnScalarChanged(wxCommandEvent& event);
     void OnVisSelectionChanged(wxCommandEvent& event);
+
+    // Handles export mode and track name option changes
+    void OnExportModeChanged(wxCommandEvent& event);
+    void OnExportNameToggle(wxCommandEvent& event);
+
+    // Handles `Export Tracks` button, opens save dialog and exports selected tracks
+    void OnExportTracks(wxCommandEvent& event);
 
     // Handles unit options change (sinle & preset);
     void OnUnitChanged(wxCommandEvent& event);
@@ -163,13 +177,17 @@ private:
     void UpdateTrimRange();
     void UpdateWeatherStatus();
 
+    void UpdateExportMode();
     void UpdateUnitSelection();
 
     void ToggleFileControls(bool state);
     void ToggleTrimControls(bool state);
     void ToggleProcessButton(bool state = true);
-    void ToggleTrackActions(bool state = true);
+    void ToggleFetchButton(bool state = true);
     void ToggleVisSection(bool state);
+    void ToggleExportSection(bool state = true);
+
+    ExportMode GetSelectedExportMode() const;
 
     template <typename Unit, std::size_t N>
     void BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N]);

@@ -195,7 +195,7 @@ public:
     bool SetSettings(const MrSettings& settings);
 
     // Starts asynchronous parsing of filepath; returns error or OK
-    FileError AddFile(const wxString& filepath);
+    FileError AddFile(const wxString& path_in);
 
     // Removes file with given id from `m_files.entries`
     void RemoveFile(int file_id);
@@ -206,9 +206,12 @@ public:
     // Starts asynchronous processing of checked GPX files; returns error or OK
     FileError ProcessFiles(std::time_t trim_min, std::time_t trim_max);
 
-    // Exports merged track to a GPX file at the given filepath; returns error or OK
-    FileError ExportTracks(const wxString& filepath);
-
+    // Exports selected track source to a GPX file at the given filepath; returns error or OK
+    FileError ExportTracks(
+        const wxString& path_out,
+        ExportMode exp_mode,
+        const wxString& track_name = wxEmptyString,
+        bool add_weather = false);
     // Fetches weather for all relevant track points with missing data
     bool FetchWeather();
 

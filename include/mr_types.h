@@ -133,6 +133,13 @@ enum class FileOpMode {
     Export
 };
 
+
+// `ExportMode` - geometry source used for GPX export
+enum class ExportMode {
+    Source,
+    Processed
+};
+
 // `FileError` - errors returned by GPX parser
 enum class FileError {
     OK = 0,
@@ -190,11 +197,17 @@ struct FileTrack {
 
 // `FileEntry` - per-file entry managed by the plugin after scanning
 struct FileEntry {
-    int                    id = 0;            // id assigned by plugin, used for managing file (removal, check toggle)
-    std::string            filepath;          // full path to file
-    FileParseStats         stats;             // results of parsing, contains basic stats for UI
-    std::vector<FileTrack> tracks;            // parsed GPX tracks
-    bool                   is_checked = true; // flag whether file is selected for processing
+
+    // File identifiers
+    int         file_id;
+    std::string file_path;
+
+    // File parse result
+    std::vector<FileTrack> tracks;
+    FileParseStats         stats;
+
+    // File UI state
+    bool is_checked = true;
 };
 
 // `Files` - container for all files managed by plugin
@@ -202,20 +215,42 @@ struct Files {
     std::vector<FileEntry> entries;
 };
 
+// `ParseOptions` - input parameters for parse mode
+struct ParseOptions {
+    std::string path_in;
+};
+
+// `ProcessOptions` - input parameters for process mode
+struct ProcessOptions {
+    std::time_t trim_min = 0;
+    std::time_t trim_max = 0;
+};
+
+// `ExportOptions` - input parameters for export mode
+struct ExportOptions {
+
+    // Export source (source/processed track)
+    ExportMode mode;
+
+    std::string path_out;
+
+    // Export options
+    std::string track_name;
+    bool add_weather = false;
+};
+
 // `FileRequest` - parameters passed to the file worker
 struct FileRequest {
 
-    // asynchronous operation mode
+    // File operation mode (parse/process/export)
     FileOpMode mode;
 
-    // parse/export input
-    std::string file_path;
+    // Operation inputs
+    ParseOptions   parse_opts;
+    ProcessOptions process_opts;
+    ExportOptions  export_opts;
 
-    // process input
-    std::time_t trim_min = 0;
-    std::time_t trim_max = 0;
-
-    // pointers to data for process & export
+    // Pointers to data for process & export
     const Files* files = nullptr;
     const Track* track = nullptr;
     const Weather* weather = nullptr;

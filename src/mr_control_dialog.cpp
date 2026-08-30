@@ -87,11 +87,16 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_bmp_weather_indctr(nullptr),
       m_txt_weather_status(nullptr),
       m_btn_fetch(nullptr),
-      m_btn_export(nullptr),
       m_choice_scalar1(nullptr),
       m_choice_scalar2(nullptr),
       m_choice_vector(nullptr),
       m_chk_weather_code(nullptr),
+      m_radbtn_exp_prc_mode(nullptr),
+      m_radbtn_exp_src_mode(nullptr),
+      m_chk_exp_name(nullptr),
+      m_txt_exp_name(nullptr),
+      m_chk_exp_weather(nullptr),
+      m_btn_export(nullptr),
       m_choice_unit_preset(nullptr),
       m_choice_temp_unit(nullptr),
       m_choice_speed_unit(nullptr),
@@ -111,6 +116,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     /* Pages */
     wxPanel* data_page = new wxPanel(m_notebook);
     wxPanel* vis_page = new wxPanel(m_notebook);
+    wxPanel* export_page = new wxPanel(m_notebook);
     wxPanel* settings_page = new wxPanel(m_notebook);
 
 
@@ -229,8 +235,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         process_sizer->Add(m_btn_process, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
-    /* Track Actions */
-    wxStaticBoxSizer* api_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("3. Weather && Export"));
+    /* Weather Data */
+    wxStaticBoxSizer* weather_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("3. Weather Data"));
 
     // `Weather Status`, shows weather coverage for processed track
     {
@@ -242,7 +248,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         weather_status_row->Add(m_bmp_weather_indctr, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
         weather_status_row->Add(m_txt_weather_status, 1, wxALIGN_CENTER_VERTICAL);
 
-        api_sizer->Add(weather_status_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
+        weather_sizer->Add(weather_status_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
     }
 
     // `Fetch Data` button, enabled after file processing, triggers data fetching
@@ -250,20 +256,12 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_btn_fetch = new wxButton(data_page, wxID_ANY, wxT("Get Weather Data"));
         m_btn_fetch->Enable(false);
 
-        api_sizer->Add(m_btn_fetch, 0, wxEXPAND | wxALL, 6);
-    }
-
-    // `Export Tracks` button, exports processed track to a GPX file
-    {
-        m_btn_export = new wxButton(data_page, wxID_ANY, wxT("Export Track to GPX..."));
-        m_btn_export->Enable(false);
-
-        api_sizer->Add(m_btn_export, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+        weather_sizer->Add(m_btn_fetch, 0, wxEXPAND | wxALL, 6);
     }
 
     data_sizer->Add(file_sizer, 0, wxEXPAND | wxALL, 10);
     data_sizer->Add(process_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
-    data_sizer->Add(api_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+    data_sizer->Add(weather_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
     data_page->SetSizer(data_sizer);
 
 
@@ -333,7 +331,57 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
 
     /* ************************* */
-    /* TAB 3 - Settings          */
+    /* TAB 3 - Export            */
+    /* ************************* */
+
+    wxBoxSizer* export_sizer = new wxBoxSizer(wxVERTICAL);
+    wxStaticBoxSizer* export_opts_sizer = new wxStaticBoxSizer(wxVERTICAL, export_page, wxT("Export Mode"));
+
+    // export mode selection
+    m_radbtn_exp_src_mode = new wxRadioButton(export_page, wxID_ANY, wxT("Source (tracks from selected input files)"), wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+    m_radbtn_exp_prc_mode = new wxRadioButton(export_page, wxID_ANY, wxT("Processed (combined result of processing)"));
+
+    export_opts_sizer->Add(m_radbtn_exp_src_mode, 0, wxLEFT | wxRIGHT | wxTOP, 6);
+    export_opts_sizer->Add(m_radbtn_exp_prc_mode, 0, wxLEFT | wxRIGHT | wxTOP, 6);
+
+    // "Processed" mode options
+    {
+        wxBoxSizer* prc_opts_row = new wxBoxSizer(wxHORIZONTAL);
+        wxBoxSizer* prc_opts_sizer = new wxBoxSizer(wxVERTICAL);
+
+        m_chk_exp_weather = new wxCheckBox(export_page, wxID_ANY, wxT("Add weather data"));
+        m_chk_exp_weather->SetToolTip(wxT("Add available MeteoRewind weather data to exported track points."));
+
+        m_chk_exp_name = new wxCheckBox(export_page, wxID_ANY, wxT("Set track name"));
+        m_txt_exp_name = new wxTextCtrl(export_page, wxID_ANY);
+
+        wxBoxSizer* track_name_row = new wxBoxSizer(wxHORIZONTAL);
+        track_name_row->AddSpacer(FromDIP(20));
+        track_name_row->Add(m_txt_exp_name, 1, wxEXPAND);
+        track_name_row->AddSpacer(FromDIP(20));
+
+        prc_opts_sizer->Add(m_chk_exp_weather, 0, wxBOTTOM, 6);
+        prc_opts_sizer->Add(m_chk_exp_name, 0, wxBOTTOM, 6);
+        prc_opts_sizer->Add(track_name_row, 0, wxEXPAND);
+
+        prc_opts_row->AddSpacer(FromDIP(20));
+        prc_opts_row->Add(prc_opts_sizer, 1, wxEXPAND);
+        prc_opts_row->AddSpacer(FromDIP(20));
+
+        export_opts_sizer->Add(prc_opts_row, 0, wxEXPAND | wxALL, 6);
+    }
+
+    m_btn_export = new wxButton(export_page, wxID_ANY, wxT("Export Track to GPX..."));
+
+    export_sizer->Add(export_opts_sizer, 0, wxEXPAND | wxALL, 10);
+    export_sizer->AddStretchSpacer(1);
+    export_sizer->Add(m_btn_export, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+
+    export_page->SetSizer(export_sizer);
+
+
+    /* ************************* */
+    /* TAB 4 - Settings          */
     /* ************************* */
 
     wxBoxSizer* settings_sizer = new wxBoxSizer(wxVERTICAL);
@@ -388,8 +436,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         BuildUnitChoices(m_choice_snow_unit, SNOW_UNITS);
         BuildUnitChoices(m_choice_press_unit, PRESS_UNITS);
 
-        UpdateUnitSelection();
-
         unit_box->Add(unit_grid, 0, wxEXPAND | wxALL, 6);
 
         wxBoxSizer* unit_row = new wxBoxSizer(wxHORIZONTAL);
@@ -425,6 +471,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     /* ************************* */
     m_notebook->AddPage(data_page, wxT(" Tracks && Weather "), true);
     m_notebook->AddPage(vis_page, wxT(" Visualization "));
+    m_notebook->AddPage(export_page, wxT(" Export "));
     m_notebook->AddPage(settings_page, wxT(" Settings "));
 
     main_sizer->Add(m_notebook, 1, wxEXPAND | wxALL, 10);
@@ -434,8 +481,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     section_font.SetWeight(wxFONTWEIGHT_BOLD);
     file_sizer->GetStaticBox()->SetFont(section_font);
     process_sizer->GetStaticBox()->SetFont(section_font);
-    api_sizer->GetStaticBox()->SetFont(section_font);
+    weather_sizer->GetStaticBox()->SetFont(section_font);
     layers_sizer->GetStaticBox()->SetFont(section_font);
+    export_opts_sizer->GetStaticBox()->SetFont(section_font);
     units_sizer->GetStaticBox()->SetFont(section_font);
     behavior_sizer->GetStaticBox()->SetFont(section_font);
 
@@ -443,13 +491,16 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     BuildScalarChoices();
     BuildVectorChoices();
 
-    // toggle visibility of sections at init
+    // toggle activation state of sections at init
     ToggleVisSection(false);
+    ToggleExportSection(false);
 
     // update controls on startup
     UpdateFilesSummary();
     UpdateTrimRange();
     UpdateWeatherStatus();
+    UpdateExportMode();
+    UpdateUnitSelection();
 
     SetSizerAndFit(main_sizer);
 
@@ -472,7 +523,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_chk_trim_end->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
     m_btn_trim_reset->Bind(wxEVT_BUTTON, &MrControlDialog::OnTrimReset, this);
     m_btn_process->Bind(wxEVT_BUTTON, &MrControlDialog::OnProcessFiles, this);
-    m_btn_export->Bind(wxEVT_BUTTON, &MrControlDialog::OnExportTracks, this);
 
     m_btn_fetch->Bind(wxEVT_BUTTON, &MrControlDialog::OnFetchWeather, this);
 
@@ -480,6 +530,11 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_choice_scalar2->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnScalarChanged, this);
     m_choice_vector->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnVisSelectionChanged, this);
     m_chk_weather_code->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnVisSelectionChanged, this);
+
+    m_radbtn_exp_prc_mode->Bind(wxEVT_RADIOBUTTON, &MrControlDialog::OnExportModeChanged, this);
+    m_radbtn_exp_src_mode->Bind(wxEVT_RADIOBUTTON, &MrControlDialog::OnExportModeChanged, this);
+    m_chk_exp_name->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnExportNameToggle, this);
+    m_btn_export->Bind(wxEVT_BUTTON, &MrControlDialog::OnExportTracks, this);
 
     m_choice_unit_preset->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitPresetChanged, this);
     m_choice_temp_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
@@ -582,10 +637,12 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
     UpdateFilesSummary();
     UpdateTrimRange();
     UpdateWeatherStatus();
+    UpdateExportMode();
 
     // toggle state of buttons that depend on checked files
     ToggleProcessButton();
-    ToggleTrackActions();
+    ToggleFetchButton();
+    ToggleExportSection();
     ToggleVisSection(false);
 
     ResetVisSelections();
@@ -688,8 +745,26 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
         return;
     }
 
-    // request track export from controller; read error
-    const FileError error = m_plugin->ExportTracks(dlg.GetPath());
+    const ExportMode exp_mode = GetSelectedExportMode();
+    FileError error;
+
+    switch (exp_mode) {
+        case ExportMode::Source:
+            error = m_plugin->ExportTracks(dlg.GetPath(), exp_mode);
+            break;
+
+        case ExportMode::Processed: {
+            const wxString track_name = m_chk_exp_name->GetValue()
+                ? m_txt_exp_name->GetValue()
+                : wxEmptyString;
+            const bool add_weather = m_chk_exp_weather->GetValue();
+
+            error = m_plugin->ExportTracks(
+                dlg.GetPath(), exp_mode, track_name, add_weather);
+            break;
+        }
+    }
+
     if (error == FileError::OK) return;
 
     m_btn_export->SetLabel(export_label);
@@ -754,6 +829,22 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
     params.weather_code = m_chk_weather_code->GetValue();
 
     m_plugin->UpdateVis(params);
+}
+
+void MrControlDialog::OnExportModeChanged(wxCommandEvent&)
+{
+    // if "Source" mode selected, disable "Processed" mode options
+    if (GetSelectedExportMode() == ExportMode::Source) {
+        m_chk_exp_name->SetValue(false);
+        m_chk_exp_weather->SetValue(false);
+    }
+
+    ToggleExportSection();
+}
+
+void MrControlDialog::OnExportNameToggle(wxCommandEvent&)
+{
+    ToggleExportSection();
 }
 
 /* Calls controler to update unit settings when a unit choice is changed. */
@@ -842,10 +933,12 @@ void MrControlDialog::OnFileListChanged()
     UpdateFilesSummary();
     UpdateTrimRange();
     UpdateWeatherStatus();
+    UpdateExportMode();
 
     // toggle state of buttons that depend on file list content
     ToggleProcessButton();
-    ToggleTrackActions();
+    ToggleFetchButton();
+    ToggleExportSection();
     ToggleVisSection(false);
 
     ResetVisSelections();
@@ -861,7 +954,8 @@ void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
     ToggleFileControls(false);
     ToggleTrimControls(false);
     ToggleProcessButton(false);
-    ToggleTrackActions(false);
+    ToggleFetchButton(false);
+    ToggleExportSection(false);
 
     if (op_mode == FileOpMode::Parse) {
         m_btn_add_file->SetLabel(wxT("Importing..."));
@@ -879,11 +973,6 @@ void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
 
 void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 {
-    // return default labels
-    m_btn_add_file->SetLabel(wxT("(+) Add File..."));
-    m_btn_process->SetLabel(wxT("Process Selected Files"));
-    m_btn_export->SetLabel(wxT("Export Track to GPX..."));
-
     ToggleFileControls(true);
     ToggleTrimControls(m_model.HasCheckedFiles());
     ToggleProcessButton();
@@ -891,22 +980,29 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     switch (op_mode) {
 
         case FileOpMode::Parse:
+            m_btn_add_file->SetLabel(wxT("(+) Add File..."));
+
             if (error == FileError::OK) {
                 OnFileListChanged();
             }
             else {
-                ToggleTrackActions();
+                ToggleFetchButton();
+                ToggleExportSection();
             }
             break;
 
         case FileOpMode::Process: {
-            ToggleTrackActions();
-            UpdateWeatherStatus();
+            m_btn_process->SetLabel(wxT("Process Selected Files"));
 
-            const bool has_track = !m_model.GetTrack().segments.empty();
+            UpdateWeatherStatus();
+            UpdateExportMode();
+
+            ToggleFetchButton();
+            ToggleExportSection();
 
             // keep previous track and visualization after processing error
             if (error != FileError::OK) {
+                const bool has_track = !m_model.GetTrack().segments.empty();
                 if (!has_track) {
                     m_btn_fetch->SetLabel(wxT("Get Weather Data"));
                     ResetVisSelections();
@@ -929,7 +1025,9 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
         }
 
         case FileOpMode::Export:
-            ToggleTrackActions();
+            m_btn_export->SetLabel(wxT("Export Track to GPX..."));
+            ToggleFetchButton();
+            ToggleExportSection();
             break;
     }
 
@@ -941,13 +1039,15 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 void MrControlDialog::OnFetchStarted()
 {
     ResetVisSelections();
+
     ToggleFileControls(false);
     ToggleTrimControls(false);
     ToggleProcessButton(false);
-    ToggleTrackActions(false);
+    ToggleVisSection(false);
+    ToggleExportSection(false);
+
     m_btn_fetch->SetLabel(wxT("Cancel"));
     m_btn_fetch->Enable(true);
-    ToggleVisSection(false);
 }
 
 void MrControlDialog::OnPointFetched()
@@ -960,9 +1060,14 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
     ToggleFileControls(true);
     ToggleTrimControls(m_model.HasCheckedFiles());
     ToggleProcessButton();
+    ToggleFetchButton();
+    ToggleExportSection();
     ToggleVisSection(m_model.HasTrackWeather());
-    BuildScalarChoices();
-    BuildVectorChoices();
+
+    UpdateWeatherStatus();
+
+    BuildScalarChoices();   // unnecessary (to check later)
+    BuildVectorChoices();   // -||-
 
     if (m_model.HasMissingTrackWeather()) {
         m_btn_fetch->SetLabel(wxT("Get Missing Data"));
@@ -970,9 +1075,6 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
     else {
         m_btn_fetch->SetLabel(wxT("Get Weather Data"));
     }
-
-    ToggleTrackActions();
-    UpdateWeatherStatus();
 
     if (error != FetchError::OK) {
         ShowFetchError(error);
@@ -994,11 +1096,11 @@ void MrControlDialog::UpdateFileListContent()
 
     // iterate over all files in plugin and add them, restore checked state
     for (const auto& entry : m_model.GetFiles().entries) {
-        wxFileName fn(wxString::FromUTF8(entry.filepath.c_str()));
+        wxFileName fn(wxString::FromUTF8(entry.file_path.c_str()));
         long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
 
         // store file id for identification in events
-        m_file_list->SetItemData(idx, entry.id);
+        m_file_list->SetItemData(idx, entry.file_id);
 
         // build file list based on plugin's file entries
         m_file_list->CheckItem(idx, entry.is_checked);
@@ -1228,6 +1330,20 @@ void MrControlDialog::UpdateWeatherStatus()
     m_bmp_weather_indctr->SetBitmap(indctr_bitmap);
 }
 
+void MrControlDialog::UpdateExportMode()
+{
+    const bool has_track = !m_model.GetTrack().segments.empty();
+
+    // reset "Processed" mode options if no track is available
+    if (!has_track) {
+        m_chk_exp_name->SetValue(false);
+        m_chk_exp_weather->SetValue(false);
+    }
+
+    m_radbtn_exp_prc_mode->SetValue(has_track);
+    m_radbtn_exp_src_mode->SetValue(!has_track);
+}
+
 /* Updates selection in all unit choices; used on init and on preset change. */
 void MrControlDialog::UpdateUnitSelection()
 {
@@ -1273,13 +1389,43 @@ void MrControlDialog::ToggleProcessButton(bool state)
     m_btn_process->Enable(state && m_model.HasCheckedFiles());
 }
 
-void MrControlDialog::ToggleTrackActions(bool state)
+void MrControlDialog::ToggleFetchButton(bool state)
 {
-    // enable actions when plugin has processed track and no operation in progress
     const bool has_track = !m_model.GetTrack().segments.empty();
-
-    m_btn_export->Enable(state && has_track);
     m_btn_fetch->Enable(state && has_track && m_model.HasMissingTrackWeather());
+}
+
+void MrControlDialog::ToggleExportSection(bool state)
+{
+    const bool has_track = !m_model.GetTrack().segments.empty();
+    const bool has_sources = m_model.HasCheckedFiles();
+
+    m_radbtn_exp_prc_mode->Enable(state && has_track);
+    m_radbtn_exp_src_mode->Enable(state && has_sources);
+
+    switch (GetSelectedExportMode()) {
+
+        case ExportMode::Processed:
+            m_chk_exp_name->Enable(state && has_track);
+            m_txt_exp_name->Enable(state && has_track && m_chk_exp_name->GetValue());
+            m_chk_exp_weather->Enable(state && has_track && m_model.HasTrackWeather());
+            m_btn_export->Enable(state && has_track);
+            break;
+
+        case ExportMode::Source:
+            m_chk_exp_name->Enable(false);
+            m_txt_exp_name->Enable(false);
+            m_chk_exp_weather->Enable(false);
+            m_btn_export->Enable(state && has_sources);
+            break;
+    }
+}
+
+ExportMode MrControlDialog::GetSelectedExportMode() const
+{
+    return m_radbtn_exp_prc_mode->GetValue()
+        ? ExportMode::Processed
+        : ExportMode::Source;
 }
 
 void MrControlDialog::ToggleVisSection(bool state)
@@ -1480,8 +1626,8 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
 
     // find file entries with given ids
     for (const auto& entry : entries) {
-        if (entry.id == static_cast<int>(first_id)) first_ptr = &entry;
-        if (entry.id == static_cast<int>(second_id)) second_ptr = &entry;
+        if (entry.file_id == static_cast<int>(first_id)) first_ptr = &entry;
+        if (entry.file_id == static_cast<int>(second_id)) second_ptr = &entry;
         if (first_ptr && second_ptr) break;
     }
 
@@ -1493,8 +1639,8 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
     switch (dialog->m_file_list->GetSortIndicator()) {
 
         case 0: {
-            const wxFileName first_path(wxString::FromUTF8(first.filepath.c_str()));
-            const wxFileName second_path(wxString::FromUTF8(second.filepath.c_str()));
+            const wxFileName first_path(wxString::FromUTF8(first.file_path.c_str()));
+            const wxFileName second_path(wxString::FromUTF8(second.file_path.c_str()));
             result = first_path.GetFullName().CmpNoCase(second_path.GetFullName());
             break;
         }
@@ -1512,7 +1658,7 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
 
     // handle equal values (smaller file id wins)
     if (result == 0) {
-        result = (first.id > second.id) - (first.id < second.id);
+        result = (first.file_id > second.file_id) - (first.file_id < second.file_id);
     }
 
     // return result based on sort type (asc/desc)

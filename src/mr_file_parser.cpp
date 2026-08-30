@@ -78,12 +78,12 @@ MrFileParser::~MrFileParser()
     Shutdown();
 }
 
-bool MrFileParser::TryParse(wxEvtHandler* owner, std::string file_path)
+bool MrFileParser::TryParse(wxEvtHandler* owner, std::string path_in)
 {
     // create file request for parsing
     FileRequest request;
     request.mode = FileOpMode::Parse;
-    request.file_path = std::move(file_path);
+    request.parse_opts.path_in = std::move(path_in);
 
     return TryStart(owner, std::move(request));
 }
@@ -95,20 +95,21 @@ bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, const Wea
     request.mode = FileOpMode::Process;
     request.files = &files;
     request.weather = &weather;
-    request.trim_min = trim_min;
-    request.trim_max = trim_max;
+    request.process_opts.trim_min = trim_min;
+    request.process_opts.trim_max = trim_max;
 
     return TryStart(owner, std::move(request));
 }
 
-bool MrFileParser::TryExport(wxEvtHandler* owner, const Track& track, const Weather& weather, std::string file_path)
+bool MrFileParser::TryExport(wxEvtHandler* owner, const Files& files, const Track& track, const Weather& weather, ExportOptions exp_opts)
 {
     // create file request for exporting
     FileRequest request;
     request.mode = FileOpMode::Export;
-    request.file_path = std::move(file_path);
+    request.files = &files;
     request.track = &track;
     request.weather = &weather;
+    request.export_opts = std::move(exp_opts);
 
     return TryStart(owner, std::move(request));
 }
@@ -164,15 +165,15 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
         switch (request.mode) {
 
             case FileOpMode::Parse:
-                result.error = Parse(request.file_path, result.entry, result.weather);
+                result.error = Parse(request.parse_opts.path_in, result.entry, result.weather);
                 break;
 
             case FileOpMode::Process:
-                result.error = Process(*request.files, *request.weather, result.track, result.process_stats, request.trim_min, request.trim_max);
+                result.error = Process(*request.files, *request.weather, result.track, result.process_stats, request.process_opts.trim_min, request.process_opts.trim_max);
                 break;
 
             case FileOpMode::Export:
-                result.error = Export(*request.track, *request.weather, request.file_path);
+                result.error = Export(*request.files, *request.track, *request.weather, request.export_opts);
                 break;
         }
     }
@@ -191,26 +192,26 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
     wxQueueEvent(owner, complete_evt.release());
 }
 
-FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather)
+FileError MrFileParser::Parse(const std::string& path_in, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather)
 {
-    out_entry.filepath = file_path;
+    out_entry.file_path = path_in;
     out_entry.stats = FileParseStats();
     out_entry.tracks.clear();
     out_weather.clear();
 
     tinyxml2::XMLDocument doc;
-    tinyxml2::XMLError err = doc.LoadFile(file_path.c_str());
+    tinyxml2::XMLError err = doc.LoadFile(path_in.c_str());
 
     // check for file error from tinyxml2
     if (err != tinyxml2::XML_SUCCESS) {
-        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - error=%d", file_path.c_str(), err);
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - error=%d", path_in.c_str(), err);
         return (err == tinyxml2::XML_ERROR_FILE_NOT_FOUND) ? FileError::ERR_FILE_NOT_FOUND : FileError::ERR_FILE_MALFORMED;
     }
 
     // check for root element
     tinyxml2::XMLElement* root = doc.RootElement();
     if (!root) {
-        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - missing root element", file_path.c_str());
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - missing root element", path_in.c_str());
         return FileError::ERR_FILE_MALFORMED;
     }
 
@@ -300,7 +301,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     /* Handle errors and stats */
 
     if (out_entry.tracks.empty()) {
-        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - no valid points found", file_path.c_str());
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - no valid points found", path_in.c_str());
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
@@ -309,7 +310,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     out_entry.stats.time_max = time_max;
 
     wxLogMessage("MeteoRewind: [GPX] Parse OK, File: '%s' - trk=%d, seg=%d, points=%d (raw=%d)",
-        file_path.c_str(),
+        path_in.c_str(),
         out_entry.stats.trk_count,
         out_entry.stats.seg_count,
         out_entry.stats.pt_count,
@@ -384,13 +385,8 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
     return FileError::OK;
 }
 
-FileError MrFileParser::Export(const Track& track, const Weather& weather, const std::string& file_path)
+FileError MrFileParser::Export(const Files& files, const Track& track, const Weather& weather, const ExportOptions& exp_opts)
 {
-    if (track.segments.empty()) {
-        wxLogMessage("MeteoRewind [GPX]: Export Failed: No tracks to export");
-        return FileError::ERR_TRACKS_NOT_FOUND;
-    }
-
     tinyxml2::XMLDocument doc;
 
     // XML declaration
@@ -403,10 +399,58 @@ FileError MrFileParser::Export(const Track& track, const Weather& weather, const
     gpx->SetAttribute("xmlns", "http://www.topografix.com/GPX/1/1");
     doc.InsertEndChild(gpx);
 
+    bool has_weather = false;
+
+    // select export mode and prepare GPX content
+    switch (exp_opts.mode) {
+
+        case ExportMode::Source:
+            // write all checked source tracks to GPX
+            for (const auto& entry : files.entries) {
+                if (!entry.is_checked) continue;
+
+                for (const auto& src_trk : entry.tracks) {
+                    WriteExportTrack(doc, gpx, src_trk.name, src_trk.segments, weather, false);
+                }
+            }
+            break;
+
+        case ExportMode::Processed:
+            has_weather = WriteExportTrack(doc, gpx, exp_opts.track_name, track.segments, weather, exp_opts.add_weather);
+            break;
+    }
+
+    // add plugin's metadata to exported GPX
+    WriteExportMetadata(doc, gpx, has_weather);
+
+    // save track to file
+    tinyxml2::XMLError err = doc.SaveFile(exp_opts.path_out.c_str());
+
+    if (err != tinyxml2::XML_SUCCESS) {
+        wxLogMessage("MeteoRewind [GPX]: Export failed: %s", exp_opts.path_out.c_str());
+        return FileError::ERR_EXPORT_FAILED;
+    }
+
+    wxLogMessage("MeteoRewind [GPX]: Export OK, File: %s", exp_opts.path_out.c_str());
+
+    return FileError::OK;
+}
+
+/* Writes a single track to the GPX document. */
+bool MrFileParser::WriteExportTrack(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* gpx, const std::string& name, const std::vector<TrackSegment>& segments, const Weather& weather, bool add_weather)
+{
     tinyxml2::XMLElement* trk = doc.NewElement("trk");
     bool has_weather = false;
 
-    for (const auto& seg : track.segments) {
+    // add track name if provided ("Processed" mode only)
+    if (!name.empty()) {
+        tinyxml2::XMLElement* name_el = doc.NewElement("name");
+        name_el->SetText(name.c_str());
+        trk->InsertEndChild(name_el);
+    }
+
+    // loop through all segments and points
+    for (const auto& seg : segments) {
         tinyxml2::XMLElement* trkseg = doc.NewElement("trkseg");
 
         for (const auto& pt : seg.points) {
@@ -422,10 +466,12 @@ FileError MrFileParser::Export(const Track& track, const Weather& weather, const
             time_el->SetText(ts.c_str());
             trkpt->InsertEndChild(time_el);
 
-            // write cached weather fields if available
-            const WeatherData* weather_data = weather.Find(pt);
-            if ((weather_data) && (WriteWeatherExtensions(doc, trkpt, *weather_data))) {
-                has_weather = true;
+            // write cached weather fields if requested and available
+            if (add_weather) {
+                const WeatherData* weather_data = weather.Find(pt);
+                if ((weather_data) && (WriteWeatherExtensions(doc, trkpt, *weather_data))) {
+                    has_weather = true;
+                }
             }
 
             trkseg->InsertEndChild(trkpt);
@@ -434,19 +480,7 @@ FileError MrFileParser::Export(const Track& track, const Weather& weather, const
     }
     gpx->InsertEndChild(trk);
 
-    WriteExportMetadata(doc, gpx, has_weather);
-
-    // save track to file
-    tinyxml2::XMLError err = doc.SaveFile(file_path.c_str());
-
-    if (err != tinyxml2::XML_SUCCESS) {
-        wxLogMessage("MeteoRewind [GPX]: Export failed: %s", file_path.c_str());
-        return FileError::ERR_EXPORT_FAILED;
-    }
-
-    wxLogMessage("MeteoRewind [GPX]: Export OK, File: %s", file_path.c_str());
-
-    return FileError::OK;
+    return has_weather;
 }
 
 /* Writes plugin's metadata for exported GPX files. */
@@ -456,7 +490,7 @@ void MrFileParser::WriteExportMetadata(tinyxml2::XMLDocument& doc, tinyxml2::XML
 
     // add plugin's info
     tinyxml2::XMLElement* desc = doc.NewElement("desc");
-    desc->SetText(("GPX processed by OpenCPN's plugin MeteoRewind (" + GetPluginVersion() + ")").c_str());
+    desc->SetText(("GPX exported by OpenCPN's plugin MeteoRewind (" + GetPluginVersion() + ")").c_str());
     metadata->InsertEndChild(desc);
 
     // add plugin's repo

@@ -23,13 +23,13 @@ public:
     ~MrFileParser();
 
     // Tries to parse a single GPX file in the worker thread
-    bool TryParse(wxEvtHandler* owner, std::string file_path);
+    bool TryParse(wxEvtHandler* owner, std::string path_in);
 
     // Tries to process checked files in the worker thread
     bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min, std::time_t trim_max);
 
-    // Tries to export processed track in the worker thread
-    bool TryExport(wxEvtHandler* owner, const Track& track, const Weather& weather, std::string file_path);
+    // Tries to export selected track (source/processed) in the worker thread
+    bool TryExport(wxEvtHandler* owner, const Files& files, const Track& track, const Weather& weather, ExportOptions exp_opts);
 
     // Returns true while a file operation is in progress
     bool IsWorking() const { return m_is_working; }
@@ -57,18 +57,21 @@ private:
     void WorkerThread(wxEvtHandler* owner, FileRequest request);
 
     // Parse a single GPX file into raw tracks, weather records and basic stats
-    FileError Parse(const std::string& file_path, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
+    FileError Parse(const std::string& path_in, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
     // Process each input segment: filter, sort, deduplicate, trim, segment and sample into a single Track
     FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
 
-    // Export processed track to a GPX file
-    FileError Export(const Track& track, const Weather& weather, const std::string& file_path);
+    // Export selected track (source/processed) to a GPX file
+    FileError Export(const Files& files, const Track& track, const Weather& weather, const ExportOptions& exp_opts);
 
     /* Helpers */
 
     // Write export information and canonical weather units to GPX metadata
     static void WriteExportMetadata(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* gpx, bool has_weather);
+
+    // Write a single GPX track and return whether any weather extension was added
+    static bool WriteExportTrack(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* gpx, const std::string& name, const std::vector<TrackSegment>& segments, const Weather& weather, bool add_weather);
 
     // Write available weather fields to a GPX track point
     static bool WriteWeatherExtensions(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement* trkpt, const WeatherData& weather);

@@ -521,7 +521,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, in
     return true;
 }
 
-FileError meteo_rewind_pi::AddFile(const wxString& filepath)
+FileError meteo_rewind_pi::AddFile(const wxString& path_in)
 {
     if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
         return FileError::ERR_OPERATION_IN_PROGRESS;
@@ -532,17 +532,17 @@ FileError meteo_rewind_pi::AddFile(const wxString& filepath)
         return FileError::ERR_FILE_LIMIT_REACHED;
     }
 
-    const std::string fp = filepath.ToStdString();
+    const std::string file_path = path_in.ToStdString();
 
     // check for duplicate file
     for (const auto& entry : m_model.GetFiles().entries) {
-        if (entry.filepath == fp) {
+        if (entry.file_path == file_path) {
             return FileError::ERR_DUPLICATED_FILE;
         }
     }
 
     // run parsing in worker thread
-    if (!m_file_parser.TryParse(m_worker_handler, fp)) {
+    if (!m_file_parser.TryParse(m_worker_handler, file_path)) {
         return FileError::ERR_INTERNAL;
     }
 
@@ -599,18 +599,41 @@ FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_m
     return FileError::OK;
 }
 
-FileError meteo_rewind_pi::ExportTracks(const wxString& filepath)
+FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp_mode, const wxString& track_name, bool add_weather)
 {
     if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
         return FileError::ERR_OPERATION_IN_PROGRESS;
     }
 
-    if (m_model.GetTrack().segments.empty()) {
-        return FileError::ERR_TRACKS_NOT_FOUND;
+    // check if there is any data to export based on export mode
+    switch (exp_mode) {
+        case ExportMode::Processed: {
+            if (m_model.GetTrack().segments.empty()) {
+                return FileError::ERR_TRACKS_NOT_FOUND;
+            }
+            break;
+        }
+
+        case ExportMode::Source: {
+            if (!m_model.HasCheckedFiles()) {
+                return FileError::ERR_TRACKS_NOT_FOUND;
+            }
+            break;
+        }
+    }
+
+    // create and set export options
+    ExportOptions exp_opts;
+
+    exp_opts.path_out = path_out.ToStdString();
+    exp_opts.mode = exp_mode;
+    if (exp_mode == ExportMode::Processed) {
+        exp_opts.track_name = track_name.ToStdString(wxConvUTF8);
+        exp_opts.add_weather = add_weather;
     }
 
     // run exporting in worker thread
-    if (!m_file_parser.TryExport(m_worker_handler, m_model.GetTrack(), m_model.GetWeather(), filepath.ToStdString())) {
+    if (!m_file_parser.TryExport(m_worker_handler, m_model.GetFiles(), m_model.GetTrack(), m_model.GetWeather(), std::move(exp_opts))) {
         return FileError::ERR_INTERNAL;
     }
 

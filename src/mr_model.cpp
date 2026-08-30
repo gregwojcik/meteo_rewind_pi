@@ -12,7 +12,7 @@ void MrModel::InvalidateTrack()
 void MrModel::AddFileEntry(FileEntry&& entry)
 {
     // iterate IDs counter and push new entry to the list
-    entry.id = m_next_file_id++;
+    entry.file_id = m_next_file_id++;
     m_files.entries.push_back(std::move(entry));
 
     InvalidateTrack();
@@ -22,7 +22,7 @@ void MrModel::RemoveFileEntry(int file_id)
 {
     // loop over entries, find matching ID end erase it from the list
     for (size_t i = 0; i < m_files.entries.size(); i++) {
-        if (m_files.entries[i].id == file_id) {
+        if (m_files.entries[i].file_id == file_id) {
             m_files.entries.erase(m_files.entries.begin() + i);
 
             InvalidateTrack();
@@ -35,7 +35,7 @@ void MrModel::UpdateFileChecked(int file_id, bool state)
 {
     // loop over entries, find matching ID and update its checked state
     for (size_t i = 0; i < m_files.entries.size(); i++) {
-        if (m_files.entries[i].id == file_id) {
+        if (m_files.entries[i].file_id == file_id) {
             if (m_files.entries[i].is_checked == state) return;
 
             m_files.entries[i].is_checked = state;

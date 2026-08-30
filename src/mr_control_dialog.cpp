@@ -974,7 +974,9 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
     ToggleTrackActions();
     UpdateWeatherStatus();
 
-    ShowFetchError(error);
+    if (error != FetchError::OK) {
+        ShowFetchError(error);
+    }
 
     if (m_settings.GetOpenVisAfterFetch()) {
         if (error == FetchError::OK && m_model.HasTrackWeather() && !m_model.HasMissingTrackWeather()) {
@@ -1438,12 +1440,6 @@ void MrControlDialog::ShowFetchError(FetchError error)
     int icon = wxICON_ERROR;
 
     switch (error) {
-        case FetchError::OK:
-            title = wxT("Fetch Completed");
-            msg = wxT("All points fetched successfully.");
-            icon = wxICON_INFORMATION;
-            break;
-
         case FetchError::ERR_CONNECTION:
             msg = wxT("Could not connect to API.\nCheck your connection and try again.");
             break;

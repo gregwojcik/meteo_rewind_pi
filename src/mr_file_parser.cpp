@@ -195,7 +195,7 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
 {
     out_entry.filepath = file_path;
     out_entry.stats = FileParseStats();
-    out_entry.segments.clear();
+    out_entry.tracks.clear();
     out_weather.clear();
 
     tinyxml2::XMLDocument doc;
@@ -220,6 +220,14 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     /* Loop through all track elements */
     for (tinyxml2::XMLElement* trk = root->FirstChildElement("trk"); trk; trk = trk->NextSiblingElement("trk"))
     {
+        FileTrack track;
+
+        // read & save track name if exists
+        tinyxml2::XMLElement* name_el = trk->FirstChildElement("name");
+        if (name_el && name_el->GetText()) {
+            track.name = name_el->GetText();
+        }
+
         for (tinyxml2::XMLElement* trkseg = trk->FirstChildElement("trkseg"); trkseg; trkseg = trkseg->NextSiblingElement("trkseg"))
         {
             TrackSegment segment;
@@ -268,22 +276,30 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
                     out_weather.push_back(std::move(record));
                 }
 
-                // append valid point to current segment
+                // append valid point; update point count stats
                 segment.points.push_back(std::move(point));
+                out_entry.stats.pt_count++;
             }
 
             // skip empty segments
             if (segment.points.empty()) continue;
 
-            // append valid segments; update stats
-            out_entry.stats.pt_count += static_cast<int>(segment.points.size());
-            out_entry.segments.push_back(std::move(segment));
+            // append valid segments; update segment count stats
+            track.segments.push_back(std::move(segment));
+            out_entry.stats.seg_count++;
         }
+
+        // skip empty tracks
+        if (track.segments.empty()) continue;
+
+        // append valid tracks; update track count stats
+        out_entry.tracks.push_back(std::move(track));
+        out_entry.stats.trk_count++;
     }
 
     /* Handle errors and stats */
 
-    if (out_entry.segments.empty()) {
+    if (out_entry.tracks.empty()) {
         wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - no valid points found", file_path.c_str());
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
@@ -292,8 +308,10 @@ FileError MrFileParser::Parse(const std::string& file_path, FileEntry& out_entry
     out_entry.stats.time_min = time_min;
     out_entry.stats.time_max = time_max;
 
-    wxLogMessage("MeteoRewind: [GPX] Parse OK, File: '%s' - points=%d (raw=%d)",
+    wxLogMessage("MeteoRewind: [GPX] Parse OK, File: '%s' - trk=%d, seg=%d, points=%d (raw=%d)",
         file_path.c_str(),
+        out_entry.stats.trk_count,
+        out_entry.stats.seg_count,
         out_entry.stats.pt_count,
         out_entry.stats.pt_raw);
 
@@ -309,26 +327,30 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
     for (const auto& entry : files.entries) {
         if (!entry.is_checked) continue;
 
-        /* Loop through all its segments */
-        for (const auto& seg : entry.segments) {
-            std::vector<Point> points = seg.points;
+        /* Loop through all its tracks */
+        for (const auto& trk : entry.tracks) {
 
-            out_stats.pt_raw += static_cast<int>(points.size());
+            /* Loop through all track segments */
+            for (const auto& seg : trk.segments) {
+                std::vector<Point> points = seg.points;
 
-            // remove local timestamp spikes in source order
-            out_stats.r_time_spike += FilterTimeSpikes(points);
+                out_stats.pt_raw += static_cast<int>(points.size());
 
-            // create chronological order within segment
-            SortPointsByTime(points);
+                // remove local timestamp spikes in source order
+                out_stats.r_time_spike += FilterTimeSpikes(points);
 
-            // remove points with duplicated timestamps, keeps first occurence
-            out_stats.r_duplicated += DeduplicatePoints(points);
+                // create chronological order within segment
+                SortPointsByTime(points);
 
-            // remove points outside selected time range
-            out_stats.r_trimmed += TrimPointsByTime(points, trim_min, trim_max);
+                // remove points with duplicated timestamps, keeps first occurence
+                out_stats.r_duplicated += DeduplicatePoints(points);
 
-            // split points into segments based on time/dist thresholds (SEGM)
-            out_stats.r_single_point += SegmentPoints(points, out_track);
+                // remove points outside selected time range
+                out_stats.r_trimmed += TrimPointsByTime(points, trim_min, trim_max);
+
+                // split points into segments based on time/dist thresholds (SEGM)
+                out_stats.r_single_point += SegmentPoints(points, out_track);
+            }
         }
     }
 

@@ -154,6 +154,10 @@ struct FileParseStats {
     int pt_raw   = 0;
     int pt_count = 0;
 
+    // Segment/track counts
+    int seg_count = 0;
+    int trk_count = 0;
+
     // Time range
     std::time_t time_min = 0;
     std::time_t time_max = 0;
@@ -178,13 +182,19 @@ struct FileProcessStats {
     int r_single_point = 0;
 };
 
+// `FileTrack` - a single parsed GPX track with its name and segments
+struct FileTrack {
+    std::string               name;
+    std::vector<TrackSegment> segments;
+};
+
 // `FileEntry` - per-file entry managed by the plugin after scanning
 struct FileEntry {
-    int                       id = 0;            // id assigned by plugin, used for managing file (removal, check toggle)
-    std::string               filepath;          // full path to file
-    FileParseStats            stats;             // results of parsing, contains basic stats for UI
-    std::vector<TrackSegment> segments;          // parsed GPX track segments
-    bool                      is_checked = true; // flag whether file is selected for processing
+    int                    id = 0;            // id assigned by plugin, used for managing file (removal, check toggle)
+    std::string            filepath;          // full path to file
+    FileParseStats         stats;             // results of parsing, contains basic stats for UI
+    std::vector<FileTrack> tracks;            // parsed GPX tracks
+    bool                   is_checked = true; // flag whether file is selected for processing
 };
 
 // `Files` - container for all files managed by plugin

@@ -56,7 +56,7 @@ private:
     // Performs the requested operation and queues its complete result
     void WorkerThread(wxEvtHandler* owner, FileRequest request);
 
-    // Parse a single GPX file into raw track segments, weather records and basic stats
+    // Parse a single GPX file into raw tracks, weather records and basic stats
     FileError Parse(const std::string& file_path, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
     // Process each input segment: filter, sort, deduplicate, trim, segment and sample into a single Track

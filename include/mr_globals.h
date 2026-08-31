@@ -38,8 +38,8 @@ constexpr double SEGMENTING_TIME_THRESHOLD_S = 14400.0; // 4 hours
 constexpr double SEGMENTING_DIST_THRESHOLD_M = 18000.0; // 18 km
 
 // constants for density reduction
-constexpr double DENSITY_TIME_THRESHOLD_S = 15.0; // 15 seconds
-constexpr double DENSITY_DIST_THRESHOLD_M = 12.0; // 12 meters
+constexpr double DENSITY_TIME_THRESHOLD_S = 30.0; // 30 seconds
+constexpr double DENSITY_DIST_THRESHOLD_M = 24.0; // 24 meters
 
 // constants for time calculations
 constexpr size_t HOUR_SEC = 3600;

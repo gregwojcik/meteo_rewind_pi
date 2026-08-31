@@ -772,7 +772,7 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
 
     const size_t scale_level = GetChartScaleLevel(chart_scale);
     const bool hide_selection = scale_level == 0;
-    const bool filter_overlaps = scale_level == 2;
+    const bool filter_spacing = scale_level == 1;
 
     bool has_prev_selected = false;
     double prev_x = 0.0;
@@ -800,26 +800,24 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
 
             if ((!has_vector_data) && (!has_symbol_data)) continue;
 
-            // filter direct overlaps between all selected points at close scale
+            // filter direct overlaps between all selected points
             bool overlaps = false;
-            if (filter_overlaps) {
-                for (const auto* shown_pt : shown_pts) {
-                    const double distance = std::hypot(pt.x - shown_pt->x, pt.y - shown_pt->y);
-                    if (distance >= overlap) continue;
+            for (const auto* shown_pt : shown_pts) {
+                const double distance = std::hypot(pt.x - shown_pt->x, pt.y - shown_pt->y);
+                if (distance >= overlap) continue;
 
-                    overlaps = true;
-                    break;
-                }
+                overlaps = true;
+                break;
             }
             if (overlaps) continue;
 
             // checks for minimum spacing between selected points to avoid densification
-            if ((!filter_overlaps) && (has_prev_selected)) {
+            if ((filter_spacing) && (has_prev_selected)) {
                 const double distance = std::hypot(pt.x - prev_x, pt.y - prev_y);
                 if (distance < spacing) continue;
             }
 
-            if (filter_overlaps) shown_pts.push_back(&pt);
+            shown_pts.push_back(&pt);
 
             pt.is_selected = true;
             has_prev_selected = true;

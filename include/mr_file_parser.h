@@ -98,7 +98,7 @@ private:
     int ReduceTrackDensity(Track& track, const Weather& weather);
 
     // Select track points using distance and time sampling thresholds
-    std::vector<PointIndex> SamplePoints(const Track& track, const Weather& weather, int& cached_count);
+    int SamplePoints(Track& track, const Weather& weather, int& cached_count);
 };
 
 #endif  // MR_FILE_PARSER_H

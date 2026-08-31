@@ -365,8 +365,7 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
     out_stats.r_dense = ReduceTrackDensity(out_track, weather);
 
     // sample processed track with time/dist thresholds (SMPL / PORT)
-    out_track.sampled_points = SamplePoints(out_track, weather, out_stats.pt_cached);
-    out_stats.pt_sampled = static_cast<int>(out_track.sampled_points.size());
+    out_stats.pt_sampled = SamplePoints(out_track, weather, out_stats.pt_cached);
 
     // calculate final stats (seg/pt counts)
     out_stats.seg_count = static_cast<int>(out_track.segments.size());
@@ -774,9 +773,9 @@ int MrFileParser::ReduceTrackDensity(Track& track, const Weather& weather)
     return discarded_pts;
 }
 
-std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track, const Weather& weather, int& cached_count)
+int MrFileParser::SamplePoints(Track& track, const Weather& weather, int& cached_count)
 {
-    std::vector<PointIndex> sampled_points;
+    auto& sampled_points = track.sampled_points;
 
     // loop over all track segments
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
@@ -855,5 +854,5 @@ std::vector<PointIndex> MrFileParser::SamplePoints(const Track& track, const Wea
         if (weather.Find(last_pt)) ++cached_count;
     }
 
-    return sampled_points;
+    return static_cast<int>(sampled_points.size());
 }

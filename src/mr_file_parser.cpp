@@ -361,17 +361,20 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
+    // reduce density of track based on time/dist thresholds (DENS)
+    out_stats.r_dense = ReduceTrackDensity(out_track, weather);
+
+    // sample processed track with time/dist thresholds (SMPL / PORT)
+    out_track.sampled_points = SamplePoints(out_track, weather, out_stats.pt_cached);
+    out_stats.pt_sampled = static_cast<int>(out_track.sampled_points.size());
+
     // calculate final stats (seg/pt counts)
     out_stats.seg_count = static_cast<int>(out_track.segments.size());
     for (const auto& segment : out_track.segments) {
         out_stats.pt_count += static_cast<int>(segment.points.size());
     }
 
-    // sample processed track with time/dist thresholds (SMPL / PORT)
-    out_track.sampled_points = SamplePoints(out_track, weather, out_stats.pt_cached);
-    out_stats.pt_sampled = static_cast<int>(out_track.sampled_points.size());
-
-    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, cached=%d, r_spike=%d, r_single=%d, r_trim=%d, r_dup=%d)",
+    wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, cached=%d, r_spike=%d, r_single=%d, r_trim=%d, r_dup=%d, r_dense=%d)",
                  out_stats.seg_count,
                  out_stats.pt_count,
                  out_stats.pt_raw,
@@ -380,7 +383,8 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
                  out_stats.r_time_spike,
                  out_stats.r_single_point,
                  out_stats.r_trimmed,
-                 out_stats.r_duplicated);
+                 out_stats.r_duplicated,
+                 out_stats.r_dense);
 
     return FileError::OK;
 }
@@ -719,6 +723,52 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
     }
     else {
         discarded_pts += static_cast<int>(curr_seg.points.size());
+    }
+
+    return discarded_pts;
+}
+
+/* Reduces track density. Uses density thresholds to remove points that are too close in time or space. Applies to tracks with dense GPX points, like Navionics. */
+int MrFileParser::ReduceTrackDensity(Track& track, const Weather& weather)
+{
+    int discarded_pts = 0;
+
+    // loop over all track segments; for each, reduce geometry points
+    for (auto& segment : track.segments) {
+
+        auto& old_points = segment.points;
+        std::vector<Point> new_points;
+        new_points.reserve(old_points.size());
+
+        // always keep first point in each segment
+        new_points.push_back(old_points.front());
+
+        // check interior points relative to the last point kept in the segment
+        for (size_t i = 1; i < (old_points.size() - 1); i++) {
+            const Point& prev = new_points.back();
+            const Point& curr = old_points[i];
+
+            // always keep points with cached weather
+            if (weather.Find(curr)) {
+                new_points.push_back(curr);
+                continue;
+            }
+
+            const double time_diff = std::difftime(curr.timestamp, prev.timestamp);
+            const double dist_diff = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);
+
+            // remove point only when both density thresholds are not reached
+            if ((time_diff < DENSITY_TIME_THRESHOLD_S) && (dist_diff < DENSITY_DIST_THRESHOLD_M)) continue;
+
+            new_points.push_back(curr);
+        }
+
+        // always keep last point in each segment
+        new_points.push_back(old_points.back());
+
+        // update stats and replace segment with new points
+        discarded_pts += static_cast<int>(old_points.size() - new_points.size());
+        segment.points = std::move(new_points);
     }
 
     return discarded_pts;

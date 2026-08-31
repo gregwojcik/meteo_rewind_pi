@@ -187,6 +187,7 @@ struct FileProcessStats {
     int r_duplicated   = 0;
     int r_trimmed      = 0;
     int r_single_point = 0;
+    int r_dense        = 0;
 };
 
 // `FileTrack` - a single parsed GPX track with its name and segments

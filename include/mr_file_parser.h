@@ -59,7 +59,7 @@ private:
     // Parse a single GPX file into raw tracks, weather records and basic stats
     FileError Parse(const std::string& path_in, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
-    // Process each input segment: filter, sort, deduplicate, trim, segment and sample into a single Track
+    // Process each input segment: filter, sort, deduplicate, trim, segment, reduce and sample into a single Track
     FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
 
     // Export selected track (source/processed) to a GPX file
@@ -93,6 +93,9 @@ private:
 
     // Split list of points into segments by specified time and distance, returns number of points removed
     int SegmentPoints(std::vector<Point>& points, Track& out_track);
+
+    // Reduce track density; removes close geometry points based on time/dist thresholds; returns number of points removed
+    int ReduceTrackDensity(Track& track, const Weather& weather);
 
     // Select track points using distance and time sampling thresholds
     std::vector<PointIndex> SamplePoints(const Track& track, const Weather& weather, int& cached_count);

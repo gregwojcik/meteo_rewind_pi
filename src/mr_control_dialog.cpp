@@ -96,6 +96,12 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_chk_exp_name(nullptr),
       m_txt_exp_name(nullptr),
       m_chk_exp_weather(nullptr),
+      m_txt_exp_status(nullptr),
+      m_txt_exp_tracks(nullptr),
+      m_txt_exp_segments(nullptr),
+      m_txt_exp_points(nullptr),
+      m_txt_exp_time_range(nullptr),
+      m_txt_exp_weather_points(nullptr),
       m_btn_export(nullptr),
       m_choice_unit_preset(nullptr),
       m_choice_temp_unit(nullptr),
@@ -336,6 +342,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     wxBoxSizer* export_sizer = new wxBoxSizer(wxVERTICAL);
     wxStaticBoxSizer* export_opts_sizer = new wxStaticBoxSizer(wxVERTICAL, export_page, wxT("Export Mode"));
+    wxStaticBoxSizer* export_prev_sizer = new wxStaticBoxSizer(wxVERTICAL, export_page, wxT("Export Preview"));
 
     // export mode selection
     m_radbtn_exp_src_mode = new wxRadioButton(export_page, wxID_ANY, wxT("Source (tracks from selected input files)"), wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
@@ -353,6 +360,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_chk_exp_weather->SetToolTip(wxT("Add available MeteoRewind weather data to exported track points."));
 
         m_chk_exp_name = new wxCheckBox(export_page, wxID_ANY, wxT("Set track name"));
+        m_chk_exp_name->SetToolTip(wxT("Replace the processed track name in the exported GPX file."));
         m_txt_exp_name = new wxTextCtrl(export_page, wxID_ANY);
 
         wxBoxSizer* track_name_row = new wxBoxSizer(wxHORIZONTAL);
@@ -371,10 +379,38 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         export_opts_sizer->Add(prc_opts_row, 0, wxEXPAND | wxALL, 6);
     }
 
+    // export content preview
+    {
+        wxFlexGridSizer* preview_grid = new wxFlexGridSizer(2, FromDIP(4), FromDIP(10));
+        preview_grid->AddGrowableCol(1, 1);
+
+        m_txt_exp_status = new wxStaticText(export_page, wxID_ANY, wxT("-"));
+        m_txt_exp_tracks = new wxStaticText(export_page, wxID_ANY, wxT("-"));
+        m_txt_exp_segments = new wxStaticText(export_page, wxID_ANY, wxT("-"));
+        m_txt_exp_points = new wxStaticText(export_page, wxID_ANY, wxT("-"));
+        m_txt_exp_time_range = new wxStaticText(export_page, wxID_ANY, wxT("-"));
+        m_txt_exp_weather_points = new wxStaticText(export_page, wxID_ANY, wxT("-"));
+
+        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Status:")), 0, wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(m_txt_exp_status, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Tracks:")), 0, wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(m_txt_exp_tracks, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Segments:")), 0, wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(m_txt_exp_segments, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Points:")), 0, wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(m_txt_exp_points, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Time range (UTC):")), 0, wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(m_txt_exp_time_range, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Weather points:")), 0, wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(m_txt_exp_weather_points, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+
+        export_prev_sizer->Add(preview_grid, 0, wxEXPAND | wxALL, 6);
+    }
+
     m_btn_export = new wxButton(export_page, wxID_ANY, wxT("Export Track to GPX..."));
 
     export_sizer->Add(export_opts_sizer, 0, wxEXPAND | wxALL, 10);
-    export_sizer->AddStretchSpacer(1);
+    export_sizer->Add(export_prev_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
     export_sizer->Add(m_btn_export, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
 
     export_page->SetSizer(export_sizer);
@@ -484,6 +520,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     weather_sizer->GetStaticBox()->SetFont(section_font);
     layers_sizer->GetStaticBox()->SetFont(section_font);
     export_opts_sizer->GetStaticBox()->SetFont(section_font);
+    export_prev_sizer->GetStaticBox()->SetFont(section_font);
     units_sizer->GetStaticBox()->SetFont(section_font);
     behavior_sizer->GetStaticBox()->SetFont(section_font);
 
@@ -500,6 +537,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     UpdateTrimRange();
     UpdateWeatherStatus();
     UpdateExportMode();
+    UpdateExportPreview();
     UpdateUnitSelection();
 
     SetSizerAndFit(main_sizer);
@@ -533,6 +571,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     m_radbtn_exp_prc_mode->Bind(wxEVT_RADIOBUTTON, &MrControlDialog::OnExportModeChanged, this);
     m_radbtn_exp_src_mode->Bind(wxEVT_RADIOBUTTON, &MrControlDialog::OnExportModeChanged, this);
+    m_chk_exp_weather->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnExportWeatherToggle, this);
     m_chk_exp_name->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnExportNameToggle, this);
     m_btn_export->Bind(wxEVT_BUTTON, &MrControlDialog::OnExportTracks, this);
 
@@ -638,6 +677,7 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
     UpdateTrimRange();
     UpdateWeatherStatus();
     UpdateExportMode();
+    UpdateExportPreview();
 
     // toggle state of buttons that depend on checked files
     ToggleProcessButton();
@@ -840,6 +880,12 @@ void MrControlDialog::OnExportModeChanged(wxCommandEvent&)
     }
 
     ToggleExportSection();
+    UpdateExportPreview();
+}
+
+void MrControlDialog::OnExportWeatherToggle(wxCommandEvent&)
+{
+    UpdateExportPreview();
 }
 
 void MrControlDialog::OnExportNameToggle(wxCommandEvent&)
@@ -934,6 +980,7 @@ void MrControlDialog::OnFileListChanged()
     UpdateTrimRange();
     UpdateWeatherStatus();
     UpdateExportMode();
+    UpdateExportPreview();
 
     // toggle state of buttons that depend on file list content
     ToggleProcessButton();
@@ -996,6 +1043,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 
             UpdateWeatherStatus();
             UpdateExportMode();
+            UpdateExportPreview();
 
             ToggleFetchButton();
             ToggleExportSection();
@@ -1047,6 +1095,8 @@ void MrControlDialog::OnFetchStarted()
 
     m_btn_fetch->SetLabel(wxT("Cancel"));
     m_btn_fetch->Enable(true);
+
+    m_txt_exp_status->SetLabel(wxT("Weather download in progress..."));
 }
 
 void MrControlDialog::OnPointFetched()
@@ -1064,6 +1114,7 @@ void MrControlDialog::OnFetchCompleted(FetchError error)
     ToggleVisSection(m_model.HasTrackWeather());
 
     UpdateWeatherStatus();
+    UpdateExportPreview();
 
     BuildScalarChoices();   // unnecessary (to check later)
     BuildVectorChoices();   // -||-
@@ -1341,6 +1392,117 @@ void MrControlDialog::UpdateExportMode()
 
     m_radbtn_exp_prc_mode->SetValue(has_track);
     m_radbtn_exp_src_mode->SetValue(!has_track);
+}
+
+void MrControlDialog::UpdateExportPreview()
+{
+    wxString status;
+    wxString tracks = wxT("-");
+    wxString segments = wxT("-");
+    wxString points = wxT("-");
+    wxString time_range = wxT("-");
+    wxString weather_points = wxT("-");
+
+    switch (GetSelectedExportMode()) {
+
+        case ExportMode::Source: {
+            if (!m_model.HasCheckedFiles()) {
+                status = wxT("No source tracks selected.");
+                break;
+            }
+
+            int track_count = 0;
+            int segment_count = 0;
+            int point_count = 0;
+            std::time_t time_min = 0;
+            std::time_t time_max = 0;
+
+            // loop over all checked files and sum stats
+            for (const auto& entry : m_model.GetFiles().entries) {
+                if (!entry.is_checked) continue;
+
+                // get entry stats
+                const auto& stats = entry.stats;
+
+                track_count += stats.trk_count;
+                segment_count += stats.seg_count;
+                point_count += stats.pt_count;
+
+                // find min/max time across all checked files
+                if ((time_min == 0) || (stats.time_min < time_min)) {
+                    time_min = stats.time_min;
+                }
+                if ((time_max == 0) || (stats.time_max > time_max)) {
+                    time_max = stats.time_max;
+                }
+            }
+
+            status = wxT("Ready to export.");
+            tracks = wxString::Format(wxT("%d"), track_count);
+            segments = wxString::Format(wxT("%d"), segment_count);
+            points = wxString::Format(wxT("%d"), point_count);
+            weather_points = wxT("0");
+
+            const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(time_min, "%d.%m.%Y %H:%M").c_str());
+            const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(time_max, "%d.%m.%Y %H:%M").c_str());
+            time_range = wxString::Format(wxT("%s - %s"), time_min_str, time_max_str);
+            break;
+        }
+
+        case ExportMode::Processed: {
+            if (!m_model.HasTrack()) {
+                status = wxT("No processed track available.");
+                break;
+            }
+
+            const auto& track = m_model.GetTrack();
+
+            int segment_count = static_cast<int>(track.segments.size());
+            int point_count = 0;
+            int weather_count = 0;
+            std::time_t time_min = 0;
+            std::time_t time_max = 0;
+
+            // loop over all segments and points in processed track
+            for (const auto& segment : track.segments) {
+                for (const auto& point : segment.points) {
+                    point_count++;
+
+                    // find min/max time across all track points
+                    if ((time_min == 0) || (point.timestamp < time_min)) {
+                        time_min = point.timestamp;
+                    }
+                    if ((time_max == 0) || (point.timestamp > time_max)) {
+                        time_max = point.timestamp;
+                    }
+
+                    if (m_chk_exp_weather->GetValue()
+                        && m_model.GetWeather().Find(point)) {
+                        weather_count++;
+                    }
+                }
+            }
+
+            status = wxT("Ready to export.");
+            tracks = wxT("1");
+            segments = wxString::Format(wxT("%d"), segment_count);
+            points = wxString::Format(wxT("%d"), point_count);
+            weather_points = wxString::Format(wxT("%d"), weather_count);
+
+            const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(time_min, "%d.%m.%Y %H:%M").c_str());
+            const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(time_max, "%d.%m.%Y %H:%M").c_str());
+            time_range = wxString::Format(wxT("%s - %s"), time_min_str, time_max_str);
+            break;
+        }
+    }
+
+    // set final labels in export preview section
+    m_txt_exp_status->SetLabel(status);
+    m_txt_exp_tracks->SetLabel(tracks);
+    m_txt_exp_segments->SetLabel(segments);
+    m_txt_exp_points->SetLabel(points);
+    m_txt_exp_time_range->SetLabel(time_range);
+    m_txt_exp_weather_points->SetLabel(weather_points);
 }
 
 /* Updates selection in all unit choices; used on init and on preset change. */

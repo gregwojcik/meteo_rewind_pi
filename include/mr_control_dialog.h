@@ -95,6 +95,12 @@ private:
     wxCheckBox* m_chk_exp_name;
     wxTextCtrl* m_txt_exp_name;
     wxCheckBox* m_chk_exp_weather;
+    wxStaticText* m_txt_exp_status;
+    wxStaticText* m_txt_exp_tracks;
+    wxStaticText* m_txt_exp_segments;
+    wxStaticText* m_txt_exp_points;
+    wxStaticText* m_txt_exp_time_range;
+    wxStaticText* m_txt_exp_weather_points;
     wxButton*   m_btn_export;
 
     // Page 4 - Settings
@@ -147,8 +153,9 @@ private:
     void OnScalarChanged(wxCommandEvent& event);
     void OnVisSelectionChanged(wxCommandEvent& event);
 
-    // Handles export mode and track name option changes
+    // Handles export mode and options changes
     void OnExportModeChanged(wxCommandEvent& event);
+    void OnExportWeatherToggle(wxCommandEvent& event);
     void OnExportNameToggle(wxCommandEvent& event);
 
     // Handles `Export Tracks` button, opens save dialog and exports selected tracks
@@ -176,8 +183,8 @@ private:
     void UpdateFilesSummary();
     void UpdateTrimRange();
     void UpdateWeatherStatus();
-
     void UpdateExportMode();
+    void UpdateExportPreview();
     void UpdateUnitSelection();
 
     void ToggleFileControls(bool state);

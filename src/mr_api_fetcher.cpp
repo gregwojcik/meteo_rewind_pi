@@ -721,12 +721,14 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     const WeatherData& a = in_series.at(0);
     const WeatherData& b = in_series.at(1);
 
-    // scalar parameters — linear interpolation
+    // cumulative parameters - use first value
+    out_data.rain     = a.rain;
+    out_data.snowfall = a.snowfall;
+
+    // instant parameters — linear interpolation
     out_data.temperature_2m          = InterpolateLinear(a.temperature_2m,          b.temperature_2m,          fraction);
     out_data.pressure_msl            = InterpolateLinear(a.pressure_msl,            b.pressure_msl,            fraction);
     out_data.cloud_cover             = InterpolateLinear(a.cloud_cover,             b.cloud_cover,             fraction);
-    out_data.rain                    = InterpolateLinear(a.rain,                    b.rain,                    fraction);
-    out_data.snowfall                = InterpolateLinear(a.snowfall,                b.snowfall,                fraction);
     out_data.wind_gusts_10m          = InterpolateLinear(a.wind_gusts_10m,          b.wind_gusts_10m,          fraction);
     out_data.wave_period             = InterpolateLinear(a.wave_period,             b.wave_period,             fraction);
     out_data.wind_wave_period        = InterpolateLinear(a.wind_wave_period,        b.wind_wave_period,        fraction);
@@ -739,33 +741,23 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     out_data.is_day       = InterpolateNearest(a.is_day,       b.is_day,       fraction);
 
     // vector parameters — U/V decomposition for pairs (value, direction)
-    auto [wind_speed, wind_dir] = InterpolateVector(a.wind_speed_10m, a.wind_direction_10m,
-                                                    b.wind_speed_10m, b.wind_direction_10m,
-                                                    fraction);
+    auto [wind_speed, wind_dir] = InterpolateVector(a.wind_speed_10m, a.wind_direction_10m, b.wind_speed_10m, b.wind_direction_10m, fraction);
     out_data.wind_speed_10m     = wind_speed;
     out_data.wind_direction_10m = wind_dir;
 
-    auto [wave_height, wave_dir] = InterpolateVector(a.wave_height, a.wave_direction,
-                                                     b.wave_height, b.wave_direction,
-                                                     fraction);
+    auto [wave_height, wave_dir] = InterpolateVector(a.wave_height, a.wave_direction, b.wave_height, b.wave_direction, fraction);
     out_data.wave_height    = wave_height;
     out_data.wave_direction = wave_dir;
 
-    auto [wind_wave_height, wind_wave_dir] = InterpolateVector(a.wind_wave_height, a.wind_wave_direction,
-                                                               b.wind_wave_height, b.wind_wave_direction,
-                                                               fraction);
+    auto [wind_wave_height, wind_wave_dir] = InterpolateVector(a.wind_wave_height, a.wind_wave_direction, b.wind_wave_height, b.wind_wave_direction, fraction);
     out_data.wind_wave_height    = wind_wave_height;
     out_data.wind_wave_direction = wind_wave_dir;
 
-    auto [swell_wave_height, swell_wave_dir] = InterpolateVector(a.swell_wave_height, a.swell_wave_direction,
-                                                                 b.swell_wave_height, b.swell_wave_direction,
-                                                                 fraction);
+    auto [swell_wave_height, swell_wave_dir] = InterpolateVector(a.swell_wave_height, a.swell_wave_direction, b.swell_wave_height, b.swell_wave_direction, fraction);
     out_data.swell_wave_height    = swell_wave_height;
     out_data.swell_wave_direction = swell_wave_dir;
 
-    auto [ocean_current_velocity, ocean_current_dir] = InterpolateVector(a.ocean_current_velocity, a.ocean_current_direction,
-                                                                         b.ocean_current_velocity, b.ocean_current_direction,
-                                                                         fraction);
+    auto [ocean_current_velocity, ocean_current_dir] = InterpolateVector(a.ocean_current_velocity, a.ocean_current_direction, b.ocean_current_velocity, b.ocean_current_direction, fraction);
     out_data.ocean_current_velocity  = ocean_current_velocity;
     out_data.ocean_current_direction = ocean_current_dir;
 

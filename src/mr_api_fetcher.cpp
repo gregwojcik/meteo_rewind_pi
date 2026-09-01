@@ -722,8 +722,8 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     const WeatherData& b = in_series.at(1);
 
     // cumulative parameters - use first value
-    out_data.rain     = a.rain;
-    out_data.snowfall = a.snowfall;
+    out_data.rain     = b.rain;
+    out_data.snowfall = b.snowfall;
 
     // instant parameters — linear interpolation
     out_data.temperature_2m          = InterpolateLinear(a.temperature_2m,          b.temperature_2m,          fraction);

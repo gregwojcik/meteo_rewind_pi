@@ -721,7 +721,7 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     const WeatherData& a = in_series.at(0);
     const WeatherData& b = in_series.at(1);
 
-    // cumulative parameters - use first value
+    // cumulative parameters - use second value (after point's timestamp)
     out_data.rain     = b.rain;
     out_data.snowfall = b.snowfall;
 

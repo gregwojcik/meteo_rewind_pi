@@ -1146,7 +1146,7 @@ void MrControlDialog::UpdateFileListContent()
 
     // iterate over all files in plugin and add them, restore checked state
     for (const auto& entry : m_model.GetFiles().entries) {
-        wxFileName fn(wxString::FromUTF8(entry.file_path.c_str()));
+        wxFileName fn(wxString(entry.file_path.c_str()));
         long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
 
         // store file id for identification in events
@@ -1799,8 +1799,8 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
     switch (dialog->m_file_list->GetSortIndicator()) {
 
         case 0: {
-            const wxFileName first_path(wxString::FromUTF8(first.file_path.c_str()));
-            const wxFileName second_path(wxString::FromUTF8(second.file_path.c_str()));
+            const wxFileName first_path(wxString(first.file_path.c_str()));
+            const wxFileName second_path(wxString(second.file_path.c_str()));
             result = first_path.GetFullName().CmpNoCase(second_path.GetFullName());
             break;
         }

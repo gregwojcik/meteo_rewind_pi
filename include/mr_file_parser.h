@@ -59,7 +59,7 @@ private:
     // Parse a single GPX file into raw tracks, weather records and basic stats
     FileError Parse(const std::string& path_in, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
-    // Process each input segment: filter, sort, deduplicate, trim, segment, reduce and sample into a single Track
+    // Process checked files: sort, deduplicate, trim, segment, reduce and sample into a single Track
     FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
 
     // Export selected track (source/processed) to a GPX file
@@ -80,7 +80,7 @@ private:
     static bool ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherData& out_weather);
 
     // Remove local forward and backward timestamp spikes, returns number of points removed
-    int FilterTimeSpikes(std::vector<Point>& points);
+    // int FilterTimeSpikes(std::vector<Point>& points);
 
     // Stable sort list of points by timestamp ascending
     void SortPointsByTime(std::vector<Point>& points);

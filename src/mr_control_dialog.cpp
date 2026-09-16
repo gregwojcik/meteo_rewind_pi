@@ -30,10 +30,6 @@
 
 namespace {
 
-/* Constants for file list */
-constexpr int FILE_LIST_MIN_ROWS = 3;
-constexpr int FILE_LIST_MIN_HEIGHT = 120;
-
 /* Custom ComboBox for parameter selection */
 #ifdef __WXMSW__
 class MrParamComboBox : public wxBitmapComboBox {
@@ -151,7 +147,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     // `File list`, resizes to fit up to 10 rows
     {
-        m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxSize(-1, FILE_LIST_MIN_HEIGHT), wxLC_REPORT | wxLC_SINGLE_SEL);
+        m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
         m_file_list->EnableCheckBoxes(true);
 
         m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 190);
@@ -511,6 +507,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_notebook->AddPage(settings_page, wxT(" Settings "));
 
     main_sizer->Add(m_notebook, 1, wxEXPAND | wxALL, 10);
+    SetSizerAndFit(main_sizer);
 
     // set section header fonts
     wxFont section_font = file_sizer->GetStaticBox()->GetFont();
@@ -532,15 +529,17 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     ToggleVisSection(false);
     ToggleExportSection(false);
 
-    // update controls on startup
+    // update controls state, content or size on startup
     UpdateFilesSummary();
     UpdateTrimRange();
     UpdateWeatherStatus();
     UpdateExportMode();
     UpdateExportPreview();
     UpdateUnitSelection();
+    UpdateFileListHeight();
 
-    SetSizerAndFit(main_sizer);
+    // fit dialog to content if controls were changed (now only file list)
+    main_sizer->Fit(this);
 
 
     /* ************************* */
@@ -1161,16 +1160,28 @@ void MrControlDialog::UpdateFileListContent()
 
 void MrControlDialog::UpdateFileListHeight()
 {
-    const int extra_rows = m_file_list->GetItemCount() - FILE_LIST_MIN_ROWS;
-    int list_height = FILE_LIST_MIN_HEIGHT;
+    const int item_count = m_file_list->GetItemCount();
+    const int min_rows = 3;
 
-    if (extra_rows > 0) {
-        wxRect row_rect;
-        if (m_file_list->GetItemRect(0, row_rect)) {
-            list_height += extra_rows * row_rect.GetHeight();
-        }
+    wxRect row_rect;
+
+    // get row rectangle; if list is empty, insert temp row just to calculate height
+    if (item_count == 0) {
+        m_file_list->InsertItem(0, wxEmptyString);
+        m_file_list->GetItemRect(0, row_rect);
+        m_file_list->DeleteItem(0);
+    }
+    else {
+        m_file_list->GetItemRect(0, row_rect);
     }
 
+    if (row_rect.IsEmpty()) return;
+
+    const int rows_count = (item_count > min_rows) ? item_count : min_rows;
+    const int border_height = m_file_list->GetSize().GetHeight() - m_file_list->GetClientSize().GetHeight();
+    const int list_height = border_height + row_rect.GetTop() + rows_count * row_rect.GetHeight();
+
+    // set control minimum size
     m_file_list->SetMinSize(wxSize(m_file_list->GetSize().GetWidth(), list_height));
 }
 

@@ -55,6 +55,34 @@ bool MrModel::HasCheckedFiles() const
     return false;
 }
 
+std::pair<std::time_t, std::time_t> MrModel::GetFilesTimeRange() const
+{
+    // find time range across all checked files
+    std::time_t range_min = 0;
+    std::time_t range_max = 0;
+    bool has_range = false;
+
+    for (const auto& entry : m_files.entries) {
+        if (!entry.is_checked) continue;
+
+        const FileParseStats& s = entry.stats;
+
+        // first checked file entry; set min/max
+        if (!has_range) {
+            range_min = s.time_min;
+            range_max = s.time_max;
+            has_range = true;
+            continue;
+        }
+
+        // next entries; update min/max
+        if (s.time_min < range_min) range_min = s.time_min;
+        if (s.time_max > range_max) range_max = s.time_max;
+    }
+
+    return {range_min, range_max};
+}
+
 bool MrModel::StoreWeather(WeatherRecord record)
 {
     try {

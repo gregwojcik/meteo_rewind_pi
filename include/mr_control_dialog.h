@@ -2,6 +2,8 @@
 #define MR_CONTROL_DIALOG_H
 
 #include <cstddef>
+#include <ctime>
+#include <utility>
 
 #include <wx/dialog.h>
 #include <wx/button.h>
@@ -46,6 +48,9 @@ public:
     void OnFetchStarted();
     void OnPointFetched();
     void OnFetchCompleted(FetchError error);
+
+    // Helper; returns time trim range in UTC
+    std::pair<std::time_t, std::time_t> GetTrimRange() const;
 
 private:
     // Pointer to the main plugin (read/write)
@@ -181,7 +186,7 @@ private:
     void UpdateFileListHeight();
     void UpdateFileListSort();
     void UpdateFilesSummary();
-    void UpdateTrimRange();
+    void UpdateTrimRange(bool reset = false);
     void UpdateWeatherStatus();
     void UpdateExportMode();
     void UpdateExportPreview();

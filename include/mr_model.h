@@ -3,6 +3,9 @@
 
 #include "mr_types.h"
 
+#include <ctime>
+#include <utility>
+
 class MrModel {
 public:
 
@@ -22,6 +25,9 @@ public:
     // File check state management
     void UpdateFileChecked(int file_id, bool state);
     bool HasCheckedFiles() const;
+
+    // Returns min/max timestamps of checked files; {0, 0} if none are checked
+    std::pair<std::time_t, std::time_t> GetFilesTimeRange() const;
 
     /* **************************************** */
     /*             Track Management             */

@@ -1,13 +1,13 @@
-/******************************************************************************
- * $Id: meteo_rewind_pi.h,v 1.0 2015/01/28 01:54:37 jongough Exp $
- *
- * Project:  OpenCPN
- * Purpose:  MeteoRewind Plugin
- * Author:   Grzegorz Wójcik
- *
+/***************************************************************************
+ * $Id: meteo_rewind_pi.h,v 1.0 2015/01/28 01:54:37 jongough Exp $         *
+ *                                                                         *   
+ * Project:  OpenCPN                                                       *
+ * Purpose:  MeteoRewind Plugin                                            *
+ * Author:   Grzegorz Wójcik                                               *
+ *                                                                         *
  ***************************************************************************
- *   Copyright (C) 2010 by David S. Register   *
- *   $EMAIL$   *
+ *   Copyright (C) 2010 by David S. Register                               *
+ *   $EMAIL$                                                               *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or modify  *
  *   it under the terms of the GNU General Public License as published by  *
@@ -207,11 +207,8 @@ public:
     FileError ProcessFiles(std::time_t trim_min, std::time_t trim_max);
 
     // Exports selected track source to a GPX file at the given filepath; returns error or OK
-    FileError ExportTracks(
-        const wxString& path_out,
-        ExportMode exp_mode,
-        const wxString& track_name = wxEmptyString,
-        bool add_weather = false);
+    FileError ExportTracks(const wxString& path_out, ExportMode exp_mode, const wxString& track_name = wxEmptyString, bool add_weather = false);
+    
     // Fetches weather for all relevant track points with missing data
     bool FetchWeather();
 

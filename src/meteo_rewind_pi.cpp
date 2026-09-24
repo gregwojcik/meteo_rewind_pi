@@ -130,6 +130,9 @@ meteo_rewind_pi::meteo_rewind_pi(void *ppimgr) : opencpn_plugin_118(ppimgr)
 
 meteo_rewind_pi::~meteo_rewind_pi()
 {
+    m_process_timer.Stop();
+    Unbind(wxEVT_TIMER, &meteo_rewind_pi::OnProcessTimer, this, m_process_timer.GetId());
+
     m_zoom_timer.Stop();
     Unbind(wxEVT_TIMER, &meteo_rewind_pi::OnZoomTimer, this, m_zoom_timer.GetId());
 
@@ -154,13 +157,15 @@ int meteo_rewind_pi::Init(void)
     m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
     m_viewport_valid = false;
 
+    m_parent_window = GetOCPNCanvasWindow();
     eventsEnabled = true;
 
     AddLocaleCatalog( PLUGIN_CATALOG_NAME );
 
-    m_parent_window = GetOCPNCanvasWindow();
-
     LoadConfig();
+
+    // create processing options
+    m_process_opts = ProcessOptions();
 
     // initialize image engine
     m_img_engine.Init(GetPluginDataDir("meteo_rewind_pi"));
@@ -177,9 +182,15 @@ int meteo_rewind_pi::Init(void)
     // create control dialog
     m_control_dialog = new MrControlDialog(m_parent_window, this, m_model, m_img_engine, m_settings);
 
-    // other events
+    // timers for zoom and process events
+    m_process_timer.SetOwner(this);
     m_zoom_timer.SetOwner(this);
+
+    Bind(wxEVT_TIMER, &meteo_rewind_pi::OnProcessTimer, this, m_process_timer.GetId());
     Bind(wxEVT_TIMER, &meteo_rewind_pi::OnZoomTimer, this, m_zoom_timer.GetId());
+
+    // start cyclic process timer
+    m_process_timer.Start(PROCESS_TIMER_INTERVAL_MS);
 
 #ifdef PLUGIN_USE_SVG
     m_meteo_rewind_button_id = InsertPlugInToolSVG(
@@ -217,7 +228,10 @@ void meteo_rewind_pi::LateInit(void)
 
 bool meteo_rewind_pi::DeInit(void)
 {
+    // stop and unbind timers
+    m_process_timer.Stop();
     m_zoom_timer.Stop();
+    Unbind(wxEVT_TIMER, &meteo_rewind_pi::OnProcessTimer, this, m_process_timer.GetId());
     Unbind(wxEVT_TIMER, &meteo_rewind_pi::OnZoomTimer, this, m_zoom_timer.GetId());
 
     // shutdown worker threads; stop the fetcher, wait for parser (no cancel mechanism yet)
@@ -414,6 +428,35 @@ void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
     RequestRefresh(m_parent_window);
 }
 
+/* Runs on process timer tick. Performs track processing if there is no onging file/fetch operation and process input has changed.
+
+   Updates:
+   - `m_process_opts` with current input parameters
+*/
+void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
+{
+    if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) return;
+
+    // return if no input change
+    if (!HasProcessInputChanged()) return;
+
+    const auto [trim_min, trim_max] = m_control_dialog->GetTrimRange();
+    const auto file_ids = m_model.GetCheckedFilesIds();
+
+    // an empty selection has no time range and produces an empty track
+    if ((!file_ids.empty()) && (trim_min >= trim_max)) return;
+
+    // run processing in worker thread
+    if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), m_model.GetWeather(), trim_min, trim_max)) return;
+
+    // save input of last processing to avoid repeating it on next timer tick
+    m_process_opts.trim_min = trim_min;
+    m_process_opts.trim_max = trim_max;
+    m_process_opts.file_ids = file_ids;
+
+    m_control_dialog->OnFileOpStarted(FileOpMode::Process);
+}
+
 void meteo_rewind_pi::SaveConfig()
 {
     m_settings.SaveSettings(*g_PrivateDataDir);
@@ -559,12 +602,8 @@ void meteo_rewind_pi::RemoveFile(int file_id)
     // request file removal from model
     m_model.RemoveFileEntry(file_id);
 
-    SyncVisDataWithTrack();
-
     // notify UI to rebuild file list
     m_control_dialog->OnFileListChanged();
-
-    RequestRefresh(m_parent_window);
 }
 
 void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
@@ -575,26 +614,19 @@ void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
     }
 
     m_model.UpdateFileChecked(file_id, new_state);
-
-    SyncVisDataWithTrack();
-
-    RequestRefresh(m_parent_window);
 }
 
-FileError meteo_rewind_pi::ProcessFiles(std::time_t trim_min, std::time_t trim_max)
+/* Checks for changes in process input. Previous values are stored in `m_process_opts` and updated before each processing. */
+bool meteo_rewind_pi::HasProcessInputChanged() const
 {
-    if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
-        return FileError::ERR_OPERATION_IN_PROGRESS;
-    }
+    // check trim time range
+    const auto [trim_min, trim_max] = m_control_dialog->GetTrimRange();
+    if (trim_min != m_process_opts.trim_min || trim_max != m_process_opts.trim_max) return true;
 
-    // run processing in worker thread
-    if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), m_model.GetWeather(), trim_min, trim_max)) {
-        return FileError::ERR_INTERNAL;
-    }
+    // check file IDs list
+    if (m_model.GetCheckedFilesIds() != m_process_opts.file_ids) return true;
 
-    m_control_dialog->OnFileOpStarted(FileOpMode::Process);
-
-    return FileError::OK;
+    return false;
 }
 
 FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp_mode, const wxString& track_name, bool add_weather)
@@ -614,6 +646,10 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
         }
 
         case ExportMode::Processed: {
+            if (HasProcessInputChanged()) {
+                return FileError::ERR_OPERATION_IN_PROGRESS;
+            }
+
             if (!m_model.HasTrack()) {
                 return FileError::ERR_TRACKS_NOT_FOUND;
             }
@@ -641,25 +677,13 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
     return FileError::OK;
 }
 
-bool meteo_rewind_pi::IsFetching() const
+bool meteo_rewind_pi::StartFetch()
 {
-    return m_api_fetcher.IsFetching();
-}
+    // return if there is ongoing file op or current track is outdated (shouldn't happen but to be sure)
+    if ((m_file_parser.IsWorking()) || (HasProcessInputChanged())) return false;
 
-void meteo_rewind_pi::CancelFetch()
-{
-    if (!m_api_fetcher.IsFetching()) return;
-
-    wxLogMessage("MeteoRewind: [NET] Cancelling fetch request...");
-
-    m_api_fetcher.CancelFetch();
-}
-
-bool meteo_rewind_pi::FetchWeather()
-{
     // prepare sampled points with no weather data
     std::vector<Point> pts;
-
     try {
         pts = m_model.GetMissingWeatherPoints();
     }
@@ -674,7 +698,7 @@ bool meteo_rewind_pi::FetchWeather()
     FetchRequest request;
     request.points = std::move(pts);
 
-    if (!StartFetch(std::move(request))) return false;
+    if (!m_api_fetcher.TryFetch(m_worker_handler, std::move(request))) return false;
 
     // notify control dialog (UI)
     m_control_dialog->OnFetchStarted();
@@ -682,11 +706,13 @@ bool meteo_rewind_pi::FetchWeather()
     return true;
 }
 
-bool meteo_rewind_pi::StartFetch(FetchRequest request)
+void meteo_rewind_pi::CancelFetch()
 {
-    if (m_file_parser.IsWorking()) return false;
+    if (!m_api_fetcher.IsFetching()) return;
 
-    return m_api_fetcher.TryFetch(m_worker_handler, std::move(request));
+    wxLogMessage("MeteoRewind: [NET] Cancelling fetch request...");
+
+    m_api_fetcher.CancelFetch();
 }
 
 void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
@@ -721,6 +747,7 @@ void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
 
 void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
 {
+    // get file operation result and error
     const auto result = event.GetPayload<std::shared_ptr<FileResult>>();
     FileError error = result->error;
 
@@ -730,13 +757,13 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
                 case FileOpMode::Parse:
                     m_model.AddFileEntry(std::move(result->entry));
                     m_model.StoreWeatherBatch(std::move(result->weather));
-                    SyncVisDataWithTrack();
+                    m_vis_engine.InvalidateWeather(); // new file may contain new weather data
                     break;
 
                 case FileOpMode::Process:
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
-                    SyncVisDataWithTrack();
+                    m_vis_engine.ResetData(); // new track resets all vis data
                     break;
 
                 case FileOpMode::Export:
@@ -744,27 +771,21 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
             }
         }
         catch (const std::bad_alloc&) {
-            if (result->mode == FileOpMode::Process) {
-                m_model.SetTrack(Track());
-                m_model.SetProcessStats(FileProcessStats());
-                m_model.SetVisParams(VisParams());
-                SyncVisDataWithTrack();
-            }
-
             error = FileError::ERR_OUT_OF_MEMORY;
             wxLogMessage("MeteoRewind: [GPX] ERROR: Main thread ran out of memory while committing file result");
         }
+    }
+
+    // invalidate track and vis data if processing failed; necessary to clear outdated track from model and vis data
+    if ((result->mode == FileOpMode::Process) && (error != FileError::OK)) {
+        m_model.InvalidateTrack();
+        m_vis_engine.ResetData();
     }
 
     m_file_parser.FinishFileOp();
 
     RequestRefresh(m_parent_window);
     m_control_dialog->OnFileOpCompleted(result->mode, error);
-}
-
-void meteo_rewind_pi::SyncVisDataWithTrack()
-{
-    m_vis_engine.ResetData();
 }
 
 void meteo_rewind_pi::UpdateVis(const VisParams& params)

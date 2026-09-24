@@ -17,6 +17,7 @@
 #include <wx/string.h>
 #include <wx/textctrl.h>
 #include <wx/datectrl.h>
+#include <wx/dateevt.h>
 #include <wx/timectrl.h>
 
 class meteo_rewind_pi;
@@ -83,7 +84,6 @@ private:
     wxTimePickerCtrl* m_time_trim_start;
     wxTimePickerCtrl* m_time_trim_end;
     wxButton*         m_btn_trim_reset;
-    wxButton*         m_btn_process;
     wxStaticBitmap*   m_bmp_weather_indctr;
     wxStaticText*     m_txt_weather_status;
     wxButton*         m_btn_fetch;
@@ -148,8 +148,8 @@ private:
     // Handles trim range reset, restores range from checked files
     void OnTrimReset(wxCommandEvent& event);
 
-    // Handles `Process` button, triggers GPX parsing and processing in controller
-    void OnProcessFiles(wxCommandEvent& event);
+    // Updates action availability after date/time edits; processing is started only by the timer
+    void OnTrimChanged(wxDateEvent& event);
 
     // Handles `Fetch` button, triggers data fetching in controller    
     void OnFetchWeather(wxCommandEvent& event);
@@ -194,7 +194,6 @@ private:
 
     void ToggleFileControls(bool state);
     void ToggleTrimControls(bool state);
-    void ToggleProcessButton(bool state = true);
     void ToggleFetchButton(bool state = true);
     void ToggleVisSection(bool state);
     void ToggleExportSection(bool state = true);

@@ -362,12 +362,6 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
         out_stats.pt_count += static_cast<int>(segment.points.size());
     }
 
-    // return error when no valid segment remains
-    if (out_track.segments.empty()) {
-        wxLogMessage("MeteoRewind: [GPX] Process Failed: No valid segments remain");
-        return FileError::ERR_TRACKS_NOT_FOUND;
-    }
-
     wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, cached=%d, r_spike=%d, r_single=%d, r_trim=%d, r_dup=%d, r_dense=%d)",
                  out_stats.seg_count,
                  out_stats.pt_count,

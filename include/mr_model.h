@@ -12,38 +12,40 @@ public:
     /* **************************************** */
     /*             Files Management             */
     /* **************************************** */
-
-    // Files setter/getter
     const Files& GetFiles() const { return m_files; }
+
+    // File entry maangement; add/remove entries and update checked state
     void AddFileEntry(FileEntry&& entry);
     void RemoveFileEntry(int file_id);
+    void UpdateFileChecked(int file_id, bool state);
 
-    // Process stats setter/getter
+    // Process stats management
     const FileProcessStats& GetProcessStats() const { return m_process_stats; }
     void SetProcessStats(const FileProcessStats& stats) { m_process_stats = stats; }
 
-    // File check state management
-    void UpdateFileChecked(int file_id, bool state);
+    // Returns `true` if any file is checked for processing
     bool HasCheckedFiles() const;
 
-    // Returns min/max timestamps of checked files; {0, 0} if none are checked
-    std::pair<std::time_t, std::time_t> GetFilesTimeRange() const;
+    // Returns IDs of all checked files
+    std::vector<int> GetCheckedFilesIds() const;
+
+    // Returns min/max timestamps of all checked files; {0, 0} if none are checked
+    std::pair<std::time_t, std::time_t> GetCheckedFilesTimeRange() const;
 
     /* **************************************** */
     /*             Track Management             */
     /* **************************************** */
-
-    // Track setter/getter
     const Track& GetTrack() const { return m_track; }
     void SetTrack(Track&& track) { m_track = std::move(track); }
     
     bool HasTrack() const { return !m_track.segments.empty(); }
 
+    // Clears processed track and its stats when requested by the controller
+    void InvalidateTrack();
+
     /* **************************************** */
     /*           Weather & Fetching             */
     /* **************************************** */
-
-    // Weather cache getter and mutation
     const Weather& GetWeather() const { return m_weather; }
     bool StoreWeather(WeatherRecord record);
     bool StoreWeatherBatch(std::vector<WeatherRecord> records);
@@ -60,15 +62,10 @@ public:
     /* **************************************** */
     /*              Visualization               */
     /* **************************************** */
-
-    // Visualization parameters setter/getter
     const VisParams& GetVisParams() const { return m_vis_params; }
     void SetVisParams(const VisParams& params) { m_vis_params = params; }
 
 private:
-    // Invalidates processed track and its stats after input files change
-    void InvalidateTrack();
-
     // Main data structures for the plugin
     Track   m_track;
     Files   m_files;

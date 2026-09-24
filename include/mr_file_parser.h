@@ -59,7 +59,7 @@ private:
     // Parse a single GPX file into raw tracks, weather records and basic stats
     FileError Parse(const std::string& path_in, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
-    // Process checked files: sort, deduplicate, trim, segment, reduce and sample into a single Track
+    // Process checked files: sort, deduplicate, trim, segment, reduce and sample into a single Track; empty track is valid and returned when no files are checked or all points are rejected
     FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
 
     // Export selected track (source/processed) to a GPX file

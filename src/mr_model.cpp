@@ -14,8 +14,6 @@ void MrModel::AddFileEntry(FileEntry&& entry)
     // iterate IDs counter and push new entry to the list
     entry.file_id = m_next_file_id++;
     m_files.entries.push_back(std::move(entry));
-
-    InvalidateTrack();
 }
 
 void MrModel::RemoveFileEntry(int file_id)
@@ -24,8 +22,6 @@ void MrModel::RemoveFileEntry(int file_id)
     for (size_t i = 0; i < m_files.entries.size(); i++) {
         if (m_files.entries[i].file_id == file_id) {
             m_files.entries.erase(m_files.entries.begin() + i);
-
-            InvalidateTrack();
             return;
         }
     }
@@ -39,8 +35,6 @@ void MrModel::UpdateFileChecked(int file_id, bool state)
             if (m_files.entries[i].is_checked == state) return;
 
             m_files.entries[i].is_checked = state;
-
-            InvalidateTrack();
             return;
         }
     }
@@ -55,7 +49,18 @@ bool MrModel::HasCheckedFiles() const
     return false;
 }
 
-std::pair<std::time_t, std::time_t> MrModel::GetFilesTimeRange() const
+std::vector<int> MrModel::GetCheckedFilesIds() const
+{
+    std::vector<int> ids;
+
+    for (const auto& entry : m_files.entries) {
+        if (entry.is_checked) ids.push_back(entry.file_id);
+    }
+
+    return ids;
+}
+
+std::pair<std::time_t, std::time_t> MrModel::GetCheckedFilesTimeRange() const
 {
     // find time range across all checked files
     std::time_t range_min = 0;

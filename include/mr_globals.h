@@ -11,6 +11,7 @@ extern float g_GLMinSymbolLineWidth;
 
 // constants for timers
 constexpr int ZOOM_TIMER_DELAY_MS = 150;
+constexpr int PROCESS_TIMER_INTERVAL_MS = 1000;
 
 // constants for icons
 constexpr int PARAM_ICON_SIZE = 24;

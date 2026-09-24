@@ -190,35 +190,27 @@ public:
     void SetToolbarTool(void);
     void ToggleToolbarIcon(void);
 
-    // Settings management, setter/getter
+    /* Settings */
     const MrSettings& GetSettings() const { return m_settings; }
     bool SetSettings(const MrSettings& settings);
 
-    // Starts asynchronous parsing of filepath; returns error or OK
+    /* Files */
+    bool IsFileWorking() const { return m_file_parser.IsWorking(); }
+
     FileError AddFile(const wxString& path_in);
-
-    // Removes file with given id from `m_files.entries`
     void RemoveFile(int file_id);
-
-    // Toggles whether file is selected for parsing based on passed status
     void FileCheckToggle(int file_id, bool new_state);
 
-    // Starts asynchronous processing of checked GPX files; returns error or OK
-    FileError ProcessFiles(std::time_t trim_min, std::time_t trim_max);
+    bool HasProcessInputChanged() const;
 
-    // Exports selected track source to a GPX file at the given filepath; returns error or OK
     FileError ExportTracks(const wxString& path_out, ExportMode exp_mode, const wxString& track_name = wxEmptyString, bool add_weather = false);
     
-    // Fetches weather for all relevant track points with missing data
-    bool FetchWeather();
-
-    // Returns true if data fetching is currently in progress
-    bool IsFetching() const;
-
-    // Signals the worker thread to cancel after the current batch
+    /* Fetching */
+    bool StartFetch();
     void CancelFetch();
+    bool IsFetching() const { return m_api_fetcher.IsFetching(); }
 
-    // Updates visual parameters and refreshes chart
+    /* Visualization */
     void UpdateVis(const VisParams& params);
 
     tpicons *m_ptpicons;
@@ -240,26 +232,19 @@ public:
     MrPointTooltip* m_point_tooltip;
 
 private:
-    // Handles zoom timer to avoid excessive viewport updates while zooming
-    void OnZoomTimer(wxTimerEvent&);
+    /* Timers */
+    void OnZoomTimer(wxTimerEvent&);    // Handles zoom timer to avoid excessive viewport updates while zooming
+    void OnProcessTimer(wxTimerEvent&); // Starts processing when inputs change and both workers are idle
 
     void SaveConfig(void);
     void LoadConfig(void);
 
-    // Starts a prepared fetch request; common entry point for controller fetch operations
-    bool StartFetch(FetchRequest request);
-
-    // Handles actions after single point is fetched; updates model with fetched weather data
-    void PointFetched(wxThreadEvent& event);
-
-    // Handles actions after fetch is completed
-    void FetchCompleted(wxThreadEvent& event);
-
-    // Commits a complete parse/process result received from the file worker
+    // Commits a complete parse/process/export result received from the file worker
     void FileOpCompleted(wxThreadEvent& event);
 
-    // Synchronizes renderer data after the model track changes
-    void SyncVisDataWithTrack();
+    /* API Fetch */
+    void PointFetched(wxThreadEvent& event);   // Handles actions after single point is fetched; updates model with fetched weather data
+    void FetchCompleted(wxThreadEvent& event); // Handles actions after fetch is completed
 
     // Plugin's current user settings; manages configurable parameters; saves and loads config to/from file
     MrSettings       m_settings;
@@ -272,6 +257,9 @@ private:
     wxEvtHandler*    m_worker_handler = nullptr;
 
     wxTimer          m_zoom_timer;
+    wxTimer          m_process_timer;
+
+    ProcessOptions   m_process_opts;
 
     MrImgEngine      m_img_engine;
     MrVisEngine      m_vis_engine{m_model, m_img_engine, m_settings};

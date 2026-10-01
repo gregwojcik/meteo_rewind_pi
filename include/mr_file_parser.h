@@ -25,8 +25,8 @@ public:
     // Tries to parse a single GPX file in the worker thread
     bool TryParse(wxEvtHandler* owner, std::string path_in);
 
-    // Tries to process checked files in the worker thread
-    bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min, std::time_t trim_max);
+    // Tries to process selected files in the worker thread
+    bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, ProcessOptions process_opts);
 
     // Tries to export selected track (source/processed) in the worker thread
     bool TryExport(wxEvtHandler* owner, const Files& files, const Track& track, const Weather& weather, ExportOptions exp_opts);
@@ -59,8 +59,8 @@ private:
     // Parse a single GPX file into raw tracks, weather records and basic stats
     FileError Parse(const std::string& path_in, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
-    // Process checked files: sort, deduplicate, trim, segment, reduce and sample into a single Track; empty track is valid and returned when no files are checked or all points are rejected
-    FileError Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max);
+    // Process selected files: sort, deduplicate, trim, segment, reduce and sample into a single Track; empty track is valid when no file IDs are supplied or all points are rejected
+    FileError Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, FileProcessStats& out_stats);
 
     // Export selected track (source/processed) to a GPX file
     FileError Export(const Files& files, const Track& track, const Weather& weather, const ExportOptions& exp_opts);

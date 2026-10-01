@@ -224,7 +224,7 @@ struct ParseOptions {
 // `ProcessOptions` - input parameters for process mode
 struct ProcessOptions {
 
-    std::vector<int> file_ids; // for now used only to compare with previous inputs to detect changes; processing still uses `is_checked` flag in `FileEntry` struct
+    std::vector<int> file_ids;
 
     std::time_t trim_min = 0;
     std::time_t trim_max = 0;

@@ -88,15 +88,14 @@ bool MrFileParser::TryParse(wxEvtHandler* owner, std::string path_in)
     return TryStart(owner, std::move(request));
 }
 
-bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, std::time_t trim_min, std::time_t trim_max)
+bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, ProcessOptions process_opts)
 {
     // create file request for processing
     FileRequest request;
     request.mode = FileOpMode::Process;
     request.files = &files;
     request.weather = &weather;
-    request.process_opts.trim_min = trim_min;
-    request.process_opts.trim_max = trim_max;
+    request.process_opts = std::move(process_opts);
 
     return TryStart(owner, std::move(request));
 }
@@ -169,7 +168,7 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
                 break;
 
             case FileOpMode::Process:
-                result.error = Process(*request.files, *request.weather, result.track, result.process_stats, request.process_opts.trim_min, request.process_opts.trim_max);
+                result.error = Process(*request.files, *request.weather, request.process_opts, result.track, result.process_stats);
                 break;
 
             case FileOpMode::Export:
@@ -319,18 +318,19 @@ FileError MrFileParser::Parse(const std::string& path_in, FileEntry& out_entry, 
     return FileError::OK;
 }
 
-FileError MrFileParser::Process(const Files& files, const Weather& weather, Track& out_track, FileProcessStats& out_stats, std::time_t trim_min, std::time_t trim_max)
+FileError MrFileParser::Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, FileProcessStats& out_stats)
 {
     out_track = Track();
     out_stats = FileProcessStats();
     std::vector<Point> all_points;
 
-    // merge all points from checked files
+    // merge all points from selected files
     for (const auto& entry : files.entries) {
-        if (!entry.is_checked) continue;
+
+        // check if file is selected for processing; skip if not
+        if (std::find(process_opts.file_ids.begin(), process_opts.file_ids.end(), entry.file_id) == process_opts.file_ids.end()) continue;
 
         for (const auto& trk : entry.tracks) {
-
             for (const auto& seg : trk.segments) {
                 out_stats.pt_raw += static_cast<int>(seg.points.size());
                 all_points.insert(all_points.end(), seg.points.begin(), seg.points.end());
@@ -338,14 +338,14 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, Trac
         }
     }
 
-    // create chronological order across all checked source tracks
+    // create chronological order across all selected source tracks
     SortPointsByTime(all_points);
 
     // remove points with duplicated timestamps, keeps first occurence
     out_stats.r_duplicated += DeduplicatePoints(all_points);
 
     // remove points outside selected time range
-    out_stats.r_trimmed += TrimPointsByTime(all_points, trim_min, trim_max);
+    out_stats.r_trimmed += TrimPointsByTime(all_points, process_opts.trim_min, process_opts.trim_max);
 
     // split points into segments based on time/dist thresholds (SEGM)
     out_stats.r_single_point += SegmentPoints(all_points, out_track);

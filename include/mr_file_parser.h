@@ -23,7 +23,7 @@ public:
     ~MrFileParser();
 
     // Tries to parse a single GPX file in the worker thread
-    bool TryParse(wxEvtHandler* owner, std::string path_in);
+    bool TryParse(wxEvtHandler* owner, ParseOptions parse_opts);
 
     // Tries to process selected files in the worker thread
     bool TryProcess(wxEvtHandler* owner, const Files& files, const Weather& weather, ProcessOptions process_opts);
@@ -57,7 +57,7 @@ private:
     void WorkerThread(wxEvtHandler* owner, FileRequest request);
 
     // Parse a single GPX file into raw tracks, weather records and basic stats
-    FileError Parse(const std::string& path_in, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
+    FileError Parse(const ParseOptions& parse_opts, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
     // Process selected files: sort, deduplicate, trim, segment, reduce and sample into a single Track; empty track is valid when no file IDs are supplied or all points are rejected
     FileError Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, FileProcessStats& out_stats);

@@ -587,7 +587,7 @@ FileError meteo_rewind_pi::AddFile(const wxString& path_in)
     }
 
     // run parsing in worker thread
-    if (!m_file_parser.TryParse(m_worker_handler, file_path)) {
+    if (!m_file_parser.TryParse(m_worker_handler, ParseOptions{file_path})) {
         return FileError::ERR_INTERNAL;
     }
 

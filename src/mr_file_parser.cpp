@@ -78,12 +78,12 @@ MrFileParser::~MrFileParser()
     Shutdown();
 }
 
-bool MrFileParser::TryParse(wxEvtHandler* owner, std::string path_in)
+bool MrFileParser::TryParse(wxEvtHandler* owner, ParseOptions parse_opts)
 {
     // create file request for parsing
     FileRequest request;
     request.mode = FileOpMode::Parse;
-    request.parse_opts.path_in = std::move(path_in);
+    request.parse_opts = std::move(parse_opts);
 
     return TryStart(owner, std::move(request));
 }
@@ -164,7 +164,7 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
         switch (request.mode) {
 
             case FileOpMode::Parse:
-                result.error = Parse(request.parse_opts.path_in, result.entry, result.weather);
+                result.error = Parse(request.parse_opts, result.entry, result.weather);
                 break;
 
             case FileOpMode::Process:
@@ -191,26 +191,26 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
     wxQueueEvent(owner, complete_evt.release());
 }
 
-FileError MrFileParser::Parse(const std::string& path_in, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather)
+FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather)
 {
-    out_entry.file_path = path_in;
+    out_entry.file_path = parse_opts.path_in;
     out_entry.stats = FileParseStats();
     out_entry.tracks.clear();
     out_weather.clear();
 
     tinyxml2::XMLDocument doc;
-    tinyxml2::XMLError err = doc.LoadFile(path_in.c_str());
+    tinyxml2::XMLError err = doc.LoadFile(parse_opts.path_in.c_str());
 
     // check for file error from tinyxml2
     if (err != tinyxml2::XML_SUCCESS) {
-        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - error=%d", path_in.c_str(), err);
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - error=%d", parse_opts.path_in.c_str(), err);
         return (err == tinyxml2::XML_ERROR_FILE_NOT_FOUND) ? FileError::ERR_FILE_NOT_FOUND : FileError::ERR_FILE_MALFORMED;
     }
 
     // check for root element
     tinyxml2::XMLElement* root = doc.RootElement();
     if (!root) {
-        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - missing root element", path_in.c_str());
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - missing root element", parse_opts.path_in.c_str());
         return FileError::ERR_FILE_MALFORMED;
     }
 
@@ -300,7 +300,7 @@ FileError MrFileParser::Parse(const std::string& path_in, FileEntry& out_entry, 
     /* Handle errors and stats */
 
     if (out_entry.tracks.empty()) {
-        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - no valid points found", path_in.c_str());
+        wxLogMessage("MeteoRewind: [GPX] Parse Failed, File: '%s' - no valid points found", parse_opts.path_in.c_str());
         return FileError::ERR_TRACKS_NOT_FOUND;
     }
 
@@ -309,7 +309,7 @@ FileError MrFileParser::Parse(const std::string& path_in, FileEntry& out_entry, 
     out_entry.stats.time_max = time_max;
 
     wxLogMessage("MeteoRewind: [GPX] Parse OK, File: '%s' - trk=%d, seg=%d, points=%d (raw=%d)",
-        path_in.c_str(),
+        parse_opts.path_in.c_str(),
         out_entry.stats.trk_count,
         out_entry.stats.seg_count,
         out_entry.stats.pt_count,

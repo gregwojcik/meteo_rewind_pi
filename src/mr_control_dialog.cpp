@@ -1101,7 +1101,7 @@ void MrControlDialog::UpdateFileListHeight()
     const int list_height = border_height + row_rect.GetTop() + rows_count * row_rect.GetHeight();
 
     // set control minimum size
-    m_file_list->SetMinSize(wxSize(m_file_list->GetSize().GetWidth(), list_height));
+    m_file_list->SetMinSize(wxSize(m_file_list->GetMinSize().GetWidth(), list_height));
 }
 
 void MrControlDialog::UpdateFileListSort()

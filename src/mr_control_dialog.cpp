@@ -1,3 +1,6 @@
+#include <algorithm>
+
+#include <wx/event.h>
 #include <wx/sizer.h>
 #include <wx/statbox.h>
 #include <wx/stattext.h>
@@ -147,9 +150,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
         m_file_list->EnableCheckBoxes(true);
 
-        m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 190);
-        m_file_list->InsertColumn(1, wxT("Start Time (UTC)"), wxLIST_FORMAT_LEFT, 155);
-        m_file_list->InsertColumn(2, wxT("End Time (UTC)"), wxLIST_FORMAT_LEFT, 155);
+        m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 200);
+        m_file_list->InsertColumn(1, wxT("Start Time (UTC)"), wxLIST_FORMAT_LEFT, 150);
+        m_file_list->InsertColumn(2, wxT("End Time (UTC)"), wxLIST_FORMAT_LEFT, 150);
 
         file_sizer->Add(m_file_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
@@ -330,7 +333,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     wxStaticBoxSizer* export_prev_sizer = new wxStaticBoxSizer(wxVERTICAL, export_page, wxT("Export Preview"));
 
     // export mode selection
-    m_radbtn_exp_src_mode = new wxRadioButton(export_page, wxID_ANY, wxT("Source (tracks from selected input files)"), wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+    m_radbtn_exp_src_mode = new wxRadioButton(export_page, wxID_ANY, wxT("Source (tracks from checked input files)"), wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
     m_radbtn_exp_prc_mode = new wxRadioButton(export_page, wxID_ANY, wxT("Processed (combined result of processing)"));
 
     export_opts_sizer->Add(m_radbtn_exp_src_mode, 0, wxLEFT | wxRIGHT | wxTOP, 6);
@@ -585,6 +588,201 @@ MrControlDialog::~MrControlDialog()
 }
 
 
+/* Controller Callbacks */
+
+void MrControlDialog::OnFileListChanged()
+{
+    // locks file list while rebuilding content to avoid flickering
+    wxWindowUpdateLocker update_lock(m_file_list);
+
+    // update controls that depend on file list content
+    UpdateFileListContent();
+    UpdateFileListHeight();
+    UpdateFileListSort();
+    UpdateFilesSummary();
+    UpdateTrimRange();
+    UpdateWeatherStatus();
+    UpdateExportPreview();
+
+    // toggle state of buttons that depend on file list content
+    ToggleFileControls(true);
+    ToggleFetchButton();
+    ToggleExportSection();
+
+    // show or hide Add button based on file count limit
+    m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
+
+    // fit dialog height while preserving its width
+    SetSize(GetSize().GetWidth(), GetSizer()->ComputeFittingWindowSize(this).GetHeight());
+    GetSizer()->Layout();
+}
+
+void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
+{
+    ToggleFileControls(false);
+    ToggleTrimControls((op_mode == FileOpMode::Process) && (HasCheckedFiles())); // keeps controls enabled while processing; trim can be changed mid-process, it will just trigger next on next tick
+    ToggleFetchButton(false);
+    ToggleExportSection(false);
+
+    // update button labels (add file and export) to indicate op is in progress
+    if (op_mode == FileOpMode::Parse) {
+        m_btn_add_file->SetLabel(wxT("Importing..."));
+        return;
+    }
+
+    if (op_mode == FileOpMode::Export) {
+        m_btn_export->SetLabel(wxT("Exporting..."));
+    }
+}
+
+void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
+{
+    // based on file op mode, update labels and controls state
+    switch (op_mode) {
+
+        case FileOpMode::Parse:
+            m_btn_add_file->SetLabel(wxT("(+) Add File..."));
+
+            if (error == FileError::OK) {
+                OnFileListChanged();
+                return;
+            }
+            break;
+
+        case FileOpMode::Process: {
+            UpdateWeatherStatus();
+            UpdateExportMode();
+            UpdateExportPreview();
+
+            // empty or failed processing clears the old result, not the input snapshot
+            if (!m_model.HasTrack()) {
+                m_btn_fetch->SetLabel(wxT("Get Weather Data"));
+                ResetVisSelections();
+                ToggleVisSection(false);
+                break;
+            }
+
+            const bool has_weather = m_model.HasTrackWeather();
+            const bool has_missing = m_model.HasMissingTrackWeather();
+
+            // update fetch button label if there is any weather data already in model
+            m_btn_fetch->SetLabel((has_weather && has_missing)
+                ? wxT("Get Missing Data")
+                : wxT("Get Weather Data"));
+
+            ToggleVisSection(has_weather);
+            break;
+        }
+
+        case FileOpMode::Export:
+            m_btn_export->SetLabel(wxT("Export Track to GPX..."));
+            break;
+    }
+
+    ToggleFileControls(true);
+    ToggleTrimControls(HasCheckedFiles());
+    ToggleFetchButton();
+    ToggleExportSection();
+
+    if (error != FileError::OK) {
+        ShowFileOpError(op_mode, error);
+    }
+}
+
+void MrControlDialog::OnFetchStarted()
+{
+    ResetVisSelections();
+
+    ToggleFileControls(false);
+    ToggleTrimControls(false);
+    ToggleVisSection(false);
+    ToggleExportSection(false);
+
+    m_btn_fetch->SetLabel(wxT("Cancel"));
+    m_btn_fetch->Enable(true);
+
+    m_txt_exp_status->SetLabel(wxT("Weather download in progress..."));
+}
+
+void MrControlDialog::OnPointFetched()
+{
+    UpdateWeatherStatus();
+}
+
+void MrControlDialog::OnFetchCompleted(FetchError error)
+{
+    ToggleFileControls(true);
+    ToggleTrimControls(HasCheckedFiles());
+    ToggleFetchButton();
+    ToggleExportSection();
+    ToggleVisSection(m_model.HasTrackWeather());
+
+    UpdateWeatherStatus();
+    UpdateExportPreview();
+
+    if (m_model.HasMissingTrackWeather()) {
+        m_btn_fetch->SetLabel(wxT("Get Missing Data"));
+    }
+    else {
+        m_btn_fetch->SetLabel(wxT("Get Weather Data"));
+    }
+
+    if (error != FetchError::OK) {
+        ShowFetchError(error);
+    }
+
+    if (m_settings.GetOpenVisAfterFetch()) {
+        if (error == FetchError::OK && m_model.HasTrackWeather() && !m_model.HasMissingTrackWeather()) {
+            m_notebook->SetSelection(1);
+        }
+    }
+}
+
+/* UI Getters */
+
+std::vector<int> MrControlDialog::GetCheckedFilesIds() const
+{
+    std::vector<int> file_ids;
+
+    for (long idx = 0; idx < m_file_list->GetItemCount(); ++idx) {
+        if (m_file_list->IsItemChecked(idx)) file_ids.push_back(static_cast<int>(m_file_list->GetItemData(idx)));
+    }
+
+    std::sort(file_ids.begin(), file_ids.end());
+    return file_ids;
+}
+
+/* Returns time trim range for checked files; when boundary is unchecked, returns min/max value from checked files; if no files checked, returns empty set */
+std::pair<std::time_t, std::time_t> MrControlDialog::GetTrimRange() const
+{
+    const auto file_ids = GetCheckedFilesIds();
+    if (file_ids.empty()) return {};
+
+    // get min/max time from checked files; match control precision (up to minutes)
+    auto [trim_start, trim_end] = m_model.GetFilesTimeRange(file_ids);
+    trim_start -= wxDateTime(trim_start).GetSecond(wxDateTime::UTC);
+    trim_end += 60 - wxDateTime(trim_end).GetSecond(wxDateTime::UTC);
+
+    // if trim start is checked, use user's input; convert to UTC timestamp
+    if (m_chk_trim_start->GetValue()) {
+        const wxString datetime = m_date_trim_start->GetValue().FormatISODate() + "T" + m_time_trim_start->GetValue().Format("%H:%M:00");
+        trim_start = IsoToTimestamp(datetime.utf8_str());
+    }
+    if (m_chk_trim_end->GetValue()) {
+        const wxString datetime = m_date_trim_end->GetValue().FormatISODate() + "T" + m_time_trim_end->GetValue().Format("%H:%M:00");
+        trim_end = IsoToTimestamp(datetime.utf8_str());
+    }
+
+    return {trim_start, trim_end};
+}
+
+ExportMode MrControlDialog::GetSelectedExportMode() const
+{
+    return m_radbtn_exp_prc_mode->GetValue()
+        ? ExportMode::Processed
+        : ExportMode::Source;
+}
+
 /* UI Event Handlers */
 
 void MrControlDialog::OnClose(wxCloseEvent& event)
@@ -650,18 +848,9 @@ void MrControlDialog::OnFileSelectionChanged(wxListEvent& event)
     m_btn_remove_file->Enable(idx >= 0);
 }
 
-void MrControlDialog::OnFileCheckToggle(wxListEvent& event)
+void MrControlDialog::OnFileCheckToggle(wxListEvent&)
 {
-    // get toggled file index from event
-    int idx = event.GetIndex();
-
-    int file_id = m_file_list->GetItemData(idx);
-    bool is_checked = m_file_list->IsItemChecked(idx);
-
-    // update file checked state in controller
-    m_plugin->FileCheckToggle(file_id, is_checked);
-
-    // trigger updates to controls that depends on checked files
+    // update controls that depend on checked files
     UpdateFilesSummary();
     UpdateTrimRange();
     UpdateWeatherStatus();
@@ -700,57 +889,6 @@ void MrControlDialog::OnTrimChanged(wxDateEvent&)
 {
     ToggleFetchButton();
     ToggleExportSection();
-}
-
-void MrControlDialog::OnExportTracks(wxCommandEvent& event)
-{
-    if (!m_plugin) return;
-
-    const ExportMode exp_mode = GetSelectedExportMode(); // keep export mode before opening file dialog
-
-    // set label while file dialog is active
-    const wxString export_label = m_btn_export->GetLabel();
-    m_btn_export->SetLabel(wxT("Selecting..."));
-    m_btn_export->Refresh();
-    m_btn_export->Update();
-
-    wxFileDialog dlg(
-        this,
-        wxT("Save GPX file"),
-        wxEmptyString,
-        wxEmptyString,
-        wxT("GPX files (*.gpx)|*.gpx"),
-        wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
-
-    // if file dialog canceled, reset label to default and return early
-    if (dlg.ShowModal() != wxID_OK) {
-        m_btn_export->SetLabel(export_label);
-        return;
-    }
-
-    FileError error;
-
-    switch (exp_mode) {
-        case ExportMode::Source:
-            error = m_plugin->ExportTracks(dlg.GetPath(), exp_mode);
-            break;
-
-        case ExportMode::Processed: {
-            const wxString track_name = m_chk_exp_name->GetValue()
-                ? m_txt_exp_name->GetValue()
-                : wxEmptyString;
-            const bool add_weather = m_chk_exp_weather->GetValue();
-
-            error = m_plugin->ExportTracks(
-                dlg.GetPath(), exp_mode, track_name, add_weather);
-            break;
-        }
-    }
-
-    if (error == FileError::OK) return;
-
-    m_btn_export->SetLabel(export_label);
-    ShowFileOpError(FileOpMode::Export, error);
 }
 
 void MrControlDialog::OnFetchWeather(wxCommandEvent& event)
@@ -835,6 +973,57 @@ void MrControlDialog::OnExportNameToggle(wxCommandEvent&)
     ToggleExportSection();
 }
 
+void MrControlDialog::OnExportTracks(wxCommandEvent& event)
+{
+    if (!m_plugin) return;
+
+    const ExportMode exp_mode = GetSelectedExportMode(); // keep export mode before opening file dialog
+
+    // set label while file dialog is active
+    const wxString export_label = m_btn_export->GetLabel();
+    m_btn_export->SetLabel(wxT("Selecting..."));
+    m_btn_export->Refresh();
+    m_btn_export->Update();
+
+    wxFileDialog dlg(
+        this,
+        wxT("Save GPX file"),
+        wxEmptyString,
+        wxEmptyString,
+        wxT("GPX files (*.gpx)|*.gpx"),
+        wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
+
+    // if file dialog canceled, reset label to default and return early
+    if (dlg.ShowModal() != wxID_OK) {
+        m_btn_export->SetLabel(export_label);
+        return;
+    }
+
+    FileError error;
+
+    switch (exp_mode) {
+        case ExportMode::Source:
+            error = m_plugin->ExportTracks(dlg.GetPath(), exp_mode);
+            break;
+
+        case ExportMode::Processed: {
+            const wxString track_name = m_chk_exp_name->GetValue()
+                ? m_txt_exp_name->GetValue()
+                : wxEmptyString;
+            const bool add_weather = m_chk_exp_weather->GetValue();
+
+            error = m_plugin->ExportTracks(
+                dlg.GetPath(), exp_mode, track_name, add_weather);
+            break;
+        }
+    }
+
+    if (error == FileError::OK) return;
+
+    m_btn_export->SetLabel(export_label);
+    ShowFileOpError(FileOpMode::Export, error);
+}
+
 /* Calls controler to update unit settings when a unit choice is changed. */
 void MrControlDialog::OnUnitChanged(wxCommandEvent& event)
 {
@@ -906,174 +1095,60 @@ void MrControlDialog::OnInfo(wxCommandEvent& event)
         this);
 }
 
-
-/* Controller Callbacks */
-
-void MrControlDialog::OnFileListChanged()
-{
-    // locks file list while rebuilding content to avoid flickering
-    wxWindowUpdateLocker update_lock(m_file_list);
-
-    // update controls that depend on file list content
-    UpdateFileListContent();
-    UpdateFileListHeight();
-    UpdateFileListSort();
-    UpdateFilesSummary();
-    UpdateTrimRange();
-    UpdateWeatherStatus();
-    UpdateExportPreview();
-
-    // toggle state of buttons that depend on file list content
-    ToggleFileControls(true);
-    ToggleFetchButton();
-    ToggleExportSection();
-
-    // show or hide Add button based on file count limit
-    m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
-    GetSizer()->Layout();
-    GetSizer()->Fit(this);
-}
-
-void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
-{
-    ToggleFileControls(false);
-    ToggleTrimControls((op_mode == FileOpMode::Process) && (m_model.HasCheckedFiles())); // keeps controls enabled while processing; trim  can be changed mid-process, it will just trigger next on next tick
-    ToggleFetchButton(false);
-    ToggleExportSection(false);
-
-    // update button labels (add file and export) to indicate op is in progress
-    if (op_mode == FileOpMode::Parse) {
-        m_btn_add_file->SetLabel(wxT("Importing..."));
-        return;
-    }
-    else if (op_mode == FileOpMode::Export) {
-        m_btn_export->SetLabel(wxT("Exporting..."));
-        return;
-    }
-}
-
-void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
-{
-    // based on file op mode, update labels and controls state
-    switch (op_mode) {
-
-        case FileOpMode::Parse:
-            m_btn_add_file->SetLabel(wxT("(+) Add File..."));
-
-            if (error == FileError::OK) {
-                OnFileListChanged();
-                return;
-            }
-            break;
-
-        case FileOpMode::Process: {
-            UpdateWeatherStatus();
-            UpdateExportMode();
-            UpdateExportPreview();
-
-            // empty or failed processing clears the old result, not the input snapshot
-            if (!m_model.HasTrack()) {
-                m_btn_fetch->SetLabel(wxT("Get Weather Data"));
-                ResetVisSelections();
-                ToggleVisSection(false);
-                break;
-            }
-
-            const bool has_weather = m_model.HasTrackWeather();
-            const bool has_missing = m_model.HasMissingTrackWeather();
-
-            // update fetch button label if there is any weather data already in model
-            m_btn_fetch->SetLabel((has_weather && has_missing)
-                ? wxT("Get Missing Data")
-                : wxT("Get Weather Data"));
-
-            ToggleVisSection(has_weather);
-            break;
-        }
-
-        case FileOpMode::Export:
-            m_btn_export->SetLabel(wxT("Export Track to GPX..."));
-            break;
-    }
-
-    ToggleFileControls(true);
-    ToggleTrimControls(m_model.HasCheckedFiles());
-    ToggleFetchButton();
-    ToggleExportSection();
-
-    if (error != FileError::OK) {
-        ShowFileOpError(op_mode, error);
-    }
-}
-
-void MrControlDialog::OnFetchStarted()
-{
-    ResetVisSelections();
-
-    ToggleFileControls(false);
-    ToggleTrimControls(false);
-    ToggleVisSection(false);
-    ToggleExportSection(false);
-
-    m_btn_fetch->SetLabel(wxT("Cancel"));
-    m_btn_fetch->Enable(true);
-
-    m_txt_exp_status->SetLabel(wxT("Weather download in progress..."));
-}
-
-void MrControlDialog::OnPointFetched()
-{
-    UpdateWeatherStatus();
-}
-
-void MrControlDialog::OnFetchCompleted(FetchError error)
-{
-    ToggleFileControls(true);
-    ToggleTrimControls(m_model.HasCheckedFiles());
-    ToggleFetchButton();
-    ToggleExportSection();
-    ToggleVisSection(m_model.HasTrackWeather());
-
-    UpdateWeatherStatus();
-    UpdateExportPreview();
-
-    if (m_model.HasMissingTrackWeather()) {
-        m_btn_fetch->SetLabel(wxT("Get Missing Data"));
-    }
-    else {
-        m_btn_fetch->SetLabel(wxT("Get Weather Data"));
-    }
-
-    if (error != FetchError::OK) {
-        ShowFetchError(error);
-    }
-
-    if (m_settings.GetOpenVisAfterFetch()) {
-        if (error == FetchError::OK && m_model.HasTrackWeather() && !m_model.HasMissingTrackWeather()) {
-            m_notebook->SetSelection(1);
-        }
-    }
-}
-
 /* Helpers */
+
+bool MrControlDialog::IsFileChecked(int file_id) const
+{
+    for (int idx = 0; idx < m_file_list->GetItemCount(); idx++) {
+        if (m_file_list->GetItemData(idx) == file_id) {
+            return m_file_list->IsItemChecked(idx);
+        }
+    }
+
+    return false;
+}
+
+bool MrControlDialog::HasCheckedFiles() const
+{
+    for (int idx = 0; idx < m_file_list->GetItemCount(); idx++) {
+        if (m_file_list->IsItemChecked(idx)) return true;
+    }
+
+    return false;
+}
 
 void MrControlDialog::UpdateFileListContent()
 {
+    std::vector<int> unchecked_file_ids;
+
+    // remember unchecked files (new are added checked by default)
+    for (int idx = 0; idx < m_file_list->GetItemCount(); idx++) {
+        if (!m_file_list->IsItemChecked(idx)) {
+            unchecked_file_ids.push_back(static_cast<int>(m_file_list->GetItemData(idx)));
+        }
+    }
+
+    // silence events while rebuilding list (prevents unnecesary OnFileCheckToggle calls)
+    wxEventBlocker event_blocker(m_file_list);
+
     // remove all previous items from file list
     m_file_list->DeleteAllItems();
 
-    // iterate over all files in plugin and add them, restore checked state
+    // rebuild list with current file entries from model; return their checked state
     for (const auto& entry : m_model.GetFiles().entries) {
+
         wxFileName fn(wxString(entry.file_path.c_str()));
         long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
 
         // store file id for identification in events
         m_file_list->SetItemData(idx, entry.file_id);
 
-        // build file list based on plugin's file entries
-        m_file_list->CheckItem(idx, entry.is_checked);
+        // preserve checked state for existing entries; new entries stay checked
+        const bool is_checked = std::find(unchecked_file_ids.begin(), unchecked_file_ids.end(), entry.file_id) == unchecked_file_ids.end();
+        m_file_list->CheckItem(idx, is_checked);
         m_file_list->SetItem(idx, 1, wxString::FromUTF8(FormatTimestamp(entry.stats.time_min, "%d.%m.%Y %H:%M").c_str()));
         m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.stats.time_max, "%d.%m.%Y %H:%M").c_str()));
+
     }
 }
 
@@ -1125,23 +1200,24 @@ void MrControlDialog::UpdateFilesSummary()
 
     // get stats of all checked files 
     int files_total = static_cast<int>(entries.size());
-    int files_selected = 0;
+    int files_checked = 0;
     int pts_loaded = 0;
-    int pts_selected = 0;
+    int pts_checked = 0;
     std::time_t range_min = 0;
     std::time_t range_max = 0;
 
-    // loop over files, look for checked, sum stats and find time ranges
+    // loop over checked files; sum stats and find time range
     for (const auto& entry : entries) {
-        if (!entry.is_checked) continue;
 
-        ++files_selected;
+        if (!IsFileChecked(entry.file_id)) continue;
+
+        files_checked++;
 
         const FileParseStats& s = entry.stats;
 
         // sum stats
         pts_loaded += s.pt_raw;
-        pts_selected += s.pt_count;
+        pts_checked += s.pt_count;
 
         // find max time range
         if (range_min == 0 || (s.time_min < range_min)) {
@@ -1150,11 +1226,12 @@ void MrControlDialog::UpdateFilesSummary()
         if (range_max == 0 || (s.time_max > range_max)) {
             range_max = s.time_max;
         }
+
     }
 
     // create time range string; if no files, show "-"
     wxString time_range = wxT("-");
-    if (files_selected > 0) {
+    if (files_checked > 0) {
         // format time range
         const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(range_min, "%d.%m.%Y %H:%M").c_str());
         const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M").c_str());
@@ -1163,39 +1240,16 @@ void MrControlDialog::UpdateFilesSummary()
 
     // build tracks summary
     const wxString summary = wxString::Format(
-        wxT("Files: %d selected / %d loaded\n")
+        wxT("Files: %d checked / %d loaded\n")
         wxT("Points: %d loaded / %d for processing\n")
         wxT("Time range (UTC): %s"),
-        files_selected, files_total,
-        pts_loaded, pts_selected,
+        files_checked, files_total,
+        pts_loaded, pts_checked,
         time_range
     );
 
     // set files summary
     m_txt_files_summary->SetLabel(summary);
-}
-
-/* Returns time trim range for checked files; when boundary is unchecked, returns min/max value from checked files; if no files checked, returns empty set */
-std::pair<std::time_t, std::time_t> MrControlDialog::GetTrimRange() const
-{
-    if (!m_model.HasCheckedFiles()) return {};
-
-    // get min/max time from cehcked files; match control precision (up to minutes)
-    auto [trim_start, trim_end] = m_model.GetCheckedFilesTimeRange();
-    trim_start -= wxDateTime(trim_start).GetSecond(wxDateTime::UTC);
-    trim_end += 60 - wxDateTime(trim_end).GetSecond(wxDateTime::UTC);
-
-    // if trim start is checked, use user's input; convert to UTC timestamp
-    if (m_chk_trim_start->GetValue()) {
-        const wxString datetime = m_date_trim_start->GetValue().FormatISODate() + "T" + m_time_trim_start->GetValue().Format("%H:%M:00");
-        trim_start = IsoToTimestamp(datetime.utf8_str());
-    }
-    if (m_chk_trim_end->GetValue()) {
-        const wxString datetime = m_date_trim_end->GetValue().FormatISODate() + "T" + m_time_trim_end->GetValue().Format("%H:%M:00");
-        trim_end = IsoToTimestamp(datetime.utf8_str());
-    }
-
-    return {trim_start, trim_end};
 }
 
 /**
@@ -1204,8 +1258,10 @@ std::pair<std::time_t, std::time_t> MrControlDialog::GetTrimRange() const
  */
 void MrControlDialog::UpdateTrimRange(bool reset)
 {
-    // if no files checked disable trim controls; keep user's selection
-    if (!m_model.HasCheckedFiles()) {
+    const auto file_ids = GetCheckedFilesIds();
+
+    // if no files are checked, disable trim controls; keep user's trim values
+    if (file_ids.empty()) {
 
 #ifdef __WXMSW__
         // display disabled native date/time pickers as empty
@@ -1219,8 +1275,8 @@ void MrControlDialog::UpdateTrimRange(bool reset)
         return;
     }
 
-    // get min/max time from cehcked files; match control precision (up to minutes)
-    auto [range_min, range_max] = m_model.GetCheckedFilesTimeRange();
+    // get min/max time from checked files; match control precision (up to minutes)
+    auto [range_min, range_max] = m_model.GetFilesTimeRange(file_ids);
     range_min -= wxDateTime(range_min).GetSecond(wxDateTime::UTC);
     range_max += 60 - wxDateTime(range_max).GetSecond(wxDateTime::UTC);
 
@@ -1258,9 +1314,9 @@ void MrControlDialog::UpdateWeatherStatus()
     // gray = no track
     if (total == 0) {
         indctr_color = wxColour(128, 128, 128);
-        m_txt_weather_status->SetLabel(m_model.HasCheckedFiles()
+        m_txt_weather_status->SetLabel(HasCheckedFiles()
             ? wxT("No tracks available. Check files or time range.")
-            : wxT("No files selected."));
+            : wxT("No files checked."));
     }
     else {
         int fetched = 0;
@@ -1332,8 +1388,8 @@ void MrControlDialog::UpdateExportPreview()
     switch (GetSelectedExportMode()) {
 
         case ExportMode::Source: {
-            if (!m_model.HasCheckedFiles()) {
-                status = wxT("No source tracks selected.");
+            if (!HasCheckedFiles()) {
+                status = wxT("No source files checked.");
                 break;
             }
 
@@ -1345,7 +1401,8 @@ void MrControlDialog::UpdateExportPreview()
 
             // loop over all checked files and sum stats
             for (const auto& entry : m_model.GetFiles().entries) {
-                if (!entry.is_checked) continue;
+
+                if (!IsFileChecked(entry.file_id)) continue;
 
                 // get entry stats
                 const auto& stats = entry.stats;
@@ -1483,11 +1540,19 @@ void MrControlDialog::ToggleFetchButton(bool state)
     );
 }
 
+void MrControlDialog::ToggleVisSection(bool state)
+{
+    m_choice_scalar1->Enable(state);
+    m_choice_scalar2->Enable(state);
+    m_choice_vector->Enable(state);
+    m_chk_weather_code->Enable(state);
+}
+
 void MrControlDialog::ToggleExportSection(bool state)
 {
     state = (state) && (!m_plugin->IsFileWorking()) && (!m_plugin->IsFetching());
     const bool has_track = m_model.HasTrack();
-    const bool has_sources = m_model.HasCheckedFiles();
+    const bool has_sources = HasCheckedFiles();
     const bool track_current = (state) && (has_track) && (!m_plugin->HasProcessInputChanged());
 
     m_radbtn_exp_prc_mode->Enable(track_current);
@@ -1509,21 +1574,6 @@ void MrControlDialog::ToggleExportSection(bool state)
             m_btn_export->Enable(state && has_sources);
             break;
     }
-}
-
-ExportMode MrControlDialog::GetSelectedExportMode() const
-{
-    return m_radbtn_exp_prc_mode->GetValue()
-        ? ExportMode::Processed
-        : ExportMode::Source;
-}
-
-void MrControlDialog::ToggleVisSection(bool state)
-{
-    m_choice_scalar1->Enable(state);
-    m_choice_scalar2->Enable(state);
-    m_choice_vector->Enable(state);
-    m_chk_weather_code->Enable(state);
 }
 
 /* Populates unit choices in settings page.
@@ -1632,7 +1682,7 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
                 err_msg = wxT("No usable track points were found. Check that the GPX contains a track points with lat, lon, and time.");
             }
             else if (op_mode == FileOpMode::Export) {
-                err_msg = wxT("No processed track is available to export. Process the selected files first.");
+                err_msg = wxT("No processed track is available to export. Process the checked files first.");
             }
             break;
 

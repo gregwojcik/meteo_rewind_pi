@@ -27,52 +27,20 @@ void MrModel::RemoveFileEntry(int file_id)
     }
 }
 
-void MrModel::UpdateFileChecked(int file_id, bool state)
+std::pair<std::time_t, std::time_t> MrModel::GetFilesTimeRange(const std::vector<int>& file_ids) const
 {
-    // loop over entries, find matching ID and update its checked state
-    for (size_t i = 0; i < m_files.entries.size(); i++) {
-        if (m_files.entries[i].file_id == file_id) {
-            if (m_files.entries[i].is_checked == state) return;
-
-            m_files.entries[i].is_checked = state;
-            return;
-        }
-    }
-}
-
-bool MrModel::HasCheckedFiles() const
-{
-    // loop over entries, return true if any file is checked
-    for (const auto& entry : m_files.entries) {
-        if (entry.is_checked) return true;
-    }
-    return false;
-}
-
-std::vector<int> MrModel::GetCheckedFilesIds() const
-{
-    std::vector<int> ids;
-
-    for (const auto& entry : m_files.entries) {
-        if (entry.is_checked) ids.push_back(entry.file_id);
-    }
-
-    return ids;
-}
-
-std::pair<std::time_t, std::time_t> MrModel::GetCheckedFilesTimeRange() const
-{
-    // find time range across all checked files
+    // find time range across selected files
     std::time_t range_min = 0;
     std::time_t range_max = 0;
     bool has_range = false;
 
     for (const auto& entry : m_files.entries) {
-        if (!entry.is_checked) continue;
+
+        if (std::find(file_ids.begin(), file_ids.end(), entry.file_id) == file_ids.end()) continue;
 
         const FileParseStats& s = entry.stats;
 
-        // first checked file entry; set min/max
+        // first selected file entry; set min/max
         if (!has_range) {
             range_min = s.time_min;
             range_max = s.time_max;
@@ -80,9 +48,10 @@ std::pair<std::time_t, std::time_t> MrModel::GetCheckedFilesTimeRange() const
             continue;
         }
 
-        // next entries; update min/max
+        // next selected files; update min/max
         if (s.time_min < range_min) range_min = s.time_min;
         if (s.time_max > range_max) range_max = s.time_max;
+
     }
 
     return {range_min, range_max};

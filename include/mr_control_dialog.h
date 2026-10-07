@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <ctime>
 #include <utility>
+#include <vector>
 
 #include <wx/dialog.h>
 #include <wx/button.h>
@@ -50,8 +51,18 @@ public:
     void OnPointFetched();
     void OnFetchCompleted(FetchError error);
 
-    // Helper; returns time trim range in UTC
+    /* **************************************** */
+    /*                UI Getters                */
+    /* **************************************** */
+
+    // Returns IDs of checked files in ascending order; empty in none checked
+    std::vector<int> GetCheckedFilesIds() const;
+
+    // Returns the current trim range; {time_min, time_max} if files are checked
     std::pair<std::time_t, std::time_t> GetTrimRange() const;
+
+    // Returns currently selected export mode (Source / Processed)
+    ExportMode GetSelectedExportMode() const;
 
 private:
     // Pointer to the main plugin (read/write)
@@ -136,7 +147,7 @@ private:
     // Handles file selection change in file list, allows for actions on selected file
     void OnFileSelectionChanged(wxListEvent& event);
 
-    // Handles file check toggle in file list, updates controller and UI state
+    // Handles file check toggle in file list, updates dependent controls
     void OnFileCheckToggle(wxListEvent& event);
 
     // Handles file list column click, updates sorting
@@ -182,6 +193,9 @@ private:
     /*            UI Update Helpers             */
     /* **************************************** */
 
+    bool IsFileChecked(int file_id) const;
+    bool HasCheckedFiles() const;
+
     void UpdateFileListContent();
     void UpdateFileListHeight();
     void UpdateFileListSort();
@@ -197,8 +211,6 @@ private:
     void ToggleFetchButton(bool state = true);
     void ToggleVisSection(bool state);
     void ToggleExportSection(bool state = true);
-
-    ExportMode GetSelectedExportMode() const;
 
     template <typename Unit, std::size_t N>
     void BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N]);

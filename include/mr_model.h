@@ -5,6 +5,7 @@
 
 #include <ctime>
 #include <utility>
+#include <vector>
 
 class MrModel {
 public:
@@ -14,23 +15,16 @@ public:
     /* **************************************** */
     const Files& GetFiles() const { return m_files; }
 
-    // File entry maangement; add/remove entries and update checked state
+    // File entry management
     void AddFileEntry(FileEntry&& entry);
     void RemoveFileEntry(int file_id);
-    void UpdateFileChecked(int file_id, bool state);
 
     // Process stats management
     const FileProcessStats& GetProcessStats() const { return m_process_stats; }
     void SetProcessStats(const FileProcessStats& stats) { m_process_stats = stats; }
 
-    // Returns `true` if any file is checked for processing
-    bool HasCheckedFiles() const;
-
-    // Returns IDs of all checked files
-    std::vector<int> GetCheckedFilesIds() const;
-
-    // Returns min/max timestamps of all checked files; {0, 0} if none are checked
-    std::pair<std::time_t, std::time_t> GetCheckedFilesTimeRange() const;
+    // Returns min/max timestamps for the specified files; {0, 0} if the list is empty
+    std::pair<std::time_t, std::time_t> GetFilesTimeRange(const std::vector<int>& file_ids) const;
 
     /* **************************************** */
     /*             Track Management             */

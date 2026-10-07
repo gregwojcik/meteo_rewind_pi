@@ -199,7 +199,6 @@ public:
 
     FileError AddFile(const wxString& path_in);
     void RemoveFile(int file_id);
-    void FileCheckToggle(int file_id, bool new_state);
 
     bool HasProcessInputChanged() const;
 

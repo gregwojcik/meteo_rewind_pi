@@ -399,7 +399,8 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
         case ExportMode::Source:
             // write all checked source tracks to GPX
             for (const auto& entry : files.entries) {
-                if (!entry.is_checked) continue;
+
+                if (std::find(exp_opts.file_ids.begin(), exp_opts.file_ids.end(), entry.file_id) == exp_opts.file_ids.end()) continue;
 
                 for (const auto& src_trk : entry.tracks) {
                     WriteExportTrack(doc, gpx, src_trk.name, src_trk.segments, weather, false);

@@ -206,9 +206,6 @@ struct FileEntry {
     // File parse result
     std::vector<FileTrack> tracks;
     FileParseStats         stats;
-
-    // File UI state
-    bool is_checked = true;
 };
 
 // `Files` - container for all files managed by plugin
@@ -235,6 +232,8 @@ struct ExportOptions {
 
     // Export source (source/processed track)
     ExportMode mode;
+
+    std::vector<int> file_ids;
 
     std::string path_out;
 

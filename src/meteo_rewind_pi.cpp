@@ -441,16 +441,15 @@ void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
     if (!HasProcessInputChanged()) return;
 
     const auto [trim_min, trim_max] = m_control_dialog->GetTrimRange();
-    const auto file_ids = m_model.GetCheckedFilesIds();
 
     // set process options of current input (goes to worker as single source of truth)
     ProcessOptions process_opts;
-    process_opts.file_ids = m_model.GetCheckedFilesIds();
+    process_opts.file_ids = m_control_dialog->GetCheckedFilesIds();
     process_opts.trim_min = trim_min;
     process_opts.trim_max = trim_max;
 
-    // check for invalid trim range (min >= max)
-    if (process_opts.trim_min >= process_opts.trim_max) return;
+    // check for invalid trim range when files are selected
+    if ((!process_opts.file_ids.empty()) && (process_opts.trim_min >= process_opts.trim_max)) return;
 
     // run processing in worker thread
     if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), m_model.GetWeather(), process_opts)) return;
@@ -610,26 +609,16 @@ void meteo_rewind_pi::RemoveFile(int file_id)
     m_control_dialog->OnFileListChanged();
 }
 
-void meteo_rewind_pi::FileCheckToggle(int file_id, bool new_state)
-{
-    if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) {
-        wxLogMessage("MeteoRewind: [GPX] INFO: FileCheckToggle ignored, worker operation is active");
-        return;
-    }
-
-    m_model.UpdateFileChecked(file_id, new_state);
-}
-
 /* Checks for changes in process input. Previous values are stored in `m_process_opts` and updated before each processing. */
 bool meteo_rewind_pi::HasProcessInputChanged() const
 {
     // check trim time range
     const auto [trim_min, trim_max] = m_control_dialog->GetTrimRange();
-    if (trim_min != m_process_opts.trim_min || trim_max != m_process_opts.trim_max) return true;
+    if ((trim_min != m_process_opts.trim_min) || (trim_max != m_process_opts.trim_max)) return true;
 
     // check file IDs list
-    if (m_model.GetCheckedFilesIds() != m_process_opts.file_ids) return true;
-
+    if (m_control_dialog->GetCheckedFilesIds() != m_process_opts.file_ids) return true;
+    
     return false;
 }
 
@@ -639,17 +628,24 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
         return FileError::ERR_OPERATION_IN_PROGRESS;
     }
 
-    // check if there is any data to export based on export mode
+    ExportOptions exp_opts;
+    exp_opts.mode = exp_mode;
+
+    // validate export input and set options for the selected mode
     switch (exp_mode) {
 
         case ExportMode::Source: {
-            if (!m_model.HasCheckedFiles()) {
+
+            exp_opts.file_ids = m_control_dialog->GetCheckedFilesIds();
+            if (exp_opts.file_ids.empty()) {
                 return FileError::ERR_TRACKS_NOT_FOUND;
             }
+
             break;
         }
 
         case ExportMode::Processed: {
+
             if (HasProcessInputChanged()) {
                 return FileError::ERR_OPERATION_IN_PROGRESS;
             }
@@ -657,19 +653,15 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
             if (!m_model.HasTrack()) {
                 return FileError::ERR_TRACKS_NOT_FOUND;
             }
+
+            exp_opts.track_name = track_name.ToStdString(wxConvUTF8);
+            exp_opts.add_weather = add_weather;
+            
             break;
         }
     }
 
-    // create and set export options
-    ExportOptions exp_opts;
-
     exp_opts.path_out = path_out.ToStdString();
-    exp_opts.mode = exp_mode;
-    if (exp_mode == ExportMode::Processed) {
-        exp_opts.track_name = track_name.ToStdString(wxConvUTF8);
-        exp_opts.add_weather = add_weather;
-    }
 
     // run exporting in worker thread
     if (!m_file_parser.TryExport(m_worker_handler, m_model.GetFiles(), m_model.GetTrack(), m_model.GetWeather(), std::move(exp_opts))) {

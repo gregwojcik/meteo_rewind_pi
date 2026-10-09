@@ -62,8 +62,8 @@ using MrParamComboBox = wxBitmapComboBox;
 
 /* Constructor */
 MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model, const MrImgEngine& img_engine, const MrSettings& settings)
-    : wxDialog(parent, wxID_ANY, _("Meteo Rewind"), wxDefaultPosition,
-               wxDefaultSize, wxDEFAULT_DIALOG_STYLE),
+    : wxDialog(parent, wxID_ANY, _("Meteo Rewind") + wxT(" ") + wxString::FromUTF8(GetPluginVersion().c_str()),
+               wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE),
       m_plugin(plugin),
       m_model(model),
       m_img_engine(img_engine),
@@ -110,6 +110,13 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_chk_open_vis_after_fetch(nullptr),
       m_btn_info(nullptr)
 {
+    /* Icon */
+    const wxBitmap* plugin_bitmap = m_plugin->GetPlugInBitmap();
+    if (plugin_bitmap && plugin_bitmap->IsOk()) {
+        wxIcon icon;
+        icon.CopyFromBitmap(*plugin_bitmap);
+        SetIcon(icon);
+    }
 
     /* Main sizer */
     wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);

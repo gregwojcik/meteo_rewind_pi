@@ -150,9 +150,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
         m_file_list->EnableCheckBoxes(true);
 
-        m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, 200);
-        m_file_list->InsertColumn(1, wxT("Start Time (UTC)"), wxLIST_FORMAT_LEFT, 150);
-        m_file_list->InsertColumn(2, wxT("End Time (UTC)"), wxLIST_FORMAT_LEFT, 150);
+        m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, m_file_list->FromDIP(130));
+        m_file_list->InsertColumn(1, wxT("Start Time (UTC)"), wxLIST_FORMAT_LEFT, m_file_list->FromDIP(100));
+        m_file_list->InsertColumn(2, wxT("End Time (UTC)"), wxLIST_FORMAT_LEFT, m_file_list->FromDIP(100));
 
         file_sizer->Add(m_file_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
@@ -168,7 +168,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     }
 
     /* Processing */
-    wxStaticBoxSizer* process_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("2. Track Processing"));
+    wxStaticBoxSizer* process_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("2. Time Range (UTC)"));
 
     // `Time Trim Range`, optional start and end boundaries in UTC
     {
@@ -528,7 +528,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     UpdateExportMode();
     UpdateExportPreview();
     UpdateUnitSelection();
-    UpdateFileListHeight();
+    UpdateFileListSize();
 
     // fit dialog to content if controls were changed (now only file list)
     main_sizer->Fit(this);
@@ -547,6 +547,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_file_list->Bind(wxEVT_LIST_ITEM_CHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_ITEM_UNCHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_COL_CLICK, &MrControlDialog::OnFileColumnClick, this);
+    m_file_list->Bind(wxEVT_LIST_COL_END_DRAG, &MrControlDialog::OnFileColumnResize, this);
 
     m_chk_trim_start->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
     m_chk_trim_end->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
@@ -597,7 +598,7 @@ void MrControlDialog::OnFileListChanged()
 
     // update controls that depend on file list content
     UpdateFileListContent();
-    UpdateFileListHeight();
+    UpdateFileListSize();
     UpdateFileListSort();
     UpdateFilesSummary();
     UpdateTrimRange();
@@ -612,7 +613,7 @@ void MrControlDialog::OnFileListChanged()
     // show or hide Add button based on file count limit
     m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
 
-    // fit dialog height while preserving its width
+    // fit dialog height after updating all dependent controls
     SetSize(GetSize().GetWidth(), GetSizer()->ComputeFittingWindowSize(this).GetHeight());
     GetSizer()->Layout();
 }
@@ -869,6 +870,14 @@ void MrControlDialog::OnFileColumnClick(wxListEvent& event)
     // show visual sort indicator and update sort order
     m_file_list->ShowSortIndicator(col, is_asc);
     UpdateFileListSort();
+}
+
+void MrControlDialog::OnFileColumnResize(wxListEvent&)
+{
+    UpdateFileListSize();
+    
+    SetSize(GetSize().GetWidth(), GetSizer()->ComputeFittingWindowSize(this).GetHeight());
+    GetSizer()->Layout();
 }
 
 void MrControlDialog::OnTrimToggle(wxCommandEvent&)
@@ -1152,10 +1161,19 @@ void MrControlDialog::UpdateFileListContent()
     }
 }
 
-void MrControlDialog::UpdateFileListHeight()
+void MrControlDialog::UpdateFileListSize()
 {
     const int item_count = m_file_list->GetItemCount();
-    const int min_rows = 3;
+    const int rows_count = item_count > 3 ? item_count : 3;
+
+    /* Width */
+
+    if (item_count > 0) {
+        m_file_list->SetColumnWidth(1, wxLIST_AUTOSIZE);
+        m_file_list->SetColumnWidth(2, wxLIST_AUTOSIZE);
+    }
+
+    /* Height */
 
     wxRect row_rect;
 
@@ -1166,17 +1184,16 @@ void MrControlDialog::UpdateFileListHeight()
         m_file_list->DeleteItem(0);
     }
     else {
-        m_file_list->GetItemRect(0, row_rect);
+        m_file_list->GetItemRect(m_file_list->GetTopItem(), row_rect);
     }
 
     if (row_rect.IsEmpty()) return;
 
-    const int rows_count = (item_count > min_rows) ? item_count : min_rows;
-    const int border_height = m_file_list->GetSize().GetHeight() - m_file_list->GetClientSize().GetHeight();
-    const int list_height = border_height + row_rect.GetTop() + rows_count * row_rect.GetHeight();
+    const int list_height = row_rect.GetTop() + rows_count * row_rect.GetHeight();
+    const int border_height = m_file_list->GetWindowBorderSize().GetHeight();
+    const int scroll_height = item_count > 2 ? m_file_list->ClientToWindowSize(wxSize(0, 0)).GetHeight() - border_height : 0;
 
-    // set control minimum size
-    m_file_list->SetMinSize(wxSize(m_file_list->GetMinSize().GetWidth(), list_height));
+    m_file_list->SetMinSize(wxSize(-1, list_height + border_height + scroll_height));
 }
 
 void MrControlDialog::UpdateFileListSort()

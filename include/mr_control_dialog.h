@@ -153,6 +153,9 @@ private:
     // Handles file list column click, updates sorting
     void OnFileColumnClick(wxListEvent& event);
 
+    // Updates file list height after a column is resized
+    void OnFileColumnResize(wxListEvent& event);
+
     // Handles trim boundary toggle, enables or disables corresponding controls
     void OnTrimToggle(wxCommandEvent& event);
 
@@ -197,7 +200,7 @@ private:
     bool HasCheckedFiles() const;
 
     void UpdateFileListContent();
-    void UpdateFileListHeight();
+    void UpdateFileListSize();
     void UpdateFileListSort();
     void UpdateFilesSummary();
     void UpdateTrimRange(bool reset = false);

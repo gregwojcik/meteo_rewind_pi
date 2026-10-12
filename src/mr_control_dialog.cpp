@@ -5,6 +5,7 @@
 #include <wx/statbox.h>
 #include <wx/stattext.h>
 #include <wx/filedlg.h>
+#include <wx/icon.h>
 #include <wx/log.h>
 #include <wx/msgdlg.h>
 #include <wx/filename.h>

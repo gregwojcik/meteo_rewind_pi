@@ -15,9 +15,10 @@ public:
     /* **************************************** */
     const Files& GetFiles() const { return m_files; }
 
-    // File entry management
     void AddFileEntry(FileEntry&& entry);
     void RemoveFileEntry(int file_id);
+
+    bool HasFiles() const { return !m_files.entries.empty(); }
 
     // Process stats management
     const FileProcessStats& GetProcessStats() const { return m_process_stats; }

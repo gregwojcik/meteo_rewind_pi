@@ -87,7 +87,6 @@ private:
     wxListCtrl*       m_file_list;
     wxButton*         m_btn_add_file;
     wxButton*         m_btn_remove_file;
-    wxStaticText*     m_txt_files_summary;
     wxCheckBox*       m_chk_trim_start;
     wxCheckBox*       m_chk_trim_end;
     wxDatePickerCtrl* m_date_trim_start;
@@ -95,6 +94,7 @@ private:
     wxTimePickerCtrl* m_time_trim_start;
     wxTimePickerCtrl* m_time_trim_end;
     wxButton*         m_btn_trim_reset;
+    wxStaticText*     m_txt_track_summary;
     wxStaticBitmap*   m_bmp_weather_indctr;
     wxStaticText*     m_txt_weather_status;
     wxButton*         m_btn_fetch;
@@ -197,13 +197,15 @@ private:
     /* **************************************** */
 
     bool IsFileChecked(int file_id) const;
+    bool IsTrimRangeValid() const;
+
     bool HasCheckedFiles() const;
 
     void UpdateFileListContent();
     void UpdateFileListSize();
     void UpdateFileListSort();
-    void UpdateFilesSummary();
     void UpdateTrimRange(bool reset = false);
+    void UpdateTrackSummary();
     void UpdateWeatherStatus();
     void UpdateExportMode();
     void UpdateExportPreview();

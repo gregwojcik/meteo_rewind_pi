@@ -73,7 +73,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_file_list(nullptr),
       m_btn_add_file(nullptr),
       m_btn_remove_file(nullptr),
-      m_txt_files_summary(nullptr),
       m_chk_trim_start(nullptr),
       m_chk_trim_end(nullptr),
       m_date_trim_start(nullptr),
@@ -81,6 +80,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_time_trim_start(nullptr),
       m_time_trim_end(nullptr),
       m_btn_trim_reset(nullptr),
+      m_txt_track_summary(nullptr),
       m_bmp_weather_indctr(nullptr),
       m_txt_weather_status(nullptr),
       m_btn_fetch(nullptr),
@@ -136,7 +136,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     wxBoxSizer* data_sizer = new wxBoxSizer(wxVERTICAL);
 
     /* Files */
-    wxStaticBoxSizer* file_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("1. Track Files"));
+    wxStaticBoxSizer* file_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Track Files"));
 
     // `Add` and `Remove` buttons row
     {
@@ -165,25 +165,11 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         file_sizer->Add(m_file_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
     }
 
-    // `Track Summary`, shows aggregated scan info from checked files
-    {
-        wxStaticBoxSizer* summary_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Track Summary"));
-
-        m_txt_files_summary = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
-        
-        summary_sizer->Add(m_txt_files_summary, 0, wxEXPAND | wxALL, 6);
-        file_sizer->Add(summary_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
-    }
-
-    /* Processing */
-    wxStaticBoxSizer* process_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("2. Time Range (UTC)"));
+    /* Time Trim */
+    wxStaticBoxSizer* trim_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Time Trim (UTC)"));
 
     // `Time Trim Range`, optional start and end boundaries in UTC
     {
-        process_sizer->Add(
-            new wxStaticText(data_page, wxID_ANY, wxT("Time trim range (UTC):")),
-            0, wxLEFT | wxRIGHT | wxTOP, 6);
-
         wxBoxSizer* range_row = new wxBoxSizer(wxHORIZONTAL);
         wxFlexGridSizer* range_grid = new wxFlexGridSizer(2, 3, 6, 6);
 
@@ -232,13 +218,24 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         range_row->Add(m_btn_trim_reset, 0, wxALIGN_CENTER_VERTICAL);
         range_row->AddStretchSpacer(1);
 
-        process_sizer->Add(range_row, 0, wxEXPAND | wxALL, 6);
+        trim_sizer->Add(range_row, 0, wxEXPAND | wxALL, 6);
 
         ToggleTrimControls(false);
     }
 
+    /* Track Summary */
+    wxStaticBoxSizer* summary_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Track Summary"));
+
+    // shows statistics for processed track
+    {
+        m_txt_track_summary = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
+        m_txt_track_summary->SetMinSize(wxSize(-1, 3 * m_txt_track_summary->GetCharHeight()));
+
+        summary_sizer->Add(m_txt_track_summary, 0, wxEXPAND | wxALL, 6);
+    }
+
     /* Weather Data */
-    wxStaticBoxSizer* weather_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("3. Weather Data"));
+    wxStaticBoxSizer* weather_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Weather Data"));
 
     // `Weather Status`, shows weather coverage for processed track
     {
@@ -262,7 +259,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     }
 
     data_sizer->Add(file_sizer, 0, wxEXPAND | wxALL, 10);
-    data_sizer->Add(process_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+    data_sizer->Add(trim_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+    data_sizer->Add(summary_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
     data_sizer->Add(weather_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
     data_page->SetSizer(data_sizer);
 
@@ -513,7 +511,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     wxFont section_font = file_sizer->GetStaticBox()->GetFont();
     section_font.SetWeight(wxFONTWEIGHT_BOLD);
     file_sizer->GetStaticBox()->SetFont(section_font);
-    process_sizer->GetStaticBox()->SetFont(section_font);
+    trim_sizer->GetStaticBox()->SetFont(section_font);
+    summary_sizer->GetStaticBox()->SetFont(section_font);
     weather_sizer->GetStaticBox()->SetFont(section_font);
     layers_sizer->GetStaticBox()->SetFont(section_font);
     export_opts_sizer->GetStaticBox()->SetFont(section_font);
@@ -530,8 +529,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     ToggleExportSection(false);
 
     // update controls state, content or size on startup
-    UpdateFilesSummary();
     UpdateTrimRange();
+    UpdateTrackSummary();
     UpdateWeatherStatus();
     UpdateExportMode();
     UpdateExportPreview();
@@ -608,8 +607,8 @@ void MrControlDialog::OnFileListChanged()
     UpdateFileListContent();
     UpdateFileListSize();
     UpdateFileListSort();
-    UpdateFilesSummary();
     UpdateTrimRange();
+    UpdateTrackSummary();
     UpdateWeatherStatus();
     UpdateExportPreview();
 
@@ -633,14 +632,20 @@ void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
     ToggleFetchButton(false);
     ToggleExportSection(false);
 
-    // update button labels (add file and export) to indicate op is in progress
-    if (op_mode == FileOpMode::Parse) {
-        m_btn_add_file->SetLabel(wxT("Importing..."));
-        return;
-    }
+    // update button/summary labels to indicate op is in progress
+    switch (op_mode) {
 
-    if (op_mode == FileOpMode::Export) {
-        m_btn_export->SetLabel(wxT("Exporting..."));
+        case FileOpMode::Parse:
+            m_btn_add_file->SetLabel(wxT("Importing..."));
+            break;
+
+        case FileOpMode::Process:
+            m_txt_track_summary->SetLabel(wxT("Updating track..."));
+            break;
+
+        case FileOpMode::Export:
+            m_txt_exp_status->SetLabel(wxT("Exporting..."));
+            break;
     }
 }
 
@@ -659,6 +664,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
             break;
 
         case FileOpMode::Process: {
+            UpdateTrackSummary();
             UpdateWeatherStatus();
             UpdateExportMode();
             UpdateExportPreview();
@@ -860,8 +866,8 @@ void MrControlDialog::OnFileSelectionChanged(wxListEvent& event)
 void MrControlDialog::OnFileCheckToggle(wxListEvent&)
 {
     // update controls that depend on checked files
-    UpdateFilesSummary();
     UpdateTrimRange();
+    UpdateTrackSummary();
     UpdateWeatherStatus();
     UpdateExportPreview();
 
@@ -891,19 +897,21 @@ void MrControlDialog::OnFileColumnResize(wxListEvent&)
 void MrControlDialog::OnTrimToggle(wxCommandEvent&)
 {
     ToggleTrimControls(true);
-    ToggleFetchButton();
-    ToggleExportSection();
+
+    OnTrimChanged(wxDateEvent());
 }
 
 void MrControlDialog::OnTrimReset(wxCommandEvent&)
 {
     UpdateTrimRange(true);
-    ToggleFetchButton();
-    ToggleExportSection();
+
+    OnTrimChanged(wxDateEvent());
 }
 
 void MrControlDialog::OnTrimChanged(wxDateEvent&)
 {
+    UpdateTrackSummary();
+    UpdateWeatherStatus();
     ToggleFetchButton();
     ToggleExportSection();
 }
@@ -1125,6 +1133,12 @@ bool MrControlDialog::IsFileChecked(int file_id) const
     return false;
 }
 
+bool MrControlDialog::IsTrimRangeValid() const
+{
+    const auto [trim_start, trim_end] = GetTrimRange();
+    return (trim_start < trim_end);
+}
+
 bool MrControlDialog::HasCheckedFiles() const
 {
     for (int idx = 0; idx < m_file_list->GetItemCount(); idx++) {
@@ -1212,71 +1226,6 @@ void MrControlDialog::UpdateFileListSort()
     m_file_list->SortItems(&MrControlDialog::CompareFileListItems, reinterpret_cast<wxIntPtr>(this));
 }
 
-void MrControlDialog::UpdateFilesSummary()
-{
-    // get file entries from model
-    const auto& entries = m_model.GetFiles().entries;
-
-    // if no entries, show label and return early
-    if (entries.empty()) {
-        m_txt_files_summary->SetLabel(wxT("No files loaded."));
-        return;
-    }
-
-    // get stats of all checked files 
-    int files_total = static_cast<int>(entries.size());
-    int files_checked = 0;
-    int pts_loaded = 0;
-    int pts_checked = 0;
-    std::time_t range_min = 0;
-    std::time_t range_max = 0;
-
-    // loop over checked files; sum stats and find time range
-    for (const auto& entry : entries) {
-
-        if (!IsFileChecked(entry.file_id)) continue;
-
-        files_checked++;
-
-        const FileParseStats& s = entry.stats;
-
-        // sum stats
-        pts_loaded += s.pt_raw;
-        pts_checked += s.pt_count;
-
-        // find max time range
-        if (range_min == 0 || (s.time_min < range_min)) {
-            range_min = s.time_min;
-        }
-        if (range_max == 0 || (s.time_max > range_max)) {
-            range_max = s.time_max;
-        }
-
-    }
-
-    // create time range string; if no files, show "-"
-    wxString time_range = wxT("-");
-    if (files_checked > 0) {
-        // format time range
-        const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(range_min, "%d.%m.%Y %H:%M").c_str());
-        const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M").c_str());
-        time_range = wxString::Format(wxT("%s - %s"), time_min_str, time_max_str);
-    }
-
-    // build tracks summary
-    const wxString summary = wxString::Format(
-        wxT("Files: %d checked / %d loaded\n")
-        wxT("Points: %d loaded / %d for processing\n")
-        wxT("Time range (UTC): %s"),
-        files_checked, files_total,
-        pts_loaded, pts_checked,
-        time_range
-    );
-
-    // set files summary
-    m_txt_files_summary->SetLabel(summary);
-}
-
 /**
  * Updates the trim range in the UI based on the current state of the checked files.
  * If reset is true, the trim range is reset to the default values.
@@ -1330,6 +1279,65 @@ void MrControlDialog::UpdateTrimRange(bool reset)
     ToggleTrimControls(true);
 }
 
+/**
+ * Updates track summary info based on current data state (result of processing). Displays:
+ * - number of checked/total files and nuber of track points
+ * - time range of track points (UTC) TODO: add local timezone labels
+ * - time span of track points (day:hour:minute) (difference between first and last points)
+*/
+void MrControlDialog::UpdateTrackSummary()
+{
+    // set default text color
+    m_txt_track_summary->SetForegroundColour(GetForegroundColour());
+
+    if (!m_model.HasFiles()) {
+        m_txt_track_summary->SetLabel(wxT("No files loaded."));
+        return;
+    }
+
+    if (!HasCheckedFiles()) {
+        m_txt_track_summary->SetLabel(wxT("No files checked."));
+        return;
+    }
+
+    if (!IsTrimRangeValid()) {
+        m_txt_track_summary->SetForegroundColour(wxColour(255, 0, 0));
+        m_txt_track_summary->SetLabel(wxT("Start must be earlier than End."));
+        return;
+    }
+
+    if (m_plugin->HasProcessInputChanged()) {
+        m_txt_track_summary->SetLabel(wxT("Updating track..."));
+        return;
+    }
+
+    if (!m_model.HasTrack()) {
+        m_txt_track_summary->SetForegroundColour(wxColour(255, 0, 0));
+        m_txt_track_summary->SetLabel(wxT("No track points remain after processing."));
+        return;
+    }
+
+    const auto& track = m_model.GetTrack();
+    const std::time_t range_min = track.segments.front().points.front().timestamp;
+    const std::time_t range_max = track.segments.back().points.back().timestamp;
+    const long long total_minutes = static_cast<long long>(std::difftime(range_max, range_min)) / 60;
+    const long long days = total_minutes / (24 * 60);
+    const long long hours = (total_minutes / 60) % 24;
+    const long long minutes = total_minutes % 60;
+
+    const wxString time_min = wxString::FromUTF8(FormatTimestamp(range_min, "%d.%m.%Y %H:%M").c_str());
+    const wxString time_max = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M").c_str());
+
+    m_txt_track_summary->SetLabel(wxString::Format(
+        wxT("Files: %d / %d checked - (%d points)\n")
+        wxT("Time range (UTC): %s - %s\n")
+        wxT("Time span: %lldd %lldh %lldm"),
+        static_cast<int>(GetCheckedFilesIds().size()), static_cast<int>(m_model.GetFiles().entries.size()), m_model.GetProcessStats().pt_count,
+        time_min, time_max,
+        days, hours, minutes
+    ));
+}
+
 void MrControlDialog::UpdateWeatherStatus()
 {
     const auto& track = m_model.GetTrack();
@@ -1337,11 +1345,9 @@ void MrControlDialog::UpdateWeatherStatus()
     wxColour indctr_color;
 
     // gray = no track
-    if (total == 0) {
+    if (total == 0 || !IsTrimRangeValid()) {
         indctr_color = wxColour(128, 128, 128);
-        m_txt_weather_status->SetLabel(HasCheckedFiles()
-            ? wxT("No tracks available. Check files or time range.")
-            : wxT("No files checked."));
+        m_txt_weather_status->SetLabel(wxT("Coverage: None."));
     }
     else {
         int fetched = 0;

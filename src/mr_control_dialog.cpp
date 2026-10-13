@@ -554,7 +554,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_file_list->Bind(wxEVT_LIST_ITEM_CHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_ITEM_UNCHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_COL_CLICK, &MrControlDialog::OnFileColumnClick, this);
-    m_file_list->Bind(wxEVT_LIST_COL_END_DRAG, &MrControlDialog::OnFileColumnResize, this);
 
     m_chk_trim_start->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
     m_chk_trim_end->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
@@ -884,14 +883,6 @@ void MrControlDialog::OnFileColumnClick(wxListEvent& event)
     // show visual sort indicator and update sort order
     m_file_list->ShowSortIndicator(col, is_asc);
     UpdateFileListSort();
-}
-
-void MrControlDialog::OnFileColumnResize(wxListEvent&)
-{
-    UpdateFileListSize();
-    
-    SetSize(GetSize().GetWidth(), GetSizer()->ComputeFittingWindowSize(this).GetHeight());
-    GetSizer()->Layout();
 }
 
 void MrControlDialog::OnTrimToggle(wxCommandEvent&)

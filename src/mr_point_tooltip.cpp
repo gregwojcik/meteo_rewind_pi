@@ -115,11 +115,13 @@ void MrPointTooltip::SetPoint(const Point& pt, const WeatherData* data, const Vi
 /* Takes track point and sets the header text; formats timestamp and coordinates */
 void MrPointTooltip::SetHeader(const Point& pt)
 {
-    const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M").c_str());
+    const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M", m_settings.GetUtcOffsetHours()).c_str());
+    const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffsetHours()).c_str());
 
     m_header->SetLabel(wxString::Format(
-        wxT("%s UTC  |  %.3f%c, %.3f%c"),
+        wxT("%s %s  |  %.3f%c, %.3f%c"),
         timestamp,
+        offset,
         pt.lat, 0x00B0,
         pt.lon, 0x00B0
     ));

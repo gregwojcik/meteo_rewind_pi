@@ -49,8 +49,11 @@ std::time_t IsoToTimestamp(const char* iso_datetime)
 #endif
 }
 
-std::string FormatTimestamp(std::time_t timestamp, const char* format)
+/* Formats a timestamp with a given format and UTC offset. */
+std::string FormatTimestamp(std::time_t timestamp, const char* format, int offset_hours)
 {
+    timestamp += static_cast<std::time_t>(offset_hours * 60 * 60);  // apply UTC offset
+
     std::tm utc_tm = {};
 
 #ifdef _WIN32
@@ -63,6 +66,22 @@ std::string FormatTimestamp(std::time_t timestamp, const char* format)
     std::strftime(buf, sizeof(buf), format, &utc_tm);
 
     return std::string(buf);
+}
+
+/* Takes int offset in hours, returns formatted string with UTC offset. */
+std::string FormatUtcOffset(int offset_hours)
+{
+    if (offset_hours == 0) {
+        return "UTC";
+    }
+    else if (offset_hours > 0) {
+        return "UTC+" + std::to_string(offset_hours) + ":00";
+    }
+    else if (offset_hours < 0) {
+        return "UTC" + std::to_string(offset_hours) + ":00";
+    }
+
+    return "";
 }
 
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)

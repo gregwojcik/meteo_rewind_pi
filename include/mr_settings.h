@@ -26,6 +26,9 @@ public:
     bool GetOpenVisAfterFetch() const { return m_open_vis_after_fetch; }
     void SetOpenVisAfterFetch(bool state) { m_open_vis_after_fetch = state; }
 
+    int GetUtcOffsetHours() const { return m_utc_offset_hours; }
+    void SetUtcOffsetHours(int offset_hours) { m_utc_offset_hours = offset_hours; }
+
     /* **************************************** */
     /*             Unit Management              */
     /* **************************************** */
@@ -74,6 +77,9 @@ private:
 
     // Behavior
     bool m_open_vis_after_fetch = false;
+
+    // Display
+    int m_utc_offset_hours = 0;
 };
 
 #endif // MR_SETTINGS_H

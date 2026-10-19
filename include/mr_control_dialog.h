@@ -20,6 +20,7 @@
 #include <wx/datectrl.h>
 #include <wx/dateevt.h>
 #include <wx/timectrl.h>
+#include <wx/spinctrl.h>
 
 class meteo_rewind_pi;
 class MrModel;
@@ -128,6 +129,8 @@ private:
     wxChoice* m_choice_rain_unit;
     wxChoice* m_choice_snow_unit;
     wxChoice* m_choice_press_unit;
+    wxSpinCtrl* m_spin_utc_offset;
+    wxStaticText* m_txt_utc_offset;
     wxCheckBox* m_chk_open_vis_after_fetch;
     wxButton* m_btn_info;
 
@@ -177,12 +180,11 @@ private:
     // Handles `Export Tracks` button, opens save dialog and exports selected tracks
     void OnExportTracks(wxCommandEvent& event);
 
-    // Handles unit options change (sinle & preset);
+    // Handles settings changes
     void OnUnitChanged(wxCommandEvent& event);
     void OnUnitPresetChanged(wxCommandEvent& event);
-
-    // Handles behavior settings change
     void OnOpenVisAfterFetchChanged(wxCommandEvent& event);
+    void OnUtcOffsetChanged(wxSpinEvent& event);
 
     // Handles `More Info` button, shows additional info about plugin
     // (TODO 1: fill content)
@@ -199,6 +201,7 @@ private:
     bool HasCheckedFiles() const;
 
     void UpdateFileListContent();
+    void UpdateFileListTime();
     void UpdateFileListSize();
     void UpdateFileListSort();
     void UpdateTrimRange(bool reset = false);

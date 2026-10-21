@@ -97,7 +97,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_txt_exp_tracks(nullptr),
       m_txt_exp_segments(nullptr),
       m_txt_exp_points(nullptr),
-      m_txt_exp_time_range(nullptr),
+      m_txt_exp_time_start(nullptr),
+      m_txt_exp_time_end(nullptr),
       m_txt_exp_weather_points(nullptr),
       m_btn_export(nullptr),
       m_choice_unit_preset(nullptr),
@@ -386,7 +387,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_txt_exp_tracks = new wxStaticText(export_page, wxID_ANY, wxT("-"));
         m_txt_exp_segments = new wxStaticText(export_page, wxID_ANY, wxT("-"));
         m_txt_exp_points = new wxStaticText(export_page, wxID_ANY, wxT("-"));
-        m_txt_exp_time_range = new wxStaticText(export_page, wxID_ANY, wxT("-"));
+        m_txt_exp_time_start = new wxStaticText(export_page, wxID_ANY, wxT("-"));
+        m_txt_exp_time_end = new wxStaticText(export_page, wxID_ANY, wxT("-"));
         m_txt_exp_weather_points = new wxStaticText(export_page, wxID_ANY, wxT("-"));
 
         preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Status:")), 0, wxALIGN_CENTER_VERTICAL);
@@ -397,8 +399,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         preview_grid->Add(m_txt_exp_segments, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
         preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Points:")), 0, wxALIGN_CENTER_VERTICAL);
         preview_grid->Add(m_txt_exp_points, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
-        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Time range:")), 0, wxALIGN_CENTER_VERTICAL);
-        preview_grid->Add(m_txt_exp_time_range, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Start:")), 0, wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(m_txt_exp_time_start, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("End:")), 0, wxALIGN_CENTER_VERTICAL);
+        preview_grid->Add(m_txt_exp_time_end, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
         preview_grid->Add(new wxStaticText(export_page, wxID_ANY, wxT("Weather points:")), 0, wxALIGN_CENTER_VERTICAL);
         preview_grid->Add(m_txt_exp_weather_points, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
 
@@ -1484,7 +1488,8 @@ void MrControlDialog::UpdateExportPreview()
     wxString tracks = wxT("-");
     wxString segments = wxT("-");
     wxString points = wxT("-");
-    wxString time_range = wxString::Format(wxT("%s (-)"), offset);
+    wxString time_start = wxT("-");
+    wxString time_end = wxT("-");
     wxString weather_points = wxT("-");
 
     switch (GetSelectedExportMode()) {
@@ -1530,7 +1535,8 @@ void MrControlDialog::UpdateExportPreview()
 
             const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(time_min, "%d.%m.%Y %H:%M", offset_hours).c_str());
             const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(time_max, "%d.%m.%Y %H:%M", offset_hours).c_str());
-            time_range = wxString::Format(wxT("%s (%s - %s)"), offset, time_min_str, time_max_str);
+            time_start = wxString::Format(wxT("%s (%s)"), time_min_str, offset);
+            time_end = wxString::Format(wxT("%s (%s)"), time_max_str, offset);
             break;
         }
 
@@ -1576,7 +1582,8 @@ void MrControlDialog::UpdateExportPreview()
 
             const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(time_min, "%d.%m.%Y %H:%M", offset_hours).c_str());
             const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(time_max, "%d.%m.%Y %H:%M", offset_hours).c_str());
-            time_range = wxString::Format(wxT("%s (%s - %s)"), offset, time_min_str, time_max_str);
+            time_start = wxString::Format(wxT("%s (%s)"), time_min_str, offset);
+            time_end = wxString::Format(wxT("%s (%s)"), time_max_str, offset);
             break;
         }
     }
@@ -1586,7 +1593,8 @@ void MrControlDialog::UpdateExportPreview()
     m_txt_exp_tracks->SetLabel(tracks);
     m_txt_exp_segments->SetLabel(segments);
     m_txt_exp_points->SetLabel(points);
-    m_txt_exp_time_range->SetLabel(time_range);
+    m_txt_exp_time_start->SetLabel(time_start);
+    m_txt_exp_time_end->SetLabel(time_end);
     m_txt_exp_weather_points->SetLabel(weather_points);
 }
 

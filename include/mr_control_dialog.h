@@ -116,7 +116,8 @@ private:
     wxStaticText* m_txt_exp_tracks;
     wxStaticText* m_txt_exp_segments;
     wxStaticText* m_txt_exp_points;
-    wxStaticText* m_txt_exp_time_range;
+    wxStaticText* m_txt_exp_time_start;
+    wxStaticText* m_txt_exp_time_end;
     wxStaticText* m_txt_exp_weather_points;
     wxButton*   m_btn_export;
 

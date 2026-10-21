@@ -80,6 +80,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_time_trim_start(nullptr),
       m_time_trim_end(nullptr),
       m_btn_trim_reset(nullptr),
+      m_box_trim(nullptr),
       m_txt_track_summary(nullptr),
       m_bmp_weather_indctr(nullptr),
       m_txt_weather_status(nullptr),
@@ -171,9 +172,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     }
 
     /* Time Trim */
-    wxStaticBoxSizer* trim_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Time Trim (UTC)"));
+    wxStaticBoxSizer* trim_sizer = new wxStaticBoxSizer(wxVERTICAL, data_page, wxT("Time Trim"));
+    m_box_trim = trim_sizer->GetStaticBox();
 
-    // `Time Trim Range`, optional start and end boundaries in UTC
+    // `Time Trim Range`, optional start and end boundaries in display time (UTC + offset)
     {
         wxBoxSizer* range_row = new wxBoxSizer(wxHORIZONTAL);
         wxFlexGridSizer* range_grid = new wxFlexGridSizer(2, 3, 6, 6);
@@ -804,28 +806,12 @@ std::vector<int> MrControlDialog::GetCheckedFilesIds() const
     return file_ids;
 }
 
-/* Returns time trim range for checked files; when boundary is unchecked, returns min/max value from checked files; if no files checked, returns empty set */
+/* Returns UTC time trim range (m_trim_start/m_trim_end); if no files checked, returns empty set */
 std::pair<std::time_t, std::time_t> MrControlDialog::GetTrimRange() const
 {
-    const auto file_ids = GetCheckedFilesIds();
-    if (file_ids.empty()) return {};
+    if (!HasCheckedFiles()) return {};
 
-    // get min/max time from checked files; match control precision (up to minutes)
-    auto [trim_start, trim_end] = m_model.GetFilesTimeRange(file_ids);
-    trim_start -= wxDateTime(trim_start).GetSecond(wxDateTime::UTC);
-    trim_end += 60 - wxDateTime(trim_end).GetSecond(wxDateTime::UTC);
-
-    // if trim start is checked, use user's input; convert to UTC timestamp
-    if (m_chk_trim_start->GetValue()) {
-        const wxString datetime = m_date_trim_start->GetValue().FormatISODate() + "T" + m_time_trim_start->GetValue().Format("%H:%M:00");
-        trim_start = IsoToTimestamp(datetime.utf8_str());
-    }
-    if (m_chk_trim_end->GetValue()) {
-        const wxString datetime = m_date_trim_end->GetValue().FormatISODate() + "T" + m_time_trim_end->GetValue().Format("%H:%M:00");
-        trim_end = IsoToTimestamp(datetime.utf8_str());
-    }
-
-    return {trim_start, trim_end};
+    return {m_trim_start, m_trim_end};
 }
 
 ExportMode MrControlDialog::GetSelectedExportMode() const
@@ -925,7 +911,7 @@ void MrControlDialog::OnFileColumnClick(wxListEvent& event)
 
 void MrControlDialog::OnTrimToggle(wxCommandEvent&)
 {
-    ToggleTrimControls(true);
+    UpdateTrimRange();
 
     OnTrimChanged(wxDateEvent());
 }
@@ -937,8 +923,18 @@ void MrControlDialog::OnTrimReset(wxCommandEvent&)
     OnTrimChanged(wxDateEvent());
 }
 
+/* Handles changes applied to time trim. Reads picker values and stores them in `m_trim_start/m_trim_end` as UTC timestamps. */
 void MrControlDialog::OnTrimChanged(wxDateEvent&)
 {
+    // read trim pickers shown in display time
+    const std::time_t offset_s = m_settings.GetUtcOffsetHours() * static_cast<std::time_t>(HOUR_SEC);
+    const wxString start = m_date_trim_start->GetValue().FormatISODate() + "T" + m_time_trim_start->GetValue().Format("%H:%M:00");
+    const wxString end = m_date_trim_end->GetValue().FormatISODate() + "T" + m_time_trim_end->GetValue().Format("%H:%M:00");
+
+    // convert to UTC timestamps and store in member variables
+    m_trim_start = IsoToTimestamp(start.utf8_str()) - offset_s;
+    m_trim_end = IsoToTimestamp(end.utf8_str()) - offset_s;
+
     UpdateTrackSummary();
     UpdateWeatherStatus();
     ToggleFetchButton();
@@ -1149,13 +1145,13 @@ void MrControlDialog::OnUtcOffsetChanged(wxSpinEvent&)
     MrSettings settings = m_settings;
     settings.SetUtcOffsetHours(offset_hours);
 
-    const bool settings_changed = m_plugin->SetSettings(settings);
+    if (!m_plugin->SetSettings(settings)) return;
 
-    if (settings_changed) {
-        UpdateFileListTime();
-        UpdateTrackSummary();
-        UpdateExportPreview();
-    }
+    // display times with new offset
+    UpdateTrimRange();
+    UpdateFileListTime();
+    UpdateTrackSummary();
+    UpdateExportPreview();
 }
 
 void MrControlDialog::OnInfo(wxCommandEvent& event)
@@ -1298,11 +1294,16 @@ void MrControlDialog::UpdateFileListSort()
 }
 
 /**
- * Updates the trim range in the UI based on the current state of the checked files.
- * If reset is true, the trim range is reset to the default values.
+ * Updates the trim range based on the current state of the checked files, displays it in trim pickers (UTC + offset).
+ * Unchecked boundaries follow checked files' range, checked keep user's value. If reset is true, both gets reverted to default values (checked files' range).
  */
 void MrControlDialog::UpdateTrimRange(bool reset)
 {
+    const int offset_hours = m_settings.GetUtcOffsetHours();
+
+    // set label with current offset
+    m_box_trim->SetLabel(wxString::Format(wxT("Time Trim (%s)"), wxString::FromUTF8(FormatUtcOffset(offset_hours).c_str())));
+
     const auto file_ids = GetCheckedFilesIds();
 
     // if no files are checked, disable trim controls; keep user's trim values
@@ -1325,10 +1326,6 @@ void MrControlDialog::UpdateTrimRange(bool reset)
     range_min -= wxDateTime(range_min).GetSecond(wxDateTime::UTC);
     range_max += 60 - wxDateTime(range_max).GetSecond(wxDateTime::UTC);
 
-    // convert timestamps to wxDateTime to set time control content
-    const auto dt_start = wxDateTime(range_min).GetTm(wxDateTime::UTC);
-    const auto dt_end = wxDateTime(range_max).GetTm(wxDateTime::UTC);
-
 #ifdef __WXMSW__
     // restore date display and show native time pickers without seconds
     ::SendMessage(static_cast<HWND>(m_date_trim_start->GetHandle()), DTM_SETFORMAT, 0, 0);
@@ -1337,15 +1334,19 @@ void MrControlDialog::UpdateTrimRange(bool reset)
     ::SendMessage(static_cast<HWND>(m_time_trim_end->GetHandle()), DTM_SETFORMAT, 0, reinterpret_cast<LPARAM>(L"HH':'mm"));
 #endif
 
-    // set trim control contents; keep user's selection if checkbox checked; on reset, force default
-    if ((reset) || (!m_chk_trim_start->GetValue())) {
-        m_date_trim_start->SetValue(wxDateTime(dt_start.mday, dt_start.mon, dt_start.year));
-        m_time_trim_start->SetTime(dt_start.hour, dt_start.min, 0);
-    }
-    if ((reset) || (!m_chk_trim_end->GetValue())) {
-        m_date_trim_end->SetValue(wxDateTime(dt_end.mday, dt_end.mon, dt_end.year));
-        m_time_trim_end->SetTime(dt_end.hour, dt_end.min, 0);
-    }
+    // set trim range; keep user's selection if checkbox checked; on reset, force default
+    if ((reset) || (!m_chk_trim_start->GetValue())) m_trim_start = range_min;
+    if ((reset) || (!m_chk_trim_end->GetValue())) m_trim_end = range_max;
+
+    // display trim range in pickers; shift UTC by offset
+    const std::time_t offset_s = offset_hours * static_cast<std::time_t>(HOUR_SEC);
+    const auto dt_start = wxDateTime(m_trim_start + offset_s).GetTm(wxDateTime::UTC);
+    const auto dt_end = wxDateTime(m_trim_end + offset_s).GetTm(wxDateTime::UTC);
+
+    m_date_trim_start->SetValue(wxDateTime(dt_start.mday, dt_start.mon, dt_start.year));
+    m_time_trim_start->SetTime(dt_start.hour, dt_start.min, 0);
+    m_date_trim_end->SetValue(wxDateTime(dt_end.mday, dt_end.mon, dt_end.year));
+    m_time_trim_end->SetTime(dt_end.hour, dt_end.min, 0);
 
     ToggleTrimControls(true);
 }

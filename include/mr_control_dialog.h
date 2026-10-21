@@ -95,6 +95,7 @@ private:
     wxTimePickerCtrl* m_time_trim_start;
     wxTimePickerCtrl* m_time_trim_end;
     wxButton*         m_btn_trim_reset;
+    wxStaticBox*      m_box_trim;
     wxStaticText*     m_txt_track_summary;
     wxStaticBitmap*   m_bmp_weather_indctr;
     wxStaticText*     m_txt_weather_status;
@@ -134,6 +135,15 @@ private:
     wxStaticText* m_txt_utc_offset;
     wxCheckBox* m_chk_open_vis_after_fetch;
     wxButton* m_btn_info;
+
+    /* **************************************** */
+    /*                 UI State                 */
+    /* **************************************** */
+
+    // Trim range in UTC; checked boundary holds user's value, unchecked mirrors checked files' range.
+    // Trim pickers only display it (UTC + offset); written in UpdateTrimRange, read in OnTrimChanged.
+    std::time_t m_trim_start = 0;
+    std::time_t m_trim_end = 0;
 
     /* **************************************** */
     /*            UI Event Handlers             */

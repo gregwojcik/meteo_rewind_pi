@@ -52,7 +52,7 @@ std::time_t IsoToTimestamp(const char* iso_datetime)
 /* Formats a timestamp with a given format and UTC offset. */
 std::string FormatTimestamp(std::time_t timestamp, const char* format, int offset_hours)
 {
-    timestamp += static_cast<std::time_t>(offset_hours * 60 * 60);  // apply UTC offset
+    timestamp += offset_hours * static_cast<std::time_t>(HOUR_SEC);  // apply UTC offset
 
     std::tm utc_tm = {};
 

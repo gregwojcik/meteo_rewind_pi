@@ -99,7 +99,7 @@ struct WeatherData {
 class Weather {
 public:
     const WeatherData* Find(const Point& point) const;
-    bool Insert(Point point, WeatherData data);
+    void Insert(Point point, WeatherData data);
     std::size_t Size() const { return m_weather.size(); }
 
 private:

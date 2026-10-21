@@ -60,11 +60,13 @@ std::pair<std::time_t, std::time_t> MrModel::GetFilesTimeRange(const std::vector
 bool MrModel::StoreWeather(WeatherRecord record)
 {
     try {
-        return m_weather.Insert(std::move(record.point), std::move(record.weather));
+        m_weather.Insert(std::move(record.point), std::move(record.weather));
     }
     catch (const std::bad_alloc&) {
         return false;
     }
+
+    return true;
 }
 
 bool MrModel::StoreWeatherBatch(std::vector<WeatherRecord> records)

@@ -14,10 +14,9 @@ const WeatherData* Weather::Find(const Point& point) const
 }
 
 /* Inserts new weather record if the point does not exist. */
-bool Weather::Insert(Point point, WeatherData data)
+void Weather::Insert(Point point, WeatherData data)
 {
     m_weather.try_emplace(std::move(point), std::move(data));
-    return true;
 }
 
 /* Hashes given point (lat, lon, timestamp) by combining their hash values. */

@@ -8,6 +8,10 @@
 #include "mr_utils.h"
 #include "mr_globals.h"
 
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
 const char* GetUserAgent()
 {
     static const std::string user_agent = std::string(PLUGIN_PACKAGE_NAME) + "/" +
@@ -50,9 +54,9 @@ std::time_t IsoToTimestamp(const char* iso_datetime)
 }
 
 /* Formats a timestamp with a given format and UTC offset. */
-std::string FormatTimestamp(std::time_t timestamp, const char* format, int offset_hours)
+std::string FormatTimestamp(std::time_t timestamp, const char* format, int offset_mins)
 {
-    timestamp += offset_hours * static_cast<std::time_t>(HOUR_SEC);  // apply UTC offset
+    timestamp += offset_mins * static_cast<std::time_t>(MINUTE_SEC);  // apply UTC offset
 
     std::tm utc_tm = {};
 
@@ -68,20 +72,28 @@ std::string FormatTimestamp(std::time_t timestamp, const char* format, int offse
     return std::string(buf);
 }
 
-/* Takes int offset in hours, returns formatted string with UTC offset. */
-std::string FormatUtcOffset(int offset_hours)
+/* Takes int offset in minutes, returns formatted string with UTC offset. */
+std::string FormatUtcOffset(int offset_mins)
 {
-    if (offset_hours == 0) {
-        return "UTC";
-    }
-    else if (offset_hours > 0) {
-        return "UTC+" + std::to_string(offset_hours) + ":00";
-    }
-    else if (offset_hours < 0) {
-        return "UTC" + std::to_string(offset_hours) + ":00";
-    }
+    if (offset_mins == 0) return "UTC";
 
-    return "";
+    // determine sign and absolute value
+    const std::string sign = (offset_mins > 0) ? "+" : "-";
+    const int abs_mins = std::abs(offset_mins);
+
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%d:%02d", abs_mins / 60, abs_mins % 60);
+
+    return "UTC" + sign + buf;
+}
+
+/* Takes longitude, returns nautical zone time offset in minutes; zones are 15 degrees wide, centered on multiples of 15 */
+int GetNauticalZoneOffset(double lon)
+{
+    // round to nearest zone; return in minutes
+    const int zone_hours = static_cast<int>(std::lround(lon / 15.0));
+
+    return zone_hours * 60;
 }
 
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)

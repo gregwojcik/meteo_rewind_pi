@@ -1,7 +1,10 @@
 #include "mr_settings.h"
 
 #include "mr_units.h"
+#include "mr_globals.h"
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -12,7 +15,7 @@
 
 namespace {
 
-constexpr int SETTINGS_VERSION = 5;
+constexpr int SETTINGS_VERSION = 7;
 
 /* Returns string value from JSON object; missing or invalid values return empty string. */
 std::string GetStringValue(const nlohmann::json& object, const char* key)
@@ -50,7 +53,8 @@ bool MrSettings::SaveSettings(const wxString& plugin_dir) const
         { "open_vis_after_fetch", m_open_vis_after_fetch }
     };
     settings["display"] = {
-        { "utc_offset_hours", m_utc_offset_hours }
+        { "manual_utc_offset", m_manual_utc_offset },
+        { "use_auto_utc_offset", m_use_auto_utc_offset }
     };
 
     // get filepath and format contents
@@ -163,13 +167,22 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
     const auto display_it = settings.find("display");
     if ((display_it != settings.end()) && (display_it->is_object())) {
 
-        const auto utc_offset_it = display_it->find("utc_offset_hours");
+        // load manual time offset; only accept values available in the UI (UTC_OFFSETS_MINS)
+        const auto manual_offset_it = display_it->find("manual_utc_offset");
 
-        if ((utc_offset_it != display_it->end())
-            && utc_offset_it->is_number_integer()
-            && (*utc_offset_it >= -12)
-            && (*utc_offset_it <= 14)) {
-            loaded.SetUtcOffsetHours(utc_offset_it->get<int>());
+        if ((manual_offset_it != display_it->end()) && (manual_offset_it->is_number_integer())) {
+            const int offset = manual_offset_it->get<int>();
+
+            if (std::find(std::begin(UTC_OFFSETS_MINS), std::end(UTC_OFFSETS_MINS), offset) != std::end(UTC_OFFSETS_MINS)) {
+                loaded.SetManualUtcOffset(offset);
+            }
+        }
+
+        // load automatic time offset flag
+        const auto use_auto_offset_it = display_it->find("use_auto_utc_offset");
+
+        if ((use_auto_offset_it != display_it->end()) && (use_auto_offset_it->is_boolean())) {
+            loaded.SetUseAutoUtcOffset(use_auto_offset_it->get<bool>());
         }
     }
 
@@ -253,7 +266,9 @@ bool MrSettings::operator==(const MrSettings& other) const
     // Add future non-unit settings here so this remains a full-state comparison.
     return IsSameUnitSet(other)
         && (m_open_vis_after_fetch == other.m_open_vis_after_fetch)
-        && (m_utc_offset_hours == other.m_utc_offset_hours);
+        && (m_manual_utc_offset == other.m_manual_utc_offset)
+        && (m_auto_utc_offset == other.m_auto_utc_offset)
+        && (m_use_auto_utc_offset == other.m_use_auto_utc_offset);
 }
 
 bool MrSettings::operator!=(const MrSettings& other) const

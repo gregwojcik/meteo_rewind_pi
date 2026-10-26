@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <iterator>
 
 #include <wx/event.h>
 #include <wx/sizer.h>
@@ -24,6 +25,7 @@
 
 #include "meteo_rewind_pi.h"
 #include "mr_control_dialog.h"
+#include "mr_globals.h"
 #include "mr_img_engine.h"
 #include "mr_settings.h"
 #include "mr_units.h"
@@ -110,8 +112,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_choice_rain_unit(nullptr),
       m_choice_snow_unit(nullptr),
       m_choice_press_unit(nullptr),
-      m_spin_utc_offset(nullptr),
-      m_txt_utc_offset(nullptr),
+      m_choice_manual_utc_offset(nullptr),
+      m_chk_auto_utc_offset(nullptr),
       m_chk_open_vis_after_fetch(nullptr),
       m_btn_info(nullptr)
 {
@@ -162,7 +164,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_file_list = new wxListCtrl(data_page, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
         m_file_list->EnableCheckBoxes(true);
 
-        const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffsetHours()).c_str());
+        const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());
 
         m_file_list->InsertColumn(0, wxT("Filename"), wxLIST_FORMAT_LEFT, m_file_list->FromDIP(130));
         m_file_list->InsertColumn(1, wxString::Format(wxT("Start (%s)"), offset), wxLIST_FORMAT_LEFT, m_file_list->FromDIP(100));
@@ -496,16 +498,21 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         time_grid->AddGrowableCol(1, 1);
         time_grid->Add(new wxStaticText(settings_page, wxID_ANY, wxT("Display offset from UTC:")), 0, wxALIGN_CENTER_VERTICAL);
 
-        wxBoxSizer* offset_row = new wxBoxSizer(wxHORIZONTAL);
+        m_choice_manual_utc_offset = new wxChoice(settings_page, wxID_ANY);
+        m_choice_manual_utc_offset->SetToolTip(wxT("Set your preferred time zone offset from UTC. Display-only, does not affect track data."));
 
-        m_spin_utc_offset = new wxSpinCtrl(settings_page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, -12, 14, m_settings.GetUtcOffsetHours());
-        m_spin_utc_offset->SetToolTip(wxT("Changes displayed timestamps in UI, visualization and analysis. Does not affect the actual timestamps in the track files. Range: -12 to +14 hours."));
-        m_txt_utc_offset = new wxStaticText(settings_page, wxID_ANY, wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffsetHours()).c_str()));
+        // fill dropdown for manual offsets
+        for (const int offset_minutes : UTC_OFFSETS_MINS) {
+            m_choice_manual_utc_offset->Append(wxString::FromUTF8(FormatUtcOffset(offset_minutes).c_str()));
+        }
 
-        offset_row->Add(m_spin_utc_offset, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(8));
-        offset_row->Add(m_txt_utc_offset, 1, wxALIGN_CENTER_VERTICAL);
+        m_chk_auto_utc_offset = new wxCheckBox(settings_page, wxID_ANY, wxT("Use nautical zone time"));
+        m_chk_auto_utc_offset->SetToolTip(wxT("Automatically set the time zone offset based on the track's location. Uses the nautical time zone system (24 zones, 15° each). Display-only, does not affect track data."));
 
-        time_grid->Add(offset_row, 1, wxEXPAND);
+        time_grid->Add(m_choice_manual_utc_offset, 1, wxEXPAND);
+        time_grid->AddSpacer(0);
+        time_grid->Add(m_chk_auto_utc_offset, 0, wxALIGN_CENTER_VERTICAL);
+
         time_sizer->Add(time_grid, 0, wxEXPAND | wxALL, 6);
     }
 
@@ -568,13 +575,13 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     ToggleExportSection(false);
 
     // update controls state, content or size on startup
-    UpdateTrimRange();
+    UpdateFileListSize();
     UpdateTrackSummary();
     UpdateWeatherStatus();
     UpdateExportMode();
     UpdateExportPreview();
     UpdateUnitSelection();
-    UpdateFileListSize();
+    UpdateUtcOffset();
 
     // fit dialog to content if controls were changed (now only file list)
     main_sizer->Fit(this);
@@ -624,7 +631,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_choice_snow_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_choice_press_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_chk_open_vis_after_fetch->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnOpenVisAfterFetchChanged, this);
-    m_spin_utc_offset->Bind(wxEVT_SPINCTRL, &MrControlDialog::OnUtcOffsetChanged, this);
+    m_choice_manual_utc_offset->Bind(wxEVT_CHOICE, &MrControlDialog::OnManualUtcOffsetChanged, this);
+    m_chk_auto_utc_offset->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnAutoUtcOffsetToggle, this);
 
     m_btn_info->Bind(wxEVT_BUTTON, &MrControlDialog::OnInfo, this);
 }
@@ -653,6 +661,7 @@ void MrControlDialog::OnFileListChanged()
 
     // toggle state of buttons that depend on file list content
     ToggleFileControls(true);
+    ToggleTrimControls(HasCheckedFiles());
     ToggleFetchButton();
     ToggleExportSection();
 
@@ -703,6 +712,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
             break;
 
         case FileOpMode::Process: {
+            UpdateUtcOffset(); // new track may change automatic offset
             UpdateTrackSummary();
             UpdateWeatherStatus();
             UpdateExportMode();
@@ -895,6 +905,7 @@ void MrControlDialog::OnFileCheckToggle(wxListEvent&)
     UpdateExportPreview();
 
     // toggle state of buttons that depend on checked files
+    ToggleTrimControls(HasCheckedFiles());
     ToggleFetchButton();
     ToggleExportSection();
 }
@@ -912,6 +923,7 @@ void MrControlDialog::OnFileColumnClick(wxListEvent& event)
 void MrControlDialog::OnTrimToggle(wxCommandEvent&)
 {
     UpdateTrimRange();
+    ToggleTrimControls(true); // enable pickers of checked boundaries
 
     OnTrimChanged(wxDateEvent());
 }
@@ -927,7 +939,7 @@ void MrControlDialog::OnTrimReset(wxCommandEvent&)
 void MrControlDialog::OnTrimChanged(wxDateEvent&)
 {
     // read trim pickers shown in display time
-    const std::time_t offset_s = m_settings.GetUtcOffsetHours() * static_cast<std::time_t>(HOUR_SEC);
+    const std::time_t offset_s = m_settings.GetUtcOffset() * static_cast<std::time_t>(MINUTE_SEC);
     const wxString start = m_date_trim_start->GetValue().FormatISODate() + "T" + m_time_trim_start->GetValue().Format("%H:%M:00");
     const wxString end = m_date_trim_end->GetValue().FormatISODate() + "T" + m_time_trim_end->GetValue().Format("%H:%M:00");
 
@@ -1136,22 +1148,29 @@ void MrControlDialog::OnOpenVisAfterFetchChanged(wxCommandEvent& event)
     m_plugin->SetSettings(settings);
 }
 
-void MrControlDialog::OnUtcOffsetChanged(wxSpinEvent&)
+void MrControlDialog::OnManualUtcOffsetChanged(wxCommandEvent&)
 {
-    const int offset_hours = std::clamp(m_spin_utc_offset->GetValue(), -12, 14);
-    m_spin_utc_offset->SetValue(offset_hours);
-    m_txt_utc_offset->SetLabel(wxString::FromUTF8(FormatUtcOffset(offset_hours).c_str()));
+    const int selection = m_choice_manual_utc_offset->GetSelection();
+    if (selection == wxNOT_FOUND) return;
 
     MrSettings settings = m_settings;
-    settings.SetUtcOffsetHours(offset_hours);
+    settings.SetManualUtcOffset(UTC_OFFSETS_MINS[selection]);
 
     if (!m_plugin->SetSettings(settings)) return;
 
     // display times with new offset
-    UpdateTrimRange();
-    UpdateFileListTime();
-    UpdateTrackSummary();
-    UpdateExportPreview();
+    UpdateUtcOffset();
+}
+
+void MrControlDialog::OnAutoUtcOffsetToggle(wxCommandEvent&)
+{
+    MrSettings settings = m_settings;
+    settings.SetUseAutoUtcOffset(m_chk_auto_utc_offset->GetValue());
+
+    if (!m_plugin->SetSettings(settings)) return;
+
+    // display times with new offset
+    UpdateUtcOffset();
 }
 
 void MrControlDialog::OnInfo(wxCommandEvent& event)
@@ -1220,8 +1239,8 @@ void MrControlDialog::UpdateFileListContent()
         // preserve checked state for existing entries; new entries stay checked
         const bool is_checked = std::find(unchecked_file_ids.begin(), unchecked_file_ids.end(), entry.file_id) == unchecked_file_ids.end();
         m_file_list->CheckItem(idx, is_checked);
-        m_file_list->SetItem(idx, 1, wxString::FromUTF8(FormatTimestamp(entry.stats.time_min, "%d.%m.%Y %H:%M", m_settings.GetUtcOffsetHours()).c_str()));
-        m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.stats.time_max, "%d.%m.%Y %H:%M", m_settings.GetUtcOffsetHours()).c_str()));
+        m_file_list->SetItem(idx, 1, wxString::FromUTF8(FormatTimestamp(entry.stats.time_min, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str()));
+        m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.stats.time_max, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str()));
 
     }
 }
@@ -1229,7 +1248,7 @@ void MrControlDialog::UpdateFileListContent()
 void MrControlDialog::UpdateFileListTime()
 {
     // read current offset from settings
-    const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffsetHours()).c_str());
+    const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());
 
     // apply offset to column headers
     wxListItem column;
@@ -1245,8 +1264,8 @@ void MrControlDialog::UpdateFileListTime()
             [file_id](const auto& item) { return item.file_id == file_id; });
         if (entry == m_model.GetFiles().entries.end()) continue;
 
-        m_file_list->SetItem(row, 1, wxString::FromUTF8(FormatTimestamp(entry->stats.time_min, "%d.%m.%Y %H:%M", m_settings.GetUtcOffsetHours()).c_str()));
-        m_file_list->SetItem(row, 2, wxString::FromUTF8(FormatTimestamp(entry->stats.time_max, "%d.%m.%Y %H:%M", m_settings.GetUtcOffsetHours()).c_str()));
+        m_file_list->SetItem(row, 1, wxString::FromUTF8(FormatTimestamp(entry->stats.time_min, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str()));
+        m_file_list->SetItem(row, 2, wxString::FromUTF8(FormatTimestamp(entry->stats.time_max, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str()));
     }
 }
 
@@ -1299,10 +1318,10 @@ void MrControlDialog::UpdateFileListSort()
  */
 void MrControlDialog::UpdateTrimRange(bool reset)
 {
-    const int offset_hours = m_settings.GetUtcOffsetHours();
+    const int offset_mins = m_settings.GetUtcOffset();
 
     // set label with current offset
-    m_box_trim->SetLabel(wxString::Format(wxT("Time Trim (%s)"), wxString::FromUTF8(FormatUtcOffset(offset_hours).c_str())));
+    m_box_trim->SetLabel(wxString::Format(wxT("Time Trim (%s)"), wxString::FromUTF8(FormatUtcOffset(offset_mins).c_str())));
 
     const auto file_ids = GetCheckedFilesIds();
 
@@ -1317,7 +1336,6 @@ void MrControlDialog::UpdateTrimRange(bool reset)
         ::SendMessage(static_cast<HWND>(m_time_trim_end->GetHandle()), DTM_SETFORMAT, 0, reinterpret_cast<LPARAM>(L"' '"));
 #endif
 
-        ToggleTrimControls(false);
         return;
     }
 
@@ -1339,7 +1357,7 @@ void MrControlDialog::UpdateTrimRange(bool reset)
     if ((reset) || (!m_chk_trim_end->GetValue())) m_trim_end = range_max;
 
     // display trim range in pickers; shift UTC by offset
-    const std::time_t offset_s = offset_hours * static_cast<std::time_t>(HOUR_SEC);
+    const std::time_t offset_s = offset_mins * static_cast<std::time_t>(MINUTE_SEC);
     const auto dt_start = wxDateTime(m_trim_start + offset_s).GetTm(wxDateTime::UTC);
     const auto dt_end = wxDateTime(m_trim_end + offset_s).GetTm(wxDateTime::UTC);
 
@@ -1347,8 +1365,6 @@ void MrControlDialog::UpdateTrimRange(bool reset)
     m_time_trim_start->SetTime(dt_start.hour, dt_start.min, 0);
     m_date_trim_end->SetValue(wxDateTime(dt_end.mday, dt_end.mon, dt_end.year));
     m_time_trim_end->SetTime(dt_end.hour, dt_end.min, 0);
-
-    ToggleTrimControls(true);
 }
 
 /**
@@ -1397,9 +1413,9 @@ void MrControlDialog::UpdateTrackSummary()
     const long long hours = (total_minutes / 60) % 24;
     const long long minutes = total_minutes % 60;
 
-    const wxString time_min = wxString::FromUTF8(FormatTimestamp(range_min, "%d.%m.%Y %H:%M", m_settings.GetUtcOffsetHours()).c_str());
-    const wxString time_max = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M", m_settings.GetUtcOffsetHours()).c_str());
-    const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffsetHours()).c_str());
+    const wxString time_min = wxString::FromUTF8(FormatTimestamp(range_min, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str());
+    const wxString time_max = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str());
+    const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());
 
     m_txt_track_summary->SetLabel(wxString::Format(
         wxT("Files: %d / %d checked - (%d points)\n")
@@ -1482,8 +1498,8 @@ void MrControlDialog::UpdateExportMode()
 
 void MrControlDialog::UpdateExportPreview()
 {
-    const int offset_hours = m_settings.GetUtcOffsetHours();
-    const wxString offset = wxString::FromUTF8(FormatUtcOffset(offset_hours).c_str());
+    const int offset_mins = m_settings.GetUtcOffset();
+    const wxString offset = wxString::FromUTF8(FormatUtcOffset(offset_mins).c_str());
 
     wxString status;
     wxString tracks = wxT("-");
@@ -1534,8 +1550,8 @@ void MrControlDialog::UpdateExportPreview()
             points = wxString::Format(wxT("%d"), point_count);
             weather_points = wxT("0");
 
-            const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(time_min, "%d.%m.%Y %H:%M", offset_hours).c_str());
-            const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(time_max, "%d.%m.%Y %H:%M", offset_hours).c_str());
+            const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(time_min, "%d.%m.%Y %H:%M", offset_mins).c_str());
+            const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(time_max, "%d.%m.%Y %H:%M", offset_mins).c_str());
             time_start = wxString::Format(wxT("%s (%s)"), time_min_str, offset);
             time_end = wxString::Format(wxT("%s (%s)"), time_max_str, offset);
             break;
@@ -1581,8 +1597,8 @@ void MrControlDialog::UpdateExportPreview()
             points = wxString::Format(wxT("%d"), point_count);
             weather_points = wxString::Format(wxT("%d"), weather_count);
 
-            const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(time_min, "%d.%m.%Y %H:%M", offset_hours).c_str());
-            const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(time_max, "%d.%m.%Y %H:%M", offset_hours).c_str());
+            const wxString time_min_str = wxString::FromUTF8(FormatTimestamp(time_min, "%d.%m.%Y %H:%M", offset_mins).c_str());
+            const wxString time_max_str = wxString::FromUTF8(FormatTimestamp(time_max, "%d.%m.%Y %H:%M", offset_mins).c_str());
             time_start = wxString::Format(wxT("%s (%s)"), time_min_str, offset);
             time_end = wxString::Format(wxT("%s (%s)"), time_max_str, offset);
             break;
@@ -1610,6 +1626,25 @@ void MrControlDialog::UpdateUnitSelection()
     m_choice_rain_unit->SetSelection(static_cast<int>(m_settings.GetRainUnit()));
     m_choice_snow_unit->SetSelection(static_cast<int>(m_settings.GetSnowUnit()));
     m_choice_press_unit->SetSelection(static_cast<int>(m_settings.GetPressUnit()));
+}
+
+/* Updates UTC offset controls and every time shown with offset (trim pickers, file list, track summary, export preview); used on init, offset change and new track. */
+void MrControlDialog::UpdateUtcOffset()
+{
+    const bool use_auto = m_settings.GetUseAutoUtcOffset();
+
+    // get applied manual offset from choice control; if not found, keep previous selection
+    const auto offsets_end = std::end(UTC_OFFSETS_MINS);
+    const auto offset_it = std::find(std::begin(UTC_OFFSETS_MINS), offsets_end, m_settings.GetUtcOffset());
+    if (offset_it != offsets_end) m_choice_manual_utc_offset->SetSelection(static_cast<int>(offset_it - std::begin(UTC_OFFSETS_MINS)));
+
+    m_choice_manual_utc_offset->Enable(!use_auto);
+    m_chk_auto_utc_offset->SetValue(use_auto);
+
+    UpdateFileListTime();
+    UpdateTrimRange();
+    UpdateTrackSummary();
+    UpdateExportPreview();
 }
 
 void MrControlDialog::ToggleFileControls(bool state)

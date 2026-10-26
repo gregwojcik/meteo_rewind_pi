@@ -43,10 +43,12 @@ std::string GetPluginVersion();
 
 // Converts ISO 8601 UTC date-time into std::time_t
 std::time_t IsoToTimestamp(const char* iso_datetime);
-// Formats UTC timestamp with given format and optional fixed offset; returns display label (ex. "19.10.2026 12:00")
-std::string FormatTimestamp(std::time_t timestamp, const char* format, int offset_hours = 0);
-// Formats UTC offset; returns display label (ex. UTC+2:00)
-std::string FormatUtcOffset(int offset_hours);
+// Formats UTC timestamp with given format and optional fixed offset in minutes; returns display label (ex. "19.10.2026 12:00")
+std::string FormatTimestamp(std::time_t timestamp, const char* format, int offset_mins = 0);
+// Formats UTC offset given in minutes; returns display label (ex. UTC+2:00)
+std::string FormatUtcOffset(int offset_mins);
+// Returns nautical zone time offset in minutes for given longitude; whole hours in range [-12, +12]
+int GetNauticalZoneOffset(double lon);
 
 // Returns distance in meters between two points using the Haversine formula
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);

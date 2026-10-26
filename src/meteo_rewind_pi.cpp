@@ -778,6 +778,12 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
         m_vis_engine.ResetData();
     }
 
+    // update automatic UTC offset from track start (nautical zone time); without track falls back to UTC
+    if (result->mode == FileOpMode::Process) {
+        const auto& track = m_model.GetTrack();
+        m_settings.SetAutoUtcOffset(m_model.HasTrack() ? GetNauticalZoneOffset(track.segments.front().points.front().lon) : 0);
+    }
+
     m_file_parser.FinishFileOp();
 
     RequestRefresh(m_parent_window);

@@ -26,8 +26,23 @@ public:
     bool GetOpenVisAfterFetch() const { return m_open_vis_after_fetch; }
     void SetOpenVisAfterFetch(bool state) { m_open_vis_after_fetch = state; }
 
-    int GetUtcOffsetHours() const { return m_utc_offset_hours; }
-    void SetUtcOffsetHours(int offset_hours) { m_utc_offset_hours = offset_hours; }
+    /* **************************************** */
+    /*               Time Display               */
+    /* **************************************** */
+
+    // Returns UTC offset (minutes) applied to displayed times; manual or auto, depending what's selected
+    int GetUtcOffset() const { return m_use_auto_utc_offset ? m_auto_utc_offset : m_manual_utc_offset; }
+
+    // Manual UTC offset selected by user from UTC_OFFSETS_MINS
+    int GetManualUtcOffset() const { return m_manual_utc_offset; }
+    void SetManualUtcOffset(int offset) { m_manual_utc_offset = offset; }
+
+    // Automatic UTC offset; nautical zone time calculated from first track point, set by controller after processing
+    int GetAutoUtcOffset() const { return m_auto_utc_offset; }
+    void SetAutoUtcOffset(int offset) { m_auto_utc_offset = offset; }
+
+    bool GetUseAutoUtcOffset() const { return m_use_auto_utc_offset; }
+    void SetUseAutoUtcOffset(bool state) { m_use_auto_utc_offset = state; }
 
     /* **************************************** */
     /*             Unit Management              */
@@ -78,8 +93,10 @@ private:
     // Behavior
     bool m_open_vis_after_fetch = false;
 
-    // Display
-    int m_utc_offset_hours = 0;
+    // Time
+    int m_manual_utc_offset = 0;
+    int m_auto_utc_offset = 0; // runtime-only
+    bool m_use_auto_utc_offset = false;
 };
 
 #endif // MR_SETTINGS_H

@@ -43,7 +43,15 @@ constexpr double DENSITY_TIME_THRESHOLD_S = 30.0; // 30 seconds
 constexpr double DENSITY_DIST_THRESHOLD_M = 24.0; // 24 meters
 
 // constants for time calculations
+constexpr size_t MINUTE_SEC = 60;
 constexpr size_t HOUR_SEC = 3600;
 constexpr size_t DAY_SEC  = 86400;
+
+// UTC offsets (in minutes) available for time display; ascending, real-world only
+constexpr int UTC_OFFSETS_MINS[] = {
+    -720, -660, -600, -570, -540, -480, -420, -360, -300, -240, -210, -180, -150, -120, -60,
+    0,
+    60, 120, 180, 210, 240, 270, 300, 330, 345, 360, 390, 420, 480, 525, 540, 570, 600, 630, 660, 720, 765, 780, 825, 840
+};
 
 #endif // MR_GLOBALS_H

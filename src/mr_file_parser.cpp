@@ -127,10 +127,12 @@ bool MrFileParser::TryStart(wxEvtHandler* owner, FileRequest request)
     }
 
     try {
+        m_active_request = request;
         m_worker = std::thread(&MrFileParser::WorkerThread, this, owner, std::move(request));
     }
     catch (const std::exception& e) {
         wxLogMessage("MeteoRewind: [GPX] ERROR: Failed to start worker thread: %s", e.what());
+        m_active_request = FileRequest();
         m_is_working = false;
         return false;
     }
@@ -140,6 +142,7 @@ bool MrFileParser::TryStart(wxEvtHandler* owner, FileRequest request)
 
 void MrFileParser::FinishFileOp()
 {
+    m_active_request = FileRequest();
     m_is_working = false;
 }
 
@@ -151,6 +154,7 @@ void MrFileParser::Shutdown()
         m_worker.join();
     }
 
+    m_active_request = FileRequest();
     m_is_working = false;
     m_shutdown_req = false;
 }

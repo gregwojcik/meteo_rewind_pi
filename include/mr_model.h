@@ -35,7 +35,11 @@ public:
     
     bool HasTrack() const { return !m_track.segments.empty(); }
 
-    // Clears processed track and its stats when requested by the controller
+    // Input (checked files, trim range) of the current track; updated when processing finishes
+    const ProcessOptions& GetProcessOpts() const { return m_process_opts; }
+    void SetProcessOpts(const ProcessOptions& opts) { m_process_opts = opts; }
+
+    // Clears processed track and its stats when requested by the controller; keeps process options
     void InvalidateTrack();
 
     /* **************************************** */
@@ -65,6 +69,9 @@ private:
     Track   m_track;
     Files   m_files;
     Weather m_weather;
+
+    // Input the current track was processed from
+    ProcessOptions m_process_opts;
 
     // Iterator for unique file IDs
     int m_next_file_id = 1;

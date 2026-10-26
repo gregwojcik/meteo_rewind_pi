@@ -164,9 +164,6 @@ int meteo_rewind_pi::Init(void)
 
     LoadConfig();
 
-    // create processing options
-    m_process_opts = ProcessOptions();
-
     // initialize image engine
     m_img_engine.Init(GetPluginDataDir("meteo_rewind_pi"));
 
@@ -428,11 +425,7 @@ void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
     RequestRefresh(m_parent_window);
 }
 
-/* Runs on process timer tick. Performs track processing if there is no onging file/fetch operation and process input has changed.
-
-   Updates:
-   - `m_process_opts` with current input parameters
-*/
+/* Runs on process timer tick. Performs track processing if there is no onging file/fetch operation and process input has changed. */
 void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
 {
     if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) return;
@@ -452,10 +445,7 @@ void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
     if ((!process_opts.file_ids.empty()) && (process_opts.trim_min >= process_opts.trim_max)) return;
 
     // run processing in worker thread
-    if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), m_model.GetWeather(), process_opts)) return;
-
-    // save input of last processing to avoid repeating it on next timer tick
-    m_process_opts = std::move(process_opts);
+    if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), m_model.GetWeather(), std::move(process_opts))) return;
 
     m_control_dialog->OnFileOpStarted(FileOpMode::Process);
 }
@@ -609,15 +599,17 @@ void meteo_rewind_pi::RemoveFile(int file_id)
     m_control_dialog->OnFileListChanged();
 }
 
-/* Checks for changes in process input. Previous values are stored in `m_process_opts` and updated before each processing. */
+/* Checks if current process input differs from input of track in model. Model's input is updated when processing completes. */
 bool meteo_rewind_pi::HasProcessInputChanged() const
 {
+    const auto& process_opts = m_model.GetProcessOpts();
+
     // check trim time range
     const auto [trim_min, trim_max] = m_control_dialog->GetTrimRange();
-    if ((trim_min != m_process_opts.trim_min) || (trim_max != m_process_opts.trim_max)) return true;
+    if ((trim_min != process_opts.trim_min) || (trim_max != process_opts.trim_max)) return true;
 
     // check file IDs list
-    if (m_control_dialog->GetCheckedFilesIds() != m_process_opts.file_ids) return true;
+    if (m_control_dialog->GetCheckedFilesIds() != process_opts.file_ids) return true;
     
     return false;
 }
@@ -778,8 +770,12 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
         m_vis_engine.ResetData();
     }
 
-    // update automatic UTC offset from track start (nautical zone time); without track falls back to UTC
     if (result->mode == FileOpMode::Process) {
+
+        // save input of finished processing; process opts in model are synchronized with current track; prevents processing loop
+        m_model.SetProcessOpts(m_file_parser.GetActiveRequest().process_opts);
+
+        // update automatic UTC offset from track start (nautical zone time); without track falls back to UTC
         const auto& track = m_model.GetTrack();
         m_settings.SetAutoUtcOffset(m_model.HasTrack() ? GetNauticalZoneOffset(track.segments.front().points.front().lon) : 0);
     }

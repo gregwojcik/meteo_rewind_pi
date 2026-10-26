@@ -258,8 +258,6 @@ private:
     wxTimer          m_zoom_timer;
     wxTimer          m_process_timer;
 
-    ProcessOptions   m_process_opts;
-
     MrImgEngine      m_img_engine;
     MrVisEngine      m_vis_engine{m_model, m_img_engine, m_settings};
 

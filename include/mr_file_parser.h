@@ -34,6 +34,9 @@ public:
     // Returns true while a file operation is in progress
     bool IsWorking() const { return m_is_working; }
 
+    // Returns request of the running file operation; valid only while IsWorking()
+    const FileRequest& GetActiveRequest() const { return m_active_request; }
+
     // Releases the logical operation slot after its completion event is handled
     void FinishFileOp();
 
@@ -43,6 +46,9 @@ public:
 private:
     // Worker thread for asynchronous file operations
     std::thread m_worker;
+
+    // Copy of the running operation's request; set on start, cleared on finish
+    FileRequest m_active_request;
 
     /* Flags */
     std::atomic<bool> m_is_working   = false;

@@ -500,7 +500,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         time_grid->Add(new wxStaticText(settings_page, wxID_ANY, wxT("Display offset from UTC:")), 0, wxALIGN_CENTER_VERTICAL);
 
         m_choice_manual_utc_offset = new wxChoice(settings_page, wxID_ANY);
-        m_choice_manual_utc_offset->SetToolTip(wxT("Set your preferred time zone offset from UTC. Display-only, does not affect track data."));
+        m_choice_manual_utc_offset->SetToolTip(wxT("Set your preferred time zone offset from UTC.\nDISPLAY-ONLY, does not affect track data."));
 
         // fill dropdown for manual offsets
         for (const int offset_minutes : UTC_OFFSETS_MINS) {
@@ -508,7 +508,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         }
 
         m_chk_auto_utc_offset = new wxCheckBox(settings_page, wxID_ANY, wxT("Use nautical zone time"));
-        m_chk_auto_utc_offset->SetToolTip(wxT("Automatically set the time zone offset based on the track's location. Uses the nautical time zone system (24 zones, 15° each). Display-only, does not affect track data."));
+        m_chk_auto_utc_offset->SetToolTip(wxString::FromUTF8("Automatically set the time zone offset based on the track's location. Uses the nautical time zone system (24 zones, 15° longlitude each).\nDISPLAY-ONLY, does not affect track data."));
 
         time_grid->Add(m_choice_manual_utc_offset, 1, wxEXPAND);
         time_grid->AddSpacer(0);

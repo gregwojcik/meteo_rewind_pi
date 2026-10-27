@@ -238,7 +238,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     // shows statistics for processed track
     {
-        m_txt_track_summary = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
+        m_txt_track_summary = new wxStaticText(data_page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE);
         m_txt_track_summary->SetMinSize(wxSize(-1, 3 * m_txt_track_summary->GetCharHeight()));
 
         summary_sizer->Add(m_txt_track_summary, 0, wxEXPAND | wxALL, 6);
@@ -252,7 +252,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         wxBoxSizer* weather_status_row = new wxBoxSizer(wxHORIZONTAL);
 
         m_bmp_weather_indctr = new wxStaticBitmap(data_page, wxID_ANY, wxBitmap(FromDIP(wxSize(16, 16))));
-        m_txt_weather_status = new wxStaticText(data_page, wxID_ANY, wxEmptyString);
+        m_txt_weather_status = new wxStaticText(data_page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE);
 
         weather_status_row->Add(m_bmp_weather_indctr, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
         weather_status_row->Add(m_txt_weather_status, 1, wxALIGN_CENTER_VERTICAL);

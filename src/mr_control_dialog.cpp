@@ -15,6 +15,7 @@
 #include <wx/dcmemory.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
+#include <wx/settings.h>
 #include <wx/timectrl.h>
 #include <wx/wupdlock.h>
 
@@ -599,6 +600,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_file_list->Bind(wxEVT_LIST_ITEM_CHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_ITEM_UNCHECKED, &MrControlDialog::OnFileCheckToggle, this);
     m_file_list->Bind(wxEVT_LIST_COL_CLICK, &MrControlDialog::OnFileColumnClick, this);
+    m_file_list->Bind(wxEVT_LIST_COL_END_DRAG, &MrControlDialog::OnFileColumnResize, this);
 
     m_chk_trim_start->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
     m_chk_trim_end->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTrimToggle, this);
@@ -668,8 +670,7 @@ void MrControlDialog::OnFileListChanged()
     m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
 
     // fit dialog height after updating all dependent controls
-    SetSize(GetSize().GetWidth(), GetSizer()->ComputeFittingWindowSize(this).GetHeight());
-    GetSizer()->Layout();
+    FitDialogHeight();
 }
 
 void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
@@ -918,6 +919,16 @@ void MrControlDialog::OnFileColumnClick(wxListEvent& event)
     // show visual sort indicator and update sort order
     m_file_list->ShowSortIndicator(col, is_asc);
     UpdateFileListSort();
+}
+
+void MrControlDialog::OnFileColumnResize(wxListEvent& event)
+{
+    event.Skip();
+
+    CallAfter([this]() {
+        UpdateFileListHeight();
+        FitDialogHeight();
+    });
 }
 
 void MrControlDialog::OnTrimToggle(wxCommandEvent&)
@@ -1212,6 +1223,19 @@ bool MrControlDialog::HasCheckedFiles() const
     return false;
 }
 
+/* Fits dialog height to content. Some controls (like file list) can change their height dynamically. */
+void MrControlDialog::FitDialogHeight()
+{
+    // fit height to content while preserving width
+    SetSize(GetSize().GetWidth(), GetSizer()->ComputeFittingWindowSize(this).GetHeight());
+    GetSizer()->Layout();
+
+    // layout all notebook pages
+    for (size_t page = 0; page < m_notebook->GetPageCount(); page++) {
+        m_notebook->GetPage(page)->Layout();
+    }
+}
+
 void MrControlDialog::UpdateFileListContent()
 {
     std::vector<int> unchecked_file_ids;
@@ -1273,17 +1297,25 @@ void MrControlDialog::UpdateFileListTime()
 
 void MrControlDialog::UpdateFileListSize()
 {
+    UpdateFileListWidth();
+    UpdateFileListHeight();
+}
+
+/* Fits date columns to their content so dates are never cut. */
+void MrControlDialog::UpdateFileListWidth()
+{
+    if (m_file_list->GetItemCount() == 0) return;
+
+    m_file_list->SetColumnWidth(1, wxLIST_AUTOSIZE);
+    m_file_list->SetColumnWidth(2, wxLIST_AUTOSIZE);
+}
+
+/* Sets list height to fit all rows. Minimal height is 3 rows. Manages horizontal scrollbar. */
+void MrControlDialog::UpdateFileListHeight()
+{
+    const int min_rows = 3;
     const int item_count = m_file_list->GetItemCount();
-    const int rows_count = item_count > 3 ? item_count : 3;
-
-    /* Width */
-
-    if (item_count > 0) {
-        m_file_list->SetColumnWidth(1, wxLIST_AUTOSIZE);
-        m_file_list->SetColumnWidth(2, wxLIST_AUTOSIZE);
-    }
-
-    /* Height */
+    const int rows_count = (item_count > min_rows) ? item_count : min_rows;
 
     wxRect row_rect;
 
@@ -1299,9 +1331,18 @@ void MrControlDialog::UpdateFileListSize()
 
     if (row_rect.IsEmpty()) return;
 
+    // sum column widths; horizontal scrollbar shows when they exceed list's client width
+    int columns_width = 0;
+    for (int col = 0; col < m_file_list->GetColumnCount(); col++) {
+        columns_width += m_file_list->GetColumnWidth(col);
+    }
+
+    // check if horizontal scrollbar will appear; if so, we need to add its' height to the list
+    const bool has_scroll_line = (columns_width > m_file_list->GetClientSize().GetWidth()) && (item_count >= rows_count);
+
+    const int scroll_height = has_scroll_line ? wxSystemSettings::GetMetric(wxSYS_HSCROLL_Y, m_file_list) : 0;
     const int list_height = row_rect.GetTop() + rows_count * row_rect.GetHeight();
     const int border_height = m_file_list->GetWindowBorderSize().GetHeight();
-    const int scroll_height = item_count > 2 ? m_file_list->ClientToWindowSize(wxSize(0, 0)).GetHeight() - border_height : 0;
 
     m_file_list->SetMinSize(wxSize(-1, list_height + border_height + scroll_height));
 }

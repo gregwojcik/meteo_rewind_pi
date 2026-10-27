@@ -220,8 +220,8 @@ private:
     void UpdateWeatherStatus();
     void UpdateExportMode();
     void UpdateExportPreview();
-    void UpdateUnitSelection();
-    void UpdateUtcOffset();
+    void UpdateSettingsSelection();
+    void UpdateTimeDisplay();
 
     void ToggleFileControls(bool state);
     void ToggleTrimControls(bool state);

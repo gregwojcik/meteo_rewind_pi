@@ -523,7 +523,6 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     {
         m_chk_open_vis_after_fetch = new wxCheckBox(settings_page, wxID_ANY, wxT("Open \"Visualization\" page after weather download."));
-        m_chk_open_vis_after_fetch->SetValue(m_settings.GetOpenVisAfterFetch());
 
         behavior_sizer->Add(m_chk_open_vis_after_fetch, 0, wxALL, 6);
     }
@@ -580,8 +579,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     UpdateWeatherStatus();
     UpdateExportMode();
     UpdateExportPreview();
-    UpdateUnitSelection();
-    UpdateUtcOffset();
+    UpdateSettingsSelection();
+    UpdateTimeDisplay();
 
     // fit dialog to content if controls were changed (now only file list)
     main_sizer->Fit(this);
@@ -712,11 +711,12 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
             break;
 
         case FileOpMode::Process: {
-            UpdateUtcOffset(); // new track may change automatic offset
+            UpdateTimeDisplay();
             UpdateTrackSummary();
             UpdateWeatherStatus();
             UpdateExportMode();
             UpdateExportPreview();
+            UpdateSettingsSelection();
 
             // empty or failed processing clears the old result, not the input snapshot
             if (!m_model.HasTrack()) {
@@ -1121,23 +1121,24 @@ void MrControlDialog::OnUnitChanged(wxCommandEvent& event)
 
     // call controller to update settings and update unit selection in the dialog
     m_plugin->SetSettings(settings);
-    UpdateUnitSelection();
+    UpdateSettingsSelection();
 }
 
 void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
 {
-    // read selected preset; if "Custom", update unit selection and return early
+    // read selected preset
     const UnitPreset preset = static_cast<UnitPreset>(m_choice_unit_preset->GetSelection());
-    if (preset == UnitPreset::Custom) {
-        UpdateUnitSelection();
-        return;
+
+    // if not "Custom", load preset, else keep current
+    if (preset != UnitPreset::Custom) {
+
+        MrSettings settings = m_settings;
+        settings.SetUnitPreset(preset);  
+
+        m_plugin->SetSettings(settings);
     }
 
-    MrSettings settings = m_settings;
-    settings.SetUnitPreset(preset);
-
-    m_plugin->SetSettings(settings);
-    UpdateUnitSelection();
+    UpdateSettingsSelection();
 }
 
 void MrControlDialog::OnOpenVisAfterFetchChanged(wxCommandEvent& event)
@@ -1159,7 +1160,7 @@ void MrControlDialog::OnManualUtcOffsetChanged(wxCommandEvent&)
     if (!m_plugin->SetSettings(settings)) return;
 
     // display times with new offset
-    UpdateUtcOffset();
+    UpdateTimeDisplay();
 }
 
 void MrControlDialog::OnAutoUtcOffsetToggle(wxCommandEvent&)
@@ -1169,8 +1170,9 @@ void MrControlDialog::OnAutoUtcOffsetToggle(wxCommandEvent&)
 
     if (!m_plugin->SetSettings(settings)) return;
 
-    // display times with new offset
-    UpdateUtcOffset();
+    // display times with new offset; update manual offset to match
+    UpdateTimeDisplay();
+    UpdateSettingsSelection();
 }
 
 void MrControlDialog::OnInfo(wxCommandEvent& event)
@@ -1615,9 +1617,10 @@ void MrControlDialog::UpdateExportPreview()
     m_txt_exp_weather_points->SetLabel(weather_points);
 }
 
-/* Updates selection in all unit choices; used on init and on preset change. */
-void MrControlDialog::UpdateUnitSelection()
+/* Updates all Settings page controls with current settings; used on init and when one setting changes state of other settings. */
+void MrControlDialog::UpdateSettingsSelection()
 {
+    /* Units */
     m_choice_unit_preset->SetSelection(static_cast<int>(m_settings.GetUnitPreset()));
     m_choice_temp_unit->SetSelection(static_cast<int>(m_settings.GetTempUnit()));
     m_choice_speed_unit->SetSelection(static_cast<int>(m_settings.GetSpeedUnit()));
@@ -1626,14 +1629,11 @@ void MrControlDialog::UpdateUnitSelection()
     m_choice_rain_unit->SetSelection(static_cast<int>(m_settings.GetRainUnit()));
     m_choice_snow_unit->SetSelection(static_cast<int>(m_settings.GetSnowUnit()));
     m_choice_press_unit->SetSelection(static_cast<int>(m_settings.GetPressUnit()));
-}
 
-/* Updates UTC offset controls and every time shown with offset (trim pickers, file list, track summary, export preview); used on init, offset change and new track. */
-void MrControlDialog::UpdateUtcOffset()
-{
+    /* Time */
     const bool use_auto = m_settings.GetUseAutoUtcOffset();
 
-    // get applied manual offset from choice control; if not found, keep previous selection
+    // select applied offset (manual or auto) in choice control; if not found, keep previous selection
     const auto offsets_end = std::end(UTC_OFFSETS_MINS);
     const auto offset_it = std::find(std::begin(UTC_OFFSETS_MINS), offsets_end, m_settings.GetUtcOffset());
     if (offset_it != offsets_end) m_choice_manual_utc_offset->SetSelection(static_cast<int>(offset_it - std::begin(UTC_OFFSETS_MINS)));
@@ -1641,6 +1641,13 @@ void MrControlDialog::UpdateUtcOffset()
     m_choice_manual_utc_offset->Enable(!use_auto);
     m_chk_auto_utc_offset->SetValue(use_auto);
 
+    /* Behavior */
+    m_chk_open_vis_after_fetch->SetValue(m_settings.GetOpenVisAfterFetch());
+}
+
+/* Updates controls that display time. */
+void MrControlDialog::UpdateTimeDisplay()
+{
     UpdateFileListTime();
     UpdateTrimRange();
     UpdateTrackSummary();

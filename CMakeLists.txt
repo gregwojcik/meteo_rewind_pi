@@ -1,36 +1,36 @@
-# -------------------------------------------------------------------------------- #
-# Project:  MeteoRewind - OpenCPN plugin                                           #
-# Author:   Grzegorz Wójcik                                                        #
-#                                                                                  #
-# Based on the Frontend2 plugin template by Jon Gough (jongough/testplugin_pi),    #
-# template version v1.0.352.0 (09/12/2025).                                        #
-# -------------------------------------------------------------------------------- #
-# Copyright (C) Jon Gough (Frontend2 template)                                     #
-# Copyright (C) Grzegorz Wójcik (MeteoRewind) 2026                                 #
-#                                                                                  #
-# This program is free software; you can redistribute it and/or modify             #
-# it under the terms of the GNU General Public License as published by             #
-# the Free Software Foundation; either version 2 of the License, or                #
-# (at your option) any later version.                                              #
-#                                                                                  #
-# This program is distributed in the hope that it will be useful,                  #
-# but WITHOUT ANY WARRANTY; without even the implied warranty of                   #
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the                     #
-# GNU General Public License for more details.                                     #
-#                                                                                  #
-# You should have received a copy of the GNU General Public License                #
-# along with this program. If not, see <https://www.gnu.org/licenses/>.            #
-# -------------------------------------------------------------------------------- #
-# The order of sections below matters: the cmake/Plugin*.cmake includes read       #
-# variables set earlier in this file and create the target used later.             #
-# Do not move sections; make changes only inside them.                             #
-# -------------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------------- #
+# Project:  MeteoRewind - OpenCPN plugin                                            #
+# Author:   Grzegorz Wójcik                                                         #
+#                                                                                   #
+# Based on the Frontend2 plugin template by Jon Gough (jongough/testplugin_pi),     #
+# template version v1.0.352.0 (09/12/2025).                                         #
+# --------------------------------------------------------------------------------- #
+# Copyright (C) Jon Gough (Frontend2 template)                                      #
+# Copyright (C) Grzegorz Wójcik (MeteoRewind) 2026                                  #
+#                                                                                   #
+# This program is free software; you can redistribute it and/or modify              #
+# it under the terms of the GNU General Public License as published by              #
+# the Free Software Foundation; either version 2 of the License, or                 #
+# (at your option) any later version.                                               #
+#                                                                                   #
+# This program is distributed in the hope that it will be useful,                   #
+# but WITHOUT ANY WARRANTY; without even the implied warranty of                    #
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the                      #
+# GNU General Public License for more details.                                      #
+#                                                                                 	#
+# You should have received a copy of the GNU General Public License                 #
+# along with this program. If not, see <https://www.gnu.org/licenses/>.             #
+# --------------------------------------------------------------------------------- #
+# The order of sections below matters: the cmake/Plugin*.cmake includes read        #
+# variables set earlier in this file and create the target used later.              #
+# Do not move sections; make changes only inside them.                              #
+# --------------------------------------------------------------------------------- #
 
 set(CMLOC "CMakeLists: ")
 
-# ================================================================================ #
-# CMake version and policies                                                       #
-# ================================================================================ #
+# ================================================================================= #
+# CMake version and policies                                                        #
+# ================================================================================= #
 
 cmake_minimum_required(VERSION 3.15)
 
@@ -45,9 +45,9 @@ endif (POLICY CMP0177)
 # set for Linux/macOS
 set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 
-# ================================================================================ #
-# Plugin metadata (name, owner, versions)                	                       #
-# ================================================================================ #
+# ================================================================================= #
+# Plugin metadata (name, owner, versions)                                           #
+# ================================================================================= #
 
 # names and descriptions
 set(VERBOSE_NAME "MeteoRewind")
@@ -92,9 +92,9 @@ set(XML_INFO_URL "https://github.com/gregwojcik/meteo_rewind_pi")
 set(XML_SUMMARY ${SHORT_DESCRIPTION})
 set(XML_DESCRIPTION ${LONG_DESCRIPTION})
 
-# ================================================================================ #
-# Build options                                                                    #
-# ================================================================================ #
+# ================================================================================= #
+# Build options                                                                     #
+# ================================================================================= #
 
 set(CMAKE_CXX_STANDARD 17)
 
@@ -113,9 +113,9 @@ set_property(
 )
 message(STATUS "${CMLOC}Build type: ${CMAKE_BUILD_TYPE}")
 
-# ================================================================================ #
-# Template setup & configuration - do not change                                                   #
-# ================================================================================ #
+# ================================================================================= #
+# Template setup & configuration - do not change                                    #
+# ================================================================================= #
 
 project(${PACKAGE})
 
@@ -124,9 +124,9 @@ set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include("PluginSetup")
 include("PluginConfigure")
 
-# ================================================================================ #
-# Plugin sources                                                                   #
-# ================================================================================ #
+# ================================================================================= #
+# Plugin sources                                                                    #
+# ================================================================================= #
 
 set(SRCS
 	src/tpicons.cpp
@@ -181,9 +181,9 @@ target_sources(${PACKAGE_NAME} PUBLIC ${SRC})
 target_sources(${PACKAGE_NAME} PRIVATE opencpn-libs/plugin_dc/dc_utils/src/TexFont.cpp)
 target_include_directories(${PACKAGE_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/opencpn-libs/plugin_dc/dc_utils/include)
 
-# ================================================================================ #
-# OpenCPN libraries (opencpn-libs submodule)                                       #
-# ================================================================================ #
+# ================================================================================= #
+# OpenCPN libraries (opencpn-libs submodule)                                        #
+# ================================================================================= #
 
 if (NOT OCPN_FLATPAK_CONFIG)
 	message(STATUS "${CMLOC}Adding target link libraries to ${PACKAGE_NAME}")
@@ -198,9 +198,9 @@ if (NOT OCPN_FLATPAK_CONFIG)
 
 endif (NOT OCPN_FLATPAK_CONFIG)
 
-# ================================================================================ #
-# Third-party libraries                                                            #
-# ================================================================================ #
+# ================================================================================= #
+# Third-party libraries                                                             #
+# ================================================================================= #
 
 include(FetchContent)
 
@@ -240,9 +240,9 @@ target_link_libraries(${PACKAGE_NAME} CURL::libcurl)
 #   include_directories(BEFORE ${qt_android_include})
 # endif (QT_ANDROID)
 
-# ================================================================================ #
-# Template install, translations and packaging - do not change                     #
-# ================================================================================ #
+# ================================================================================= #
+# Template install, translations and packaging - do not change                      #
+# ================================================================================= #
 
 include("PluginInstall")
 include("PluginLocalization")

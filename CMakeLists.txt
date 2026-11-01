@@ -58,8 +58,21 @@ set(COMMON_NAME "MeteoRewind")
 set(TITLE_NAME "meteorewind")
 set(PACKAGE_CONTACT "Grzegorz Wojcik")
 set(PACKAGE "meteo_rewind_pi")
-set(SHORT_DESCRIPTION "Visualize weather history based on your saved GPX tracks.")
-set(LONG_DESCRIPTION "MeteoRewind features: visualization of temperature, wind speed and direction, precipitation, storms, wave height, and more. Weather data by Open-Meteo; marine data includes sources from Deutscher Wetterdienst (DWD). Retrieved data is stored on your device for offline access.")
+set(SHORT_DESCRIPTION "Visualize and analyze historical weather along your saved GPX tracks.")
+set(LONG_DESCRIPTION "MeteoRewind PlugIn for OpenCPN\\n\
+Shows historical weather along your saved GPX tracks, so you can review the conditions \
+of past voyages. Weather data (e.g. temperature, wind, precipitation) and marine data \
+(e.g. waves, sea level height, currents) is retrieved from Open-Meteo.\\n\\n\
+Features:\\n\
+- handling of multiple GPX files (import and merge export)\\n\
+- visualization of weather data as color-coded track, arrows and symbols\\n\
+- analysis of voyage and weather data with charts and statistics\\n\
+- export of the track with weather data to a GPX file for offline access\\n\
+- customizable user settings (units, timezones, and more)\\n\\n\
+The plugin is still in development and more features will be added. \
+Feedback is welcome via GitHub issues: \
+https://github.com/gregwojcik/meteo_rewind_pi/issues\\n\
+Weather data by Open-Meteo.com (CC BY 4.0)")
 
 # plugin version
 set(VERSION_MAJOR "0")
@@ -93,7 +106,7 @@ set(CLOUDSMITH_USER "opencpn")
 # catalog entry (plugin.xml)
 set(XML_INFO_URL "https://github.com/gregwojcik/meteo_rewind_pi")
 set(XML_SUMMARY ${SHORT_DESCRIPTION})
-set(XML_DESCRIPTION ${LONG_DESCRIPTION})
+string(REPLACE "\\n" "\n" XML_DESCRIPTION "${LONG_DESCRIPTION}") # XML needs real line breaks instead of the C++ \n escapes
 
 # ================================================================================= #
 # Build options                                                                     #

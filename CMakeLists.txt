@@ -32,9 +32,12 @@ set(CMLOC "CMakeLists: ")
 # CMake version and policies                                                        #
 # ================================================================================= #
 
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.18)
 
 # policies newer than the minimum version; set explicitly to avoid warnings
+if (POLICY CMP0135)
+	cmake_policy(SET CMP0135 NEW)
+endif (POLICY CMP0135)
 if (POLICY CMP0175)
 	cmake_policy(SET CMP0175 NEW)
 endif (POLICY CMP0175)

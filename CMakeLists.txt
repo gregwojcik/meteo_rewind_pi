@@ -204,34 +204,42 @@ endif (NOT OCPN_FLATPAK_CONFIG)
 
 include(FetchContent)
 
-# tinyxml2: GPX parsing and export
+# tinyxml2: GPX parsing and export (SOURCE_SUBDIR: skip its CMake and install rules)
 FetchContent_Declare(
 	tinyxml2
-	GIT_REPOSITORY https://github.com/leethomason/tinyxml2.git
-	GIT_TAG        11.0.0
-	GIT_SHALLOW    TRUE
+	URL           https://github.com/leethomason/tinyxml2/archive/refs/tags/11.0.0.tar.gz
+	URL_HASH      SHA256=5556deb5081fb246ee92afae73efd943c889cef0cafea92b0b82422d6a18f289
+	SOURCE_SUBDIR do-not-add
 )
-set(tinyxml2_BUILD_TESTING OFF CACHE BOOL "" FORCE)
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(tinyxml2)
+
+add_library(tinyxml2 STATIC ${tinyxml2_SOURCE_DIR}/tinyxml2.cpp)
+add_library(tinyxml2::tinyxml2 ALIAS tinyxml2)
+
+target_include_directories(tinyxml2 PUBLIC ${tinyxml2_SOURCE_DIR})
+set_target_properties(tinyxml2 PROPERTIES
+	POSITION_INDEPENDENT_CODE ON
+	ARCHIVE_OUTPUT_DIRECTORY ${tinyxml2_BINARY_DIR}
+	COMPILE_PDB_OUTPUT_DIRECTORY ${tinyxml2_BINARY_DIR}
+)
 target_link_libraries(${PACKAGE_NAME} tinyxml2::tinyxml2)
 
 # nlohmann/json: API response parsing
 FetchContent_Declare(
 	nlohmann_json
-	GIT_REPOSITORY https://github.com/nlohmann/json.git
-	GIT_TAG        v3.12.0
-	GIT_SHALLOW    TRUE
+	URL      https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+	URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
 )
-set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(nlohmann_json)
+
 target_link_libraries(${PACKAGE_NAME} nlohmann_json::nlohmann_json)
 
 # libcurl: API requests
 if (WIN32)
-	set(CURL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/../OpenCPN/cache/buildwin/include" CACHE PATH "" FORCE)
-	set(CURL_LIBRARY "${CMAKE_SOURCE_DIR}/../OpenCPN/cache/buildwin/libcurl.lib" CACHE FILEPATH "" FORCE)
+	set(CURL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/../OpenCPN/cache/buildwin/include" CACHE PATH "libcurl include directory")
+	set(CURL_LIBRARY "${CMAKE_SOURCE_DIR}/../OpenCPN/cache/buildwin/libcurl.lib" CACHE FILEPATH "libcurl import library")
 endif ()
+
 find_package(CURL REQUIRED)
 target_link_libraries(${PACKAGE_NAME} CURL::libcurl)
 

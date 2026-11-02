@@ -17,7 +17,7 @@
 # but WITHOUT ANY WARRANTY; without even the implied warranty of                    #
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the                      #
 # GNU General Public License for more details.                                      #
-#                                                                                 	#
+#                                                                                   #
 # You should have received a copy of the GNU General Public License                 #
 # along with this program. If not, see <https://www.gnu.org/licenses/>.             #
 # --------------------------------------------------------------------------------- #
@@ -55,7 +55,6 @@ set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 # names and descriptions
 set(VERBOSE_NAME "MeteoRewind")
 set(COMMON_NAME "MeteoRewind")
-set(TITLE_NAME "meteorewind")
 set(PACKAGE_CONTACT "Grzegorz Wojcik")
 set(PACKAGE "meteo_rewind_pi")
 set(SHORT_DESCRIPTION "Visualize and analyze historical weather along your saved GPX tracks.")
@@ -90,7 +89,6 @@ set(OCPN_API_VERSION_MINOR "18")
 
 # wxWidgets version
 set(WX_VER "32")
-set(WX_VER_PATCH "8")
 set(ENV{WX_VER} ${WX_VER})
 
 # fallback for the source URL when the git remote cannot be read

@@ -54,7 +54,7 @@ wxString GetWeatherCodeDescription(int weather_code)
     }
 }
 
-}   // namespace
+} // namespace
 
 MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, const MrSettings& settings)
     : wxPopupWindow(parent, wxBORDER_SIMPLE),
@@ -123,20 +123,18 @@ void MrPointTooltip::SetHeader(const Point& pt)
         timestamp,
         offset,
         pt.lat, 0x00B0,
-        pt.lon, 0x00B0
-    ));
+        pt.lon, 0x00B0));
 }
 
 /* Takes weather data and vis params and sets content text; shows current params and their values at point */
 void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params)
 {
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
 
-    const bool params_changed =
-        (m_params.scalar1 != params.scalar1)
-        || (m_params.scalar2 != params.scalar2)
-        || (m_params.vector != params.vector)
-        || (m_params.weather_code != params.weather_code);
+    const bool params_changed = (m_params.scalar1 != params.scalar1)
+                             || (m_params.scalar2 != params.scalar2)
+                             || (m_params.vector != params.vector)
+                             || (m_params.weather_code != params.weather_code);
 
     size_t row_idx = 0;
 
@@ -199,8 +197,8 @@ void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params
             const int weather_code = data->weather_code;
             const wxString description = GetWeatherCodeDescription(weather_code);
             const wxString value = description.empty()
-                ? wxString::Format(wxT("%d"), weather_code)
-                : wxString::Format(wxT("%s (%d)"), description, weather_code);
+                                     ? wxString::Format(wxT("%d"), weather_code)
+                                     : wxString::Format(wxT("%s (%d)"), description, weather_code);
 
             m_values[row_idx]->SetLabel(value);
         }

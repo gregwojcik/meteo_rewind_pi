@@ -41,21 +41,18 @@ bool MrSettings::SaveSettings(const wxString& plugin_dir) const
     nlohmann::ordered_json settings;
     settings["version"] = SETTINGS_VERSION;
     settings["units"] = {
-        { "temperature", GetUnitIdForUnit(m_temp_unit, TEMP_UNITS) },
-        { "speed", GetUnitIdForUnit(m_speed_unit, SPEED_UNITS) },
-        { "distance", GetUnitIdForUnit(m_dist_unit, DIST_UNITS) },
-        { "height", GetUnitIdForUnit(m_height_unit, HEIGHT_UNITS) },
-        { "rain", GetUnitIdForUnit(m_rain_unit, RAIN_UNITS) },
-        { "snowfall", GetUnitIdForUnit(m_snow_unit, SNOW_UNITS) },
-        { "pressure", GetUnitIdForUnit(m_press_unit, PRESS_UNITS) }
-    };
+        {"temperature", GetUnitIdForUnit(m_temp_unit, TEMP_UNITS)},
+        {"speed", GetUnitIdForUnit(m_speed_unit, SPEED_UNITS)},
+        {"distance", GetUnitIdForUnit(m_dist_unit, DIST_UNITS)},
+        {"height", GetUnitIdForUnit(m_height_unit, HEIGHT_UNITS)},
+        {"rain", GetUnitIdForUnit(m_rain_unit, RAIN_UNITS)},
+        {"snowfall", GetUnitIdForUnit(m_snow_unit, SNOW_UNITS)},
+        {"pressure", GetUnitIdForUnit(m_press_unit, PRESS_UNITS)}};
     settings["behavior"] = {
-        { "open_vis_after_fetch", m_open_vis_after_fetch }
-    };
+        {"open_vis_after_fetch", m_open_vis_after_fetch}};
     settings["display"] = {
-        { "manual_utc_offset", m_manual_utc_offset },
-        { "use_auto_utc_offset", m_use_auto_utc_offset }
-    };
+        {"manual_utc_offset", m_manual_utc_offset},
+        {"use_auto_utc_offset", m_use_auto_utc_offset}};
 
     // get filepath and format contents
     const wxString filepath = GetSettingsPath(plugin_dir);
@@ -194,7 +191,7 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
 void MrSettings::SetUnitPreset(UnitPreset preset)
 {
     switch (preset) {
-        // clang-format off
+            // clang-format off
         case UnitPreset::Nautical:
             m_temp_unit   = TempUnit::CELSIUS;
             m_speed_unit  = SpeedUnit::KT;
@@ -224,7 +221,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
             m_snow_unit   = SnowUnit::INCH;
             m_press_unit  = PressUnit::INHG;
             break;
-        // clang-format on
+            // clang-format on
 
         case UnitPreset::Custom:
             return;

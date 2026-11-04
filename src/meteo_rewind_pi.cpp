@@ -26,8 +26,8 @@
 
 #include "wx/wxprec.h"
 
-#ifndef  WX_PRECOMP
-  #include "wx/wx.h"
+#ifndef WX_PRECOMP
+#include "wx/wx.h"
 #endif
 
 #include <wx/stdpaths.h>
@@ -63,7 +63,7 @@
 
 #ifndef DECL_EXP
 #ifdef __WXMSW__
-#define DECL_EXP     __declspec(dllexport)
+#define DECL_EXP __declspec(dllexport)
 #else
 #define DECL_EXP
 #endif
@@ -74,16 +74,16 @@ static const long long lNaN = 0xfff8000000000000;
 #define NAN (*(double*)&lNaN)
 #endif
 
-meteo_rewind_pi  *g_meteo_rewind_pi;
-wxString         *g_PrivateDataDir;
-wxString         *g_pData;
-wxString         *g_SData_Locn;
-void             *g_ppimgr;
+meteo_rewind_pi* g_meteo_rewind_pi;
+wxString* g_PrivateDataDir;
+wxString* g_pData;
+wxString* g_SData_Locn;
+void* g_ppimgr;
 
 float g_GLMinSymbolLineWidth;
 
 
-extern "C" DECL_EXP opencpn_plugin* create_pi(void *ppimgr)
+extern "C" DECL_EXP opencpn_plugin* create_pi(void* ppimgr)
 {
     return new meteo_rewind_pi(ppimgr);
 }
@@ -99,30 +99,31 @@ extern "C" DECL_EXP void destroy_pi(opencpn_plugin* p)
 //
 //---------------------------------------------------------------------------------------------------------
 
-meteo_rewind_pi::meteo_rewind_pi(void *ppimgr) : opencpn_plugin_118(ppimgr)
+meteo_rewind_pi::meteo_rewind_pi(void* ppimgr)
+    : opencpn_plugin_118(ppimgr)
 {
     g_ppimgr = ppimgr;
     g_meteo_rewind_pi = this;
 
-    wxString *l_pDir = new wxString(*GetpPrivateApplicationDataLocation());
-    appendOSDirSlash( l_pDir );
+    wxString* l_pDir = new wxString(*GetpPrivateApplicationDataLocation());
+    appendOSDirSlash(l_pDir);
     l_pDir->Append(_T("plugins"));
-    appendOSDirSlash( l_pDir );
-    if ( !wxDir::Exists(*l_pDir))
-        wxMkdir( *l_pDir );
+    appendOSDirSlash(l_pDir);
+    if (!wxDir::Exists(*l_pDir))
+        wxMkdir(*l_pDir);
     l_pDir->Append(_T("meteo_rewind_pi"));
-    appendOSDirSlash( l_pDir );
-    if ( !wxDir::Exists(*l_pDir))
-        wxMkdir( *l_pDir );
+    appendOSDirSlash(l_pDir);
+    if (!wxDir::Exists(*l_pDir))
+        wxMkdir(*l_pDir);
 
     g_PrivateDataDir = new wxString;
     g_PrivateDataDir->Append(*l_pDir);
 
     g_pData = new wxString(*l_pDir);
-    g_pData->append( wxS("data") );
-    appendOSDirSlash( g_pData );
-    if ( !wxDir::Exists(*g_pData))
-        wxMkdir( *g_pData );
+    g_pData->append(wxS("data"));
+    appendOSDirSlash(g_pData);
+    if (!wxDir::Exists(*g_pData))
+        wxMkdir(*g_pData);
 
     m_ptpicons = new tpicons();
 
@@ -161,7 +162,7 @@ int meteo_rewind_pi::Init(void)
     m_parent_window = GetOCPNCanvasWindow();
     eventsEnabled = true;
 
-    AddLocaleCatalog( PLUGIN_CATALOG_NAME );
+    AddLocaleCatalog(PLUGIN_CATALOG_NAME);
 
     LoadConfig();
 
@@ -241,7 +242,7 @@ bool meteo_rewind_pi::DeInit(void)
     // flush pending log records from workers
     wxLog::FlushActive();
 
-    // delete worker handler 
+    // delete worker handler
     delete m_worker_handler;
     m_worker_handler = nullptr;
 
@@ -252,10 +253,10 @@ bool meteo_rewind_pi::DeInit(void)
     // delete control dialog
     m_control_dialog->Destroy();
     m_control_dialog = nullptr;
-    
+
     // save plugin's current config for next session
     SaveConfig();
-    
+
     return true;
 }
 
@@ -309,7 +310,7 @@ int meteo_rewind_pi::GetToolbarToolCount(void)
     return 1;
 }
 
-void meteo_rewind_pi::ShowPreferencesDialog( wxWindow* parent )
+void meteo_rewind_pi::ShowPreferencesDialog(wxWindow* parent)
 {
 }
 
@@ -327,16 +328,16 @@ void meteo_rewind_pi::OnToolbarToolUpCallback(int id)
     m_ptpicons->SetScaleFactor();
 }
 
-void meteo_rewind_pi::SetPluginMessage(wxString &message_id, wxString &message_body)
+void meteo_rewind_pi::SetPluginMessage(wxString& message_id, wxString& message_body)
 {
 }
 
-bool meteo_rewind_pi::KeyboardEventHook( wxKeyEvent &event )
+bool meteo_rewind_pi::KeyboardEventHook(wxKeyEvent& event)
 {
     return false;
 }
 
-bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
+bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
 {
     if ((event.Leaving()) || (event.Dragging())) {
         m_point_tooltip->Hide();
@@ -350,15 +351,13 @@ bool meteo_rewind_pi::MouseEventHook( wxMouseEvent &event )
     const auto& params = m_model.GetVisParams();
     const auto& track = m_model.GetTrack();
 
-    const bool has_vis_param =
-        (params.GetScalarCount() > 0)
-        || (params.GetVectorCount() > 0)
-        || (params.GetSymbolCount() > 0);
+    const bool has_vis_param = (params.GetScalarCount() > 0)
+                            || (params.GetVectorCount() > 0)
+                            || (params.GetSymbolCount() > 0);
 
-    const bool can_hit_test =
-        (m_btpDialog)
-        && (m_model.HasTrack())
-        && (has_vis_param);
+    const bool can_hit_test = (m_btpDialog)
+                           && (m_model.HasTrack())
+                           && (has_vis_param);
 
     std::optional<PointIndex> hovered_point;
     if (can_hit_test) {
@@ -392,7 +391,7 @@ void meteo_rewind_pi::SetCursorLatLon(double lat, double lon)
     m_cursor_lon = lon;
 }
 
-wxBitmap *meteo_rewind_pi::GetPlugInBitmap()
+wxBitmap* meteo_rewind_pi::GetPlugInBitmap()
 {
     return &m_ptpicons->m_bm_meteo_rewind_pi;
 }
@@ -404,21 +403,21 @@ void meteo_rewind_pi::appendOSDirSlash(wxString* pString)
         pString->Append(sep);
 }
 
-void meteo_rewind_pi::SetToolbarTool( void )
+void meteo_rewind_pi::SetToolbarTool(void)
 {
 }
 
-void meteo_rewind_pi::ToggleToolbarIcon( void )
+void meteo_rewind_pi::ToggleToolbarIcon(void)
 {
     if (m_btpDialog) {
         m_btpDialog = false;
-        SetToolbarItemState( m_meteo_rewind_button_id, false );
+        SetToolbarItemState(m_meteo_rewind_button_id, false);
         m_control_dialog->Hide();
         return;
     }
 
     m_btpDialog = true;
-    SetToolbarItemState( m_meteo_rewind_button_id, true );
+    SetToolbarItemState(m_meteo_rewind_button_id, true);
     m_control_dialog->Show();
 }
 
@@ -480,31 +479,27 @@ void meteo_rewind_pi::SetColorScheme(PI_ColorScheme cs)
     RequestRefresh(m_parent_window);
 }
 
-void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
+void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
 {
-    const bool viewport_changed =
-        (!m_viewport_valid)
-        || (m_current_vp.clat != vp.clat)
-        || (m_current_vp.clon != vp.clon)
-        || (m_current_vp.view_scale_ppm != vp.view_scale_ppm)
-        || (m_current_vp.pix_width != vp.pix_width)
-        || (m_current_vp.pix_height != vp.pix_height);
+    const bool viewport_changed = (!m_viewport_valid)
+                               || (m_current_vp.clat != vp.clat)
+                               || (m_current_vp.clon != vp.clon)
+                               || (m_current_vp.view_scale_ppm != vp.view_scale_ppm)
+                               || (m_current_vp.pix_width != vp.pix_width)
+                               || (m_current_vp.pix_height != vp.pix_height);
 
-    const bool projection_changed =
-        (!m_viewport_valid)
-        || (m_current_vp.m_projection_type != vp.m_projection_type);
+    const bool projection_changed = (!m_viewport_valid)
+                                 || (m_current_vp.m_projection_type != vp.m_projection_type);
 
-    const bool scale_level_changed =
-        (!m_viewport_valid)
-        || m_vis_engine.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
+    const bool scale_level_changed = (!m_viewport_valid)
+                                  || m_vis_engine.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
 
     const float obj_scale = GetOCPNChartScaleFactor_Plugin();
     const double gui_scale = GetOCPNGUIToolScaleFactor_PlugIn();
     const bool obj_scale_changed = m_obj_scale != obj_scale;
 
-    const bool zoom_changed =
-        (m_viewport_valid)
-        && (m_current_vp.view_scale_ppm != vp.view_scale_ppm);
+    const bool zoom_changed = (m_viewport_valid)
+                           && (m_current_vp.view_scale_ppm != vp.view_scale_ppm);
 
     // request viewport update and remove hovered point
     if ((viewport_changed) || (projection_changed)) {
@@ -534,7 +529,8 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort &vp)
     m_gui_scale = gui_scale;
 }
 
-bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority){
+bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvasIndex, int priority)
+{
 
     // check if rendering is safe and on correct layer
     if (!m_btpDialog || !m_model.HasTrack() || !vp || !vp->bValid) return false;
@@ -546,7 +542,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_V
     return true;
 }
 
-bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, int canvasIndex, int priority)
+bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvasIndex, int priority)
 {
     // check if rendering is safe and on correct layer
     if (!m_btpDialog || !m_model.HasTrack() || !vp || !vp->bValid) return false;
@@ -613,7 +609,7 @@ bool meteo_rewind_pi::HasProcessInputChanged() const
 
     // check file IDs list
     if (m_control_dialog->GetCheckedFilesIds() != process_opts.file_ids) return true;
-    
+
     return false;
 }
 
@@ -651,7 +647,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
 
             exp_opts.track_name = track_name.ToStdString(wxConvUTF8);
             exp_opts.add_weather = add_weather;
-            
+
             break;
         }
     }
@@ -717,7 +713,7 @@ void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
     }
 
     m_control_dialog->OnPointFetched();
-    
+
     RequestRefresh(m_parent_window);
 }
 
@@ -793,15 +789,13 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
 {
     const VisParams prev = m_model.GetVisParams();
 
-    const bool prev_needs_normals =
-        (prev.GetScalarCount() == 2)
-        || (prev.GetVectorCount() == 1)
-        || (prev.GetSymbolCount() == 1);
+    const bool prev_needs_normals = (prev.GetScalarCount() == 2)
+                                 || (prev.GetVectorCount() == 1)
+                                 || (prev.GetSymbolCount() == 1);
 
-    const bool curr_needs_normals =
-        (params.GetScalarCount() == 2)
-        || (params.GetVectorCount() == 1)
-        || (params.GetSymbolCount() == 1);
+    const bool curr_needs_normals = (params.GetScalarCount() == 2)
+                                 || (params.GetVectorCount() == 1)
+                                 || (params.GetSymbolCount() == 1);
 
     // recalculate scalar data if either scalar param was changed
     if ((prev.scalar1 != params.scalar1) || (prev.scalar2 != params.scalar2)) {
@@ -823,6 +817,6 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
     }
 
     m_model.SetVisParams(params);
-    
+
     RequestRefresh(m_parent_window);
 }

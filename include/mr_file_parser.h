@@ -12,7 +12,7 @@
 namespace tinyxml2 {
 class XMLDocument;
 class XMLElement;
-}
+} // namespace tinyxml2
 
 // Fired once when a file operation finishes; carries shared_ptr<FileResult>
 wxDECLARE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
@@ -51,7 +51,7 @@ private:
     FileRequest m_active_request;
 
     /* Flags */
-    std::atomic<bool> m_is_working   = false;
+    std::atomic<bool> m_is_working = false;
     std::atomic<bool> m_shutdown_req = false;
 
     /* Main Methods */
@@ -107,4 +107,4 @@ private:
     int SamplePoints(Track& track, const Weather& weather, int& cached_count);
 };
 
-#endif  // MR_FILE_PARSER_H
+#endif // MR_FILE_PARSER_H

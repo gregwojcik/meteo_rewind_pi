@@ -192,8 +192,7 @@ VisColor InterpolateGradient(const VisGradient* gradient, std::size_t steps, dou
         InterpolateChannel(lower.color.r, upper.color.r, frac),
         InterpolateChannel(lower.color.g, upper.color.g, frac),
         InterpolateChannel(lower.color.b, upper.color.b, frac),
-        InterpolateChannel(lower.color.a, upper.color.a, frac)
-    };
+        InterpolateChannel(lower.color.a, upper.color.a, frac)};
 
     return color;
 }
@@ -265,7 +264,7 @@ VisColor GetScalarColor(ScalarParam param, double value)
     std::size_t steps = 0;
     const VisGradient* gradient = GetScalarGradient(param, steps);
 
-    if (!gradient) return { 255, 255, 255, 255 };
+    if (!gradient) return {255, 255, 255, 255};
 
     return InterpolateGradient(gradient, steps, value);
 }
@@ -273,8 +272,8 @@ VisColor GetScalarColor(ScalarParam param, double value)
 VisColor GetFetchProgressColor(bool has_weather)
 {
     return has_weather
-        ? VisColor{ 0, 255, 0, 255 }
-        : VisColor{ 255, 0, 0, 255 };
+             ? VisColor{0, 255, 0, 255}
+             : VisColor{255, 0, 0, 255};
 }
 
 

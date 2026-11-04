@@ -224,8 +224,7 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
     std::time_t time_max = 0;
 
     /* Loop through all track elements */
-    for (tinyxml2::XMLElement* trk = root->FirstChildElement("trk"); trk; trk = trk->NextSiblingElement("trk"))
-    {
+    for (tinyxml2::XMLElement* trk = root->FirstChildElement("trk"); trk; trk = trk->NextSiblingElement("trk")) {
         FileTrack track;
 
         // read & save track name if exists
@@ -234,12 +233,10 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
             track.name = name_el->GetText();
         }
 
-        for (tinyxml2::XMLElement* trkseg = trk->FirstChildElement("trkseg"); trkseg; trkseg = trkseg->NextSiblingElement("trkseg"))
-        {
+        for (tinyxml2::XMLElement* trkseg = trk->FirstChildElement("trkseg"); trkseg; trkseg = trkseg->NextSiblingElement("trkseg")) {
             TrackSegment segment;
 
-            for (tinyxml2::XMLElement* trkpt = trkseg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt"))
-            {
+            for (tinyxml2::XMLElement* trkpt = trkseg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt")) {
                 Point point;
                 out_entry.stats.pt_raw++;
 
@@ -369,16 +366,16 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, cons
     }
 
     wxLogMessage("MeteoRewind: [GPX] Process OK - seg=%d, pt=%d (raw=%d, sampled=%d, cached=%d, r_spike=%d, r_single=%d, r_trim=%d, r_dup=%d, r_dense=%d)",
-                 out_stats.seg_count,
-                 out_stats.pt_count,
-                 out_stats.pt_raw,
-                 out_stats.pt_sampled,
-                 out_stats.pt_cached,
-                 out_stats.r_time_spike,
-                 out_stats.r_single_point,
-                 out_stats.r_trimmed,
-                 out_stats.r_duplicated,
-                 out_stats.r_dense);
+        out_stats.seg_count,
+        out_stats.pt_count,
+        out_stats.pt_raw,
+        out_stats.pt_sampled,
+        out_stats.pt_cached,
+        out_stats.r_time_spike,
+        out_stats.r_single_point,
+        out_stats.r_trimmed,
+        out_stats.r_duplicated,
+        out_stats.r_dense);
 
     return FileError::OK;
 }
@@ -779,7 +776,7 @@ int MrFileParser::SamplePoints(Track& track, const Weather& weather, int& cached
         const size_t n = seg.points.size();
 
         // always select first point in segment
-        sampled_points.push_back({ segment_idx, 0 });
+        sampled_points.push_back({segment_idx, 0});
         if (weather.Find(seg.points[0])) ++cached_count;
 
         // loop over interior points; keep weather cache points, deduplicate prev points with no cache
@@ -807,7 +804,7 @@ int MrFileParser::SamplePoints(Track& track, const Weather& weather, int& cached
                 }
 
                 // add current point to sampled list
-                sampled_points.push_back({ segment_idx, i });
+                sampled_points.push_back({segment_idx, i});
                 ++cached_count;
                 continue;
             }
@@ -824,7 +821,7 @@ int MrFileParser::SamplePoints(Track& track, const Weather& weather, int& cached
             if ((time_diff < SAMPLING_TIME_THRESHOLD_S) && (dist_diff < SAMPLING_DIST_THRESHOLD_M)) continue;
 
             // select point if is outside of both port and sampling thresholds
-            sampled_points.push_back({ segment_idx, i });
+            sampled_points.push_back({segment_idx, i});
         }
 
         // deduplicate second to last point if in less than half the sampling thresholds and not cached
@@ -846,7 +843,7 @@ int MrFileParser::SamplePoints(Track& track, const Weather& weather, int& cached
         }
 
         // always select last point in segment
-        sampled_points.push_back({ segment_idx, n - 1 });
+        sampled_points.push_back({segment_idx, n - 1});
         if (weather.Find(last_pt)) ++cached_count;
     }
 

@@ -171,7 +171,7 @@ private:
 
     // Handles file list column resize by user, reserves or frees line for horizontal scrollbar
     void OnFileColumnResize(wxListEvent& event);
-    
+
     // Handles trim boundary toggle, enables or disables corresponding controls
     void OnTrimToggle(wxCommandEvent& event);
 
@@ -181,7 +181,7 @@ private:
     // Updates action availability after date/time edits; processing is started only by the timer
     void OnTrimChanged(wxDateEvent& event);
 
-    // Handles `Fetch` button, triggers data fetching in controller    
+    // Handles `Fetch` button, triggers data fetching in controller
     void OnFetchWeather(wxCommandEvent& event);
 
     // Handles visualization options change, updates UI and notifies controller

@@ -111,4 +111,4 @@ private:
     TexFontPI m_gl_font;
 };
 
-#endif  // MR_VIS_ENGINE_H
+#endif // MR_VIS_ENGINE_H

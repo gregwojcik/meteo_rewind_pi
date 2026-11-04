@@ -61,13 +61,13 @@ protected:
 using MrParamComboBox = wxBitmapComboBox;
 #endif
 
-}
+} // namespace
 
 
 /* Constructor */
 MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, const MrModel& model, const MrImgEngine& img_engine, const MrSettings& settings)
     : wxDialog(parent, wxID_ANY, _("Meteo Rewind") + wxT(" ") + wxString::FromUTF8(GetPluginVersion().c_str()),
-               wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE),
+          wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE),
       m_plugin(plugin),
       m_model(model),
       m_img_engine(img_engine),
@@ -148,15 +148,15 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     // `Add` and `Remove` buttons row
     {
         wxBoxSizer* file_btn_row = new wxBoxSizer(wxHORIZONTAL);
-        
+
         m_btn_add_file = new wxButton(data_page, wxID_ANY, wxT("(+) Add File..."));
-        
+
         m_btn_remove_file = new wxButton(data_page, wxID_ANY, wxT("(-) Remove File"));
         m_btn_remove_file->Enable(false);
-        
+
         file_btn_row->Add(m_btn_add_file, 1, wxRIGHT, 4);
         file_btn_row->Add(m_btn_remove_file, 1, wxLEFT, 4);
-        
+
         file_sizer->Add(file_btn_row, 0, wxALL, 6);
     }
 
@@ -329,7 +329,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         param_grid->Add(m_chk_weather_code, 0, wxALIGN_CENTER_VERTICAL);
     }
 
-    wxStaticText* side_info = new wxStaticText(vis_page,wxID_ANY,
+    wxStaticText* side_info = new wxStaticText(vis_page, wxID_ANY,
         wxT("Left and right refer to the corresponding sides of the track."));
 
     layers_sizer->Add(param_grid, 0, wxEXPAND | wxALL, 6);
@@ -732,8 +732,8 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 
             // update fetch button label if there is any weather data already in model
             m_btn_fetch->SetLabel((has_weather && has_missing)
-                ? wxT("Get Missing Data")
-                : wxT("Get Weather Data"));
+                                      ? wxT("Get Missing Data")
+                                      : wxT("Get Weather Data"));
 
             ToggleVisSection(has_weather);
             break;
@@ -828,8 +828,8 @@ std::pair<std::time_t, std::time_t> MrControlDialog::GetTrimRange() const
 ExportMode MrControlDialog::GetSelectedExportMode() const
 {
     return m_radbtn_exp_prc_mode->GetValue()
-        ? ExportMode::Processed
-        : ExportMode::Source;
+             ? ExportMode::Processed
+             : ExportMode::Source;
 }
 
 /* UI Event Handlers */
@@ -837,7 +837,7 @@ ExportMode MrControlDialog::GetSelectedExportMode() const
 void MrControlDialog::OnClose(wxCloseEvent& event)
 {
     Hide(); // keeps dialog state on next Show() call
-    
+
     if (m_plugin && m_plugin->m_btpDialog) {
         m_plugin->ToggleToolbarIcon();
     }
@@ -987,8 +987,8 @@ void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
     // get state of other scalar control
     const auto& params = m_model.GetVisParams();
     const auto other = (choice == m_choice_scalar1)
-        ? params.scalar2
-        : params.scalar1;
+                         ? params.scalar2
+                         : params.scalar1;
 
     // keepthe  scalar which was selected first
     if ((selected != ScalarParam::None) && (selected == other)) {
@@ -1006,18 +1006,18 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
 
     int sel1 = m_choice_scalar1->GetSelection();
     params.scalar1 = (sel1 != wxNOT_FOUND)
-        ? static_cast<ScalarParam>((intptr_t)m_choice_scalar1->GetClientData(sel1))
-        : ScalarParam::None;
+                       ? static_cast<ScalarParam>((intptr_t)m_choice_scalar1->GetClientData(sel1))
+                       : ScalarParam::None;
 
     int sel2 = m_choice_scalar2->GetSelection();
     params.scalar2 = (sel2 != wxNOT_FOUND)
-        ? static_cast<ScalarParam>((intptr_t)m_choice_scalar2->GetClientData(sel2))
-        : ScalarParam::None;
+                       ? static_cast<ScalarParam>((intptr_t)m_choice_scalar2->GetClientData(sel2))
+                       : ScalarParam::None;
 
     int sel_vec = m_choice_vector->GetSelection();
     params.vector = (sel_vec != wxNOT_FOUND)
-        ? static_cast<VectorParam>((intptr_t)m_choice_vector->GetClientData(sel_vec))
-        : VectorParam::None;
+                      ? static_cast<VectorParam>((intptr_t)m_choice_vector->GetClientData(sel_vec))
+                      : VectorParam::None;
 
     params.weather_code = m_chk_weather_code->GetValue();
 
@@ -1081,8 +1081,8 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
 
         case ExportMode::Processed: {
             const wxString track_name = m_chk_exp_name->GetValue()
-                ? m_txt_exp_name->GetValue()
-                : wxEmptyString;
+                                          ? m_txt_exp_name->GetValue()
+                                          : wxEmptyString;
             const bool add_weather = m_chk_exp_weather->GetValue();
 
             error = m_plugin->ExportTracks(
@@ -1144,7 +1144,7 @@ void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
     if (preset != UnitPreset::Custom) {
 
         MrSettings settings = m_settings;
-        settings.SetUnitPreset(preset);  
+        settings.SetUnitPreset(preset);
 
         m_plugin->SetSettings(settings);
     }
@@ -1267,7 +1267,6 @@ void MrControlDialog::UpdateFileListContent()
         m_file_list->CheckItem(idx, is_checked);
         m_file_list->SetItem(idx, 1, wxString::FromUTF8(FormatTimestamp(entry.stats.time_min, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str()));
         m_file_list->SetItem(idx, 2, wxString::FromUTF8(FormatTimestamp(entry.stats.time_max, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str()));
-
     }
 }
 
@@ -1732,8 +1731,7 @@ void MrControlDialog::ToggleFetchButton(bool state)
         && (!m_plugin->IsFetching())
         && (!m_plugin->HasProcessInputChanged())
         && (m_model.HasTrack())
-        && (m_model.HasMissingTrackWeather())
-    );
+        && (m_model.HasMissingTrackWeather()));
 }
 
 void MrControlDialog::ToggleVisSection(bool state)
@@ -1789,7 +1787,7 @@ void MrControlDialog::BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&u
 
 void MrControlDialog::BuildScalarChoices()
 {
-    const std::array<wxBitmapComboBox*, 2> choices = { m_choice_scalar1, m_choice_scalar2 };
+    const std::array<wxBitmapComboBox*, 2> choices = {m_choice_scalar1, m_choice_scalar2};
 
     // run and build list for both scalar choices
     for (size_t i = 0; i < choices.size(); i++) {

@@ -34,86 +34,120 @@
 #include <crtdbg.h>
 #include <sstream>
 #include <cstdint>
-#  define DEBUGSL(x) do { \
-std::ostringstream oss; \
-oss << x; \
-time_t now = time(0); \
-tm* localtm = localtime(&now); \
-char *stime = asctime(localtm); \
-stime[strlen(stime) - 1 ] = 0; \
-std::string s1(oss.str()); \
-std::string s = stime; \
-s += " :: "; \
-s += s1; \
-s += "\n"; \
-std::wstring stemp = std::wstring(s.begin(), s.end()); \
-LPCWSTR sw = stemp.c_str(); \
-OutputDebugString(sw); } while (0)
+#define DEBUGSL(x)                                             \
+    do {                                                       \
+        std::ostringstream oss;                                \
+        oss << x;                                              \
+        time_t now = time(0);                                  \
+        tm* localtm = localtime(&now);                         \
+        char* stime = asctime(localtm);                        \
+        stime[strlen(stime) - 1] = 0;                          \
+        std::string s1(oss.str());                             \
+        std::string s = stime;                                 \
+        s += " :: ";                                           \
+        s += s1;                                               \
+        s += "\n";                                             \
+        std::wstring stemp = std::wstring(s.begin(), s.end()); \
+        LPCWSTR sw = stemp.c_str();                            \
+        OutputDebugString(sw);                                 \
+    } while (0)
 
-#  define DEBUGST(x) do { \
-std::string s(""); \
-std::ostringstream oss; \
-oss << x; \
-time_t now = time(0); \
-tm* localtm = localtime(&now); \
-char *stime = asctime(localtm); \
-stime[strlen(stime) - 1 ] = 0; \
-do { \
-std::string s1(oss.str()); \
-s += stime; \
-s += " :: "; \
-s += s1; } while (0);
+#define DEBUGST(x)                      \
+    do {                                \
+        std::string s("");              \
+        std::ostringstream oss;         \
+        oss << x;                       \
+        time_t now = time(0);           \
+        tm* localtm = localtime(&now);  \
+        char* stime = asctime(localtm); \
+        stime[strlen(stime) - 1] = 0;   \
+        do {                            \
+            std::string s1(oss.str());  \
+            s += stime;                 \
+            s += " :: ";                \
+            s += s1;                    \
+        } while (0);
 
-#  define DEBUGCONT(x) do { \
-std::ostringstream oss; \
-oss << x; \
-std::string s1(oss.str()); \
-s += s1 ; } while (0);
+#define DEBUGCONT(x)               \
+    do {                           \
+        std::ostringstream oss;    \
+        oss << x;                  \
+        std::string s1(oss.str()); \
+        s += s1;                   \
+    } while (0);
 
-#  define DEBUGEND(x) do { \
-std::string s1(""); \
-std::ostringstream oss; \
-oss << x; \
-s1 = oss.str(); \
-s += s1; } while (0); \
-s += "\n" ; \
-std::wstring stemp = std::wstring(s.begin(), s.end()); \
-LPCWSTR sw = stemp.c_str(); \
-OutputDebugString(sw); } while (0)
+#define DEBUGEND(x)                                        \
+    do {                                                   \
+        std::string s1("");                                \
+        std::ostringstream oss;                            \
+        oss << x;                                          \
+        s1 = oss.str();                                    \
+        s += s1;                                           \
+    } while (0);                                           \
+    s += "\n";                                             \
+    std::wstring stemp = std::wstring(s.begin(), s.end()); \
+    LPCWSTR sw = stemp.c_str();                            \
+    OutputDebugString(sw);                                 \
+    }                                                      \
+    while (0)
 #else
-#  define DEBUGSL(x) do {} while (0)
-#  define DEBUGST(x) do {} while (0)
-#  define DEBUGCONT(x) do {} while (0)
-#  define DEBUGEND(x) do {} while (0)
+#define DEBUGSL(x) \
+    do {           \
+    } while (0)
+#define DEBUGST(x) \
+    do {           \
+    } while (0)
+#define DEBUGCONT(x) \
+    do {             \
+    } while (0)
+#define DEBUGEND(x) \
+    do {            \
+    } while (0)
 #endif
 #else
 #ifdef DEBUG_BUILD
-#  define DEBUGSL(x) do { \
-time_t now = time(0); \
-tm* localtm = localtime(&now); \
-char *stime = asctime(localtm); \
-stime[strlen(stime) - 1 ] = 0; \
-std::cout << stime << " :: "; \
-std::cout << x << std::endl ;} while (0)
+#define DEBUGSL(x)                      \
+    do {                                \
+        time_t now = time(0);           \
+        tm* localtm = localtime(&now);  \
+        char* stime = asctime(localtm); \
+        stime[strlen(stime) - 1] = 0;   \
+        std::cout << stime << " :: ";   \
+        std::cout << x << std::endl;    \
+    } while (0)
 
-#  define DEBUGST(x) do { \
-time_t now = time(0); \
-tm* localtm = localtime(&now); \
-char *stime = asctime(localtm); \
-stime[strlen(stime) - 1 ] = 0; \
-std::cout << stime << " :: " ; \
-std::cout << x; } while (0)
+#define DEBUGST(x)                      \
+    do {                                \
+        time_t now = time(0);           \
+        tm* localtm = localtime(&now);  \
+        char* stime = asctime(localtm); \
+        stime[strlen(stime) - 1] = 0;   \
+        std::cout << stime << " :: ";   \
+        std::cout << x;                 \
+    } while (0)
 
-#  define DEBUGCONT(x) do { \
-std::cout << x ; } while (0)
+#define DEBUGCONT(x)    \
+    do {                \
+        std::cout << x; \
+    } while (0)
 
-#  define DEBUGEND(x) do { \
-std::cout << x  << std::endl ; } while (0)
+#define DEBUGEND(x)                  \
+    do {                             \
+        std::cout << x << std::endl; \
+    } while (0)
 #else
-#  define DEBUGSL(x) do {} while (0)
-#  define DEBUGST(x) do {} while (0)
-#  define DEBUGCONT(x) do {} while (0)
-#  define DEBUGEND(x) do {} while (0)
+#define DEBUGSL(x) \
+    do {           \
+    } while (0)
+#define DEBUGST(x) \
+    do {           \
+    } while (0)
+#define DEBUGCONT(x) \
+    do {             \
+    } while (0)
+#define DEBUGEND(x) \
+    do {            \
+    } while (0)
 #endif
 #endif
 
@@ -121,7 +155,7 @@ std::cout << x  << std::endl ; } while (0)
 #define TOSTRING(x) STRINGIFY(x)
 
 #ifdef __OCPN__ANDROID__
-#include "qopengl.h"                  // this gives us the qt runtime gles2.h
+#include "qopengl.h" // this gives us the qt runtime gles2.h
 #endif
 
 #include "wxWTranslateCatalog.h"
@@ -145,44 +179,43 @@ std::cout << x  << std::endl ; } while (0)
 #include "mr_file_parser.h"
 #include "mr_api_fetcher.h"
 
-class meteo_rewind_pi : public opencpn_plugin_118, public wxEvtHandler
-{
+class meteo_rewind_pi : public opencpn_plugin_118, public wxEvtHandler {
 public:
-    meteo_rewind_pi(void *ppimgr);
+    meteo_rewind_pi(void* ppimgr);
     ~meteo_rewind_pi();
 
-    wxWindow        *m_parent_window;
+    wxWindow* m_parent_window;
 
-    int  Init(void);
+    int Init(void);
     bool DeInit(void);
     void LateInit(void);
 
-    int      GetPlugInVersionMajor();
-    int      GetPlugInVersionMinor();
-    int      GetPlugInVersionPatch();
-    int      GetPlugInVersionPost();
-    int      GetAPIVersionMajor();
-    int      GetAPIVersionMinor();
-    wxBitmap *GetPlugInBitmap();
+    int GetPlugInVersionMajor();
+    int GetPlugInVersionMinor();
+    int GetPlugInVersionPatch();
+    int GetPlugInVersionPost();
+    int GetAPIVersionMajor();
+    int GetAPIVersionMinor();
+    wxBitmap* GetPlugInBitmap();
     wxString GetCommonName();
     wxString GetShortDescription();
     wxString GetLongDescription();
 
-    int  GetToolbarToolCount(void);
+    int GetToolbarToolCount(void);
     void ShowPreferencesDialog(wxWindow* parent);
     void OnToolbarToolCallback(int id);
     void OnToolbarToolDownCallback(int id);
     void OnToolbarToolUpCallback(int id);
-    void SetPluginMessage(wxString &message_id, wxString &message_body);
+    void SetPluginMessage(wxString& message_id, wxString& message_body);
 
-    bool KeyboardEventHook(wxKeyEvent &event);
-    bool MouseEventHook(wxMouseEvent &event);
+    bool KeyboardEventHook(wxKeyEvent& event);
+    bool MouseEventHook(wxMouseEvent& event);
     void SetCursorLatLon(double lat, double lon);
 
     void SetColorScheme(PI_ColorScheme cs);
-    void SetCurrentViewPort(PlugIn_ViewPort &vp);
-    bool RenderGLOverlayMultiCanvas(wxGLContext *pcontext, PlugIn_ViewPort *vp, int canvasIndex, int priority = -1);
-    bool RenderOverlayMultiCanvas(wxDC &dc, PlugIn_ViewPort *vp, int canvasIndex, int priority = -1);
+    void SetCurrentViewPort(PlugIn_ViewPort& vp);
+    bool RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1);
+    bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1);
 
     void appendOSDirSlash(wxString* pString);
     void SetToolbarTool(void);
@@ -201,7 +234,7 @@ public:
     bool HasProcessInputChanged() const;
 
     FileError ExportTracks(const wxString& path_out, ExportMode exp_mode, const wxString& track_name = wxEmptyString, bool add_weather = false);
-    
+
     /* Fetching */
     bool StartFetch();
     void CancelFetch();
@@ -210,16 +243,16 @@ public:
     /* Visualization */
     void UpdateVis(const VisParams& params);
 
-    tpicons *m_ptpicons;
-    bool     eventsEnabled;
-    bool     m_btpDialog;
-    int      m_meteo_rewind_button_id;
+    tpicons* m_ptpicons;
+    bool eventsEnabled;
+    bool m_btpDialog;
+    int m_meteo_rewind_button_id;
 
-    PI_ColorScheme   m_color_scheme;
-    PlugIn_ViewPort  m_current_vp;
-    bool             m_viewport_valid;
+    PI_ColorScheme m_color_scheme;
+    PlugIn_ViewPort m_current_vp;
+    bool m_viewport_valid;
 
-    float  m_obj_scale = 0.0;
+    float m_obj_scale = 0.0;
     double m_gui_scale = 1.0;
 
     // Plugin's main control dialog - View
@@ -243,7 +276,6 @@ private:
     void PointFetched(wxThreadEvent& event);   // Handles actions after single point is fetched; updates model with fetched weather data
     void FetchCompleted(wxThreadEvent& event); // Handles actions after fetch is completed
 
-    // clang-format off
 
     // Plugin's current user settings; manages configurable parameters; saves and loads config to/from file
     MrSettings m_settings;
@@ -251,8 +283,8 @@ private:
     // Plugin's main data model; contains track, files, and stats; exposes set/get methods for controller and view
     MrModel m_model;
 
-    MrFileParser  m_file_parser;
-    MrApiFetcher  m_api_fetcher;
+    MrFileParser m_file_parser;
+    MrApiFetcher m_api_fetcher;
     wxEvtHandler* m_worker_handler = nullptr;
 
     wxTimer m_zoom_timer;
@@ -263,8 +295,6 @@ private:
 
     double m_cursor_lat;
     double m_cursor_lon;
-
-    // clang-format on
 };
 
-#endif  // METEO_REWINDPI_H
+#endif // METEO_REWINDPI_H

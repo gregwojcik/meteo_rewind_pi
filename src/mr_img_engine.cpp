@@ -295,10 +295,10 @@ bool MrImgEngine::TryGetWeatherCodeIconIndex(int weather_code, int is_day, int& 
     if ((is_day != 0) && (is_day != 1)) return false;
 
     switch (weather_code) {
-        case 0: out_idx = 0 + is_day; break;
-        case 1: out_idx = 2 + is_day; break;
-        case 2: out_idx = 4 + is_day; break;
-        case 3: out_idx = 6; break;
+        case 0:  out_idx = 0 + is_day; break;
+        case 1:  out_idx = 2 + is_day; break;
+        case 2:  out_idx = 4 + is_day; break;
+        case 3:  out_idx = 6; break;
         case 45:
         case 48: out_idx = 7 + is_day; break;
         case 51:

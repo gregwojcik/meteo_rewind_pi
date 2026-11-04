@@ -64,6 +64,28 @@ SpacesBeforeTrailingComments: 1
 # Comments and includes
 ReflowComments: false
 FixNamespaceComments: true
-SortIncludes: Never
-IncludeBlocks: Preserve
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeIsMainRegex: '^$'
+# Output order is set by Priority: C++/C standard, libraries, wxWidgets, system, OpenCPN, plugin.
+# Entries are listed by matching order: the first matching regex wins, so `^<` and `^"` go last.
+IncludeCategories:
+  - Regex: '^<(curl|nlohmann)/'
+    Priority: 2
+  - Regex: '^"tinyxml2\.h"'
+    Priority: 2
+  - Regex: '^[<"]wx/'
+    Priority: 3
+  - Regex: '^<windows\.h>'
+    Priority: 4
+  - Regex: '^<commctrl\.h>'
+    Priority: 5
+  - Regex: '^<GL/'
+    Priority: 5
+  - Regex: '^"(ocpn_plugin|TexFont|qopengl|wxWTranslateCatalog)\.h"'
+    Priority: 6
+  - Regex: '^<'
+    Priority: 1
+  - Regex: '^"'
+    Priority: 7
 ...

@@ -195,6 +195,17 @@ target_sources(${PACKAGE_NAME} PUBLIC ${SRC})
 target_sources(${PACKAGE_NAME} PRIVATE opencpn-libs/plugin_dc/dc_utils/src/TexFont.cpp)
 target_include_directories(${PACKAGE_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/opencpn-libs/plugin_dc/dc_utils/include)
 
+# clang-format: formats sources before every build; skipped when the tool is missing
+find_program(CLANG_FORMAT_EXE clang-format HINTS "${CMAKE_GENERATOR_INSTANCE}/VC/Tools/Llvm/x64/bin")
+if (CLANG_FORMAT_EXE)
+	add_custom_target(format
+		COMMAND ${CLANG_FORMAT_EXE} -i ${SRC}
+		WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+		COMMENT "Formatting sources with clang-format"
+		VERBATIM)
+	add_dependencies(${PACKAGE_NAME} format)
+endif ()
+
 # ================================================================================= #
 # OpenCPN libraries (opencpn-libs submodule)                                        #
 # ================================================================================= #

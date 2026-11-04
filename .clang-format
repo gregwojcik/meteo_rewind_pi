@@ -21,9 +21,9 @@ BreakBeforeBraces: Stroustrup
 
 # Line wrapping
 ColumnLimit: 0
-AlignAfterOpenBracket: Align
-AlignOperands: Align
-BreakBeforeBinaryOperators: NonAssignment
+AlignAfterOpenBracket: DontAlign
+AlignOperands: AlignAfterOperator
+BreakBeforeBinaryOperators: All
 BreakBeforeTernaryOperators: true
 BreakStringLiterals: false
 BreakTemplateDeclarations: Yes

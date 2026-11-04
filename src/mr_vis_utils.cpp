@@ -1,9 +1,3 @@
-#include "mr_vis_utils.h"
-
-#include "mr_settings.h"
-#include "mr_units.h"
-#include "mr_utils.h"
-
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +5,11 @@
 #include <iterator>
 
 #include <wx/numformatter.h>
+
+#include "mr_settings.h"
+#include "mr_units.h"
+#include "mr_utils.h"
+#include "mr_vis_utils.h"
 
 namespace {
 

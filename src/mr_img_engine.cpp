@@ -1,14 +1,14 @@
-#include "mr_img_engine.h"
-
-#include "mr_globals.h"
-#include "ocpn_plugin.h"
-
 #include <cmath>
 #include <iterator>
 
 #include <wx/filename.h>
 #include <wx/image.h>
 #include <wx/log.h>
+
+#include "ocpn_plugin.h"
+
+#include "mr_globals.h"
+#include "mr_img_engine.h"
 
 #ifdef _WIN32
 #include <windows.h>

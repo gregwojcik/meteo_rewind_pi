@@ -1,26 +1,27 @@
 #include <algorithm>
 #include <iterator>
 
-#include <wx/event.h>
-#include <wx/sizer.h>
-#include <wx/statbox.h>
-#include <wx/stattext.h>
-#include <wx/filedlg.h>
-#include <wx/icon.h>
-#include <wx/log.h>
-#include <wx/msgdlg.h>
-#include <wx/filename.h>
 #include <wx/datectrl.h>
 #include <wx/dateevt.h>
 #include <wx/dcmemory.h>
+#include <wx/event.h>
+#include <wx/filedlg.h>
+#include <wx/filename.h>
+#include <wx/icon.h>
+#include <wx/log.h>
+#include <wx/msgdlg.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
 #include <wx/settings.h>
+#include <wx/sizer.h>
+#include <wx/statbox.h>
+#include <wx/stattext.h>
 #include <wx/timectrl.h>
 #include <wx/wupdlock.h>
 
 #ifdef __WXMSW__
 #include <wx/msw/wrapwin.h>
+
 #include <commctrl.h>
 #endif
 

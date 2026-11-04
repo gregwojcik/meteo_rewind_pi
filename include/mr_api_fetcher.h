@@ -1,12 +1,13 @@
 #ifndef MR_API_FETCHER_H
 #define MR_API_FETCHER_H
 
-#include <wx/event.h>
-#include <curl/curl.h>
-
+#include <atomic>
 #include <string>
 #include <thread>
-#include <atomic>
+
+#include <curl/curl.h>
+
+#include <wx/event.h>
 
 #include "mr_types.h"
 

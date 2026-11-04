@@ -7,11 +7,12 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+
 #include <nlohmann/json.hpp>
 
 #include "mr_api_fetcher.h"
-#include "mr_utils.h"
 #include "mr_globals.h"
+#include "mr_utils.h"
 
 wxDEFINE_EVENT(EVT_FETCH_READY, wxThreadEvent);
 wxDEFINE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);

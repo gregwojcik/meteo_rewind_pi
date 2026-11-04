@@ -1,13 +1,13 @@
 #ifndef MR_FILE_PARSER_H
 #define MR_FILE_PARSER_H
 
-#include "mr_types.h"
-
-#include <wx/event.h>
-
 #include <atomic>
 #include <string>
 #include <thread>
+
+#include <wx/event.h>
+
+#include "mr_types.h"
 
 namespace tinyxml2 {
 class XMLDocument;

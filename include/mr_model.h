@@ -1,11 +1,11 @@
 #ifndef MR_MODEL_H
 #define MR_MODEL_H
 
-#include "mr_types.h"
-
 #include <ctime>
 #include <utility>
 #include <vector>
+
+#include "mr_types.h"
 
 class MrModel {
 public:

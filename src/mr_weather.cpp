@@ -1,8 +1,8 @@
-#include "mr_types.h"
-
 #include <cstdint>
 #include <functional>
 #include <utility>
+
+#include "mr_types.h"
 
 /* Finds weather data for the given point. */
 const WeatherData* Weather::Find(const Point& point) const

@@ -2,13 +2,6 @@
 #ifndef WX_PRECOMP
 #include "wx/wx.h"
 #endif
-#include <wx/thread.h>
-
-#include "mr_file_parser.h"
-#include "mr_globals.h"
-#include "mr_utils.h"
-#include "tinyxml2.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -16,6 +9,14 @@
 #include <exception>
 #include <memory>
 #include <new>
+
+#include "tinyxml2.h"
+
+#include <wx/thread.h>
+
+#include "mr_file_parser.h"
+#include "mr_globals.h"
+#include "mr_utils.h"
 
 wxDEFINE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
 

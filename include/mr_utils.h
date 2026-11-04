@@ -3,13 +3,15 @@
 
 #include <ctime>
 #include <string>
-#include <vector>
 #include <utility>
-#include <wx/datetime.h>
+#include <vector>
+
 #include <nlohmann/json.hpp>
 
-#include "version.h"
+#include <wx/datetime.h>
+
 #include "mr_types.h"
+#include "version.h"
 
 // returns User-Agent string for HTTP requests (plugin name + version)
 const char* GetUserAgent();

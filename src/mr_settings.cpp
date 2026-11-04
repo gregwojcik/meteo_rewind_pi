@@ -1,8 +1,3 @@
-#include "mr_settings.h"
-
-#include "mr_units.h"
-#include "mr_globals.h"
-
 #include <algorithm>
 #include <iterator>
 #include <string>
@@ -12,6 +7,10 @@
 #include <wx/file.h>
 #include <wx/filename.h>
 #include <wx/log.h>
+
+#include "mr_globals.h"
+#include "mr_settings.h"
+#include "mr_units.h"
 
 namespace {
 

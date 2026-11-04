@@ -1,7 +1,7 @@
-#include "mr_model.h"
-
 #include <algorithm>
 #include <new>
+
+#include "mr_model.h"
 
 void MrModel::InvalidateTrack()
 {

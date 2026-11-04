@@ -30,10 +30,10 @@
 #ifdef __WXMSW__
 #ifdef _DEBUG
 #define _CRTDBG_MAP_ALLOC
-#include <stdlib.h>
 #include <crtdbg.h>
-#include <sstream>
 #include <cstdint>
+#include <sstream>
+#include <stdlib.h>
 #define DEBUGSL(x)                                             \
     do {                                                       \
         std::ostringstream oss;                                \
@@ -158,26 +158,25 @@
 #include "qopengl.h" // this gives us the qt runtime gles2.h
 #endif
 
-#include "wxWTranslateCatalog.h"
-
 #include <cstdint>
 #include <stdint.h>
-#include "ocpn_plugin.h"
+#include <vector>
 
 #include <wx/string.h>
 #include <wx/timer.h>
 
-#include <vector>
+#include "ocpn_plugin.h"
+#include "wxWTranslateCatalog.h"
 
+#include "mr_api_fetcher.h"
+#include "mr_control_dialog.h"
+#include "mr_file_parser.h"
+#include "mr_globals.h"
 #include "mr_img_engine.h"
 #include "mr_model.h"
+#include "mr_point_tooltip.h"
 #include "mr_settings.h"
 #include "mr_vis_engine.h"
-#include "mr_globals.h"
-#include "mr_control_dialog.h"
-#include "mr_point_tooltip.h"
-#include "mr_file_parser.h"
-#include "mr_api_fetcher.h"
 
 class meteo_rewind_pi : public opencpn_plugin_118, public wxEvtHandler {
 public:

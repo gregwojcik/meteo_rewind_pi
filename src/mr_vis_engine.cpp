@@ -1,13 +1,3 @@
-#include "mr_vis_engine.h"
-
-#include "mr_globals.h"
-#include "mr_img_engine.h"
-#include "mr_model.h"
-#include "mr_settings.h"
-#include "mr_utils.h"
-#include "mr_vis_utils.h"
-#include "ocpn_plugin.h"
-
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -16,12 +6,22 @@
 #include <wx/brush.h>
 #include <wx/colour.h>
 #include <wx/dc.h>
-#include <wx/geometry.h>
 #include <wx/font.h>
+#include <wx/geometry.h>
 #include <wx/graphics.h>
 #include <wx/pen.h>
 #include <wx/settings.h>
 #include <wx/string.h>
+
+#include "ocpn_plugin.h"
+
+#include "mr_globals.h"
+#include "mr_img_engine.h"
+#include "mr_model.h"
+#include "mr_settings.h"
+#include "mr_utils.h"
+#include "mr_vis_engine.h"
+#include "mr_vis_utils.h"
 
 #ifdef _WIN32
 #include <windows.h>

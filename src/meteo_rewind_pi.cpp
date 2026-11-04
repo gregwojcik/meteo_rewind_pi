@@ -30,18 +30,17 @@
 #include "wx/wx.h"
 #endif
 
-#include <wx/stdpaths.h>
-#include <wx/timer.h>
-#include <wx/event.h>
-#include <wx/dir.h>
-#include <wx/filefn.h>
-#include <wx/filename.h>
-#include <wx/thread.h>
-
-#include <wx/aui/aui.h>
-
 #include <memory>
 #include <new>
+
+#include <wx/aui/aui.h>
+#include <wx/dir.h>
+#include <wx/event.h>
+#include <wx/filefn.h>
+#include <wx/filename.h>
+#include <wx/stdpaths.h>
+#include <wx/thread.h>
+#include <wx/timer.h>
 
 #ifdef __OCPN__ANDROID__
 #include "qopengl.h"
@@ -52,14 +51,14 @@
 #include <GL/gl.h>
 #endif
 
-#include "meteo_rewind_pi.h"
-#include "version.h"
 #include "wxWTranslateCatalog.h"
 
-#include "tpicons.h"
-#include "mr_file_parser.h"
+#include "meteo_rewind_pi.h"
 #include "mr_control_dialog.h"
+#include "mr_file_parser.h"
 #include "mr_utils.h"
+#include "tpicons.h"
+#include "version.h"
 
 #ifndef DECL_EXP
 #ifdef __WXMSW__

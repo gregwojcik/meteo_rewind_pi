@@ -6,19 +6,19 @@
 #include <utility>
 #include <vector>
 
-#include <wx/dialog.h>
-#include <wx/button.h>
-#include <wx/listctrl.h>
-#include <wx/choice.h>
 #include <wx/bmpcbox.h>
+#include <wx/button.h>
 #include <wx/checkbox.h>
+#include <wx/choice.h>
+#include <wx/datectrl.h>
+#include <wx/dateevt.h>
+#include <wx/dialog.h>
+#include <wx/listctrl.h>
 #include <wx/radiobut.h>
 #include <wx/statbmp.h>
 #include <wx/stattext.h>
 #include <wx/string.h>
 #include <wx/textctrl.h>
-#include <wx/datectrl.h>
-#include <wx/dateevt.h>
 #include <wx/timectrl.h>
 
 class meteo_rewind_pi;

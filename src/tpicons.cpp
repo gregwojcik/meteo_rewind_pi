@@ -25,14 +25,14 @@
 #include <wx/wx.h>
 #endif
 
-#include "meteo_rewind_pi.h"
-#include "tpicons.h"
+#include <wx/filename.h>
+#include <wx/mstream.h>
+#include <wx/stdpaths.h>
+
 #include "ocpn_plugin.h"
 
-#include <wx/mstream.h>
-#include <wx/filename.h>
-
-#include <wx/stdpaths.h>
+#include "meteo_rewind_pi.h"
+#include "tpicons.h"
 
 
 extern wxString* g_SData_Locn;

@@ -1,10 +1,11 @@
 #ifndef MR_POINT_TOOLTIP_H
 #define MR_POINT_TOOLTIP_H
 
-#include "mr_types.h"
-
 #include <array>
+
 #include <wx/popupwin.h>
+
+#include "mr_types.h"
 
 class MrImgEngine;
 class MrSettings;

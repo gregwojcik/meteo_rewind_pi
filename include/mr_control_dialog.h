@@ -6,19 +6,19 @@
 #include <utility>
 #include <vector>
 
-#include <wx/dialog.h>
-#include <wx/button.h>
-#include <wx/listctrl.h>
-#include <wx/choice.h>
 #include <wx/bmpcbox.h>
+#include <wx/button.h>
 #include <wx/checkbox.h>
+#include <wx/choice.h>
+#include <wx/datectrl.h>
+#include <wx/dateevt.h>
+#include <wx/dialog.h>
+#include <wx/listctrl.h>
 #include <wx/radiobut.h>
 #include <wx/statbmp.h>
 #include <wx/stattext.h>
 #include <wx/string.h>
 #include <wx/textctrl.h>
-#include <wx/datectrl.h>
-#include <wx/dateevt.h>
 #include <wx/timectrl.h>
 
 class meteo_rewind_pi;
@@ -80,6 +80,7 @@ private:
     /* **************************************** */
     /*              UI Components               */
     /* **************************************** */
+    // clang-format off
 
     wxNotebook* m_notebook;
 
@@ -109,31 +110,33 @@ private:
     // Page 3 - Export
     wxRadioButton* m_radbtn_exp_prc_mode;
     wxRadioButton* m_radbtn_exp_src_mode;
-    wxCheckBox* m_chk_exp_name;
-    wxTextCtrl* m_txt_exp_name;
-    wxCheckBox* m_chk_exp_weather;
-    wxStaticText* m_txt_exp_status;
-    wxStaticText* m_txt_exp_tracks;
-    wxStaticText* m_txt_exp_segments;
-    wxStaticText* m_txt_exp_points;
-    wxStaticText* m_txt_exp_time_start;
-    wxStaticText* m_txt_exp_time_end;
-    wxStaticText* m_txt_exp_weather_points;
-    wxButton*   m_btn_export;
+    wxCheckBox*    m_chk_exp_name;
+    wxTextCtrl*    m_txt_exp_name;
+    wxCheckBox*    m_chk_exp_weather;
+    wxStaticText*  m_txt_exp_status;
+    wxStaticText*  m_txt_exp_tracks;
+    wxStaticText*  m_txt_exp_segments;
+    wxStaticText*  m_txt_exp_points;
+    wxStaticText*  m_txt_exp_time_start;
+    wxStaticText*  m_txt_exp_time_end;
+    wxStaticText*  m_txt_exp_weather_points;
+    wxButton*      m_btn_export;
 
     // Page 4 - Settings
-    wxChoice* m_choice_unit_preset;
-    wxChoice* m_choice_temp_unit;
-    wxChoice* m_choice_speed_unit;
-    wxChoice* m_choice_dist_unit;
-    wxChoice* m_choice_height_unit;
-    wxChoice* m_choice_rain_unit;
-    wxChoice* m_choice_snow_unit;
-    wxChoice* m_choice_press_unit;
-    wxChoice* m_choice_manual_utc_offset;
+    wxChoice*   m_choice_unit_preset;
+    wxChoice*   m_choice_temp_unit;
+    wxChoice*   m_choice_speed_unit;
+    wxChoice*   m_choice_dist_unit;
+    wxChoice*   m_choice_height_unit;
+    wxChoice*   m_choice_rain_unit;
+    wxChoice*   m_choice_snow_unit;
+    wxChoice*   m_choice_press_unit;
+    wxChoice*   m_choice_manual_utc_offset;
     wxCheckBox* m_chk_auto_utc_offset;
     wxCheckBox* m_chk_open_vis_after_fetch;
-    wxButton* m_btn_info;
+    wxButton*   m_btn_info;
+
+    // clang-format on
 
     /* **************************************** */
     /*                 UI State                 */
@@ -168,7 +171,7 @@ private:
 
     // Handles file list column resize by user, reserves or frees line for horizontal scrollbar
     void OnFileColumnResize(wxListEvent& event);
-    
+
     // Handles trim boundary toggle, enables or disables corresponding controls
     void OnTrimToggle(wxCommandEvent& event);
 
@@ -178,7 +181,7 @@ private:
     // Updates action availability after date/time edits; processing is started only by the timer
     void OnTrimChanged(wxDateEvent& event);
 
-    // Handles `Fetch` button, triggers data fetching in controller    
+    // Handles `Fetch` button, triggers data fetching in controller
     void OnFetchWeather(wxCommandEvent& event);
 
     // Handles visualization options change, updates UI and notifies controller

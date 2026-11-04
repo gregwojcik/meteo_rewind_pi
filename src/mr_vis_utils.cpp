@@ -1,9 +1,3 @@
-#include "mr_vis_utils.h"
-
-#include "mr_settings.h"
-#include "mr_units.h"
-#include "mr_utils.h"
-
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -12,12 +6,18 @@
 
 #include <wx/numformatter.h>
 
+#include "mr_settings.h"
+#include "mr_units.h"
+#include "mr_utils.h"
+#include "mr_vis_utils.h"
+
 namespace {
 
 /* **************************************** */
 /*                Gradients                 */
 /* **************************************** */
 
+// clang-format off
 constexpr VisGradient TEMPERATURE_GRADIENT[] = {
     { -70.0,  { 115,  70, 105, 255 } },
     { -55.0,  { 202, 172, 195, 255 } },
@@ -163,6 +163,7 @@ constexpr VisGradient SEA_LEVEL_HEIGHT_GRADIENT[] = {
     {  1.5, { 209, 111,  64, 255 } },
     {  3.0, { 148,  45,  52, 255 } },
 };
+// clang-format on
 
 std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
 {
@@ -190,8 +191,7 @@ VisColor InterpolateGradient(const VisGradient* gradient, std::size_t steps, dou
         InterpolateChannel(lower.color.r, upper.color.r, frac),
         InterpolateChannel(lower.color.g, upper.color.g, frac),
         InterpolateChannel(lower.color.b, upper.color.b, frac),
-        InterpolateChannel(lower.color.a, upper.color.a, frac)
-    };
+        InterpolateChannel(lower.color.a, upper.color.a, frac)};
 
     return color;
 }
@@ -263,7 +263,7 @@ VisColor GetScalarColor(ScalarParam param, double value)
     std::size_t steps = 0;
     const VisGradient* gradient = GetScalarGradient(param, steps);
 
-    if (!gradient) return { 255, 255, 255, 255 };
+    if (!gradient) return {255, 255, 255, 255};
 
     return InterpolateGradient(gradient, steps, value);
 }
@@ -271,8 +271,8 @@ VisColor GetScalarColor(ScalarParam param, double value)
 VisColor GetFetchProgressColor(bool has_weather)
 {
     return has_weather
-        ? VisColor{ 0, 255, 0, 255 }
-        : VisColor{ 255, 0, 0, 255 };
+             ? VisColor{0, 255, 0, 255}
+             : VisColor{255, 0, 0, 255};
 }
 
 

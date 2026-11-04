@@ -1,7 +1,7 @@
-#include "mr_model.h"
-
 #include <algorithm>
 #include <new>
+
+#include "mr_model.h"
 
 void MrModel::InvalidateTrack()
 {
@@ -51,7 +51,6 @@ std::pair<std::time_t, std::time_t> MrModel::GetFilesTimeRange(const std::vector
         // next selected files; update min/max
         if (s.time_min < range_min) range_min = s.time_min;
         if (s.time_max > range_max) range_max = s.time_max;
-
     }
 
     return {range_min, range_max};

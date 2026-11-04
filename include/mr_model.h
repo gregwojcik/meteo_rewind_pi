@@ -1,11 +1,11 @@
 #ifndef MR_MODEL_H
 #define MR_MODEL_H
 
-#include "mr_types.h"
-
 #include <ctime>
 #include <utility>
 #include <vector>
+
+#include "mr_types.h"
 
 class MrModel {
 public:
@@ -32,7 +32,7 @@ public:
     /* **************************************** */
     const Track& GetTrack() const { return m_track; }
     void SetTrack(Track&& track) { m_track = std::move(track); }
-    
+
     bool HasTrack() const { return !m_track.segments.empty(); }
 
     // Input (checked files, trim range) of the current track; updated when processing finishes
@@ -65,6 +65,8 @@ public:
     void SetVisParams(const VisParams& params) { m_vis_params = params; }
 
 private:
+    // clang-format off
+
     // Main data structures for the plugin
     Track   m_track;
     Files   m_files;
@@ -82,6 +84,8 @@ private:
 
     // Visualization parameters
     VisParams m_vis_params;
+
+    // clang-format on
 };
 
-#endif  // MR_MODEL_H
+#endif // MR_MODEL_H

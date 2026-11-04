@@ -15,44 +15,37 @@ constexpr double HPA_PER_MMHG = 1.333224;
 } // namespace
 
 const UnitDef<TempUnit> TEMP_UNITS[] = {
-    { TempUnit::CELSIUS, "celsius", wxString::Format(wxT("%cC"), 0x00B0) },
-    { TempUnit::FAHRENHEIT, "fahrenheit", wxString::Format(wxT("%cF"), 0x00B0) }
-};
+    {TempUnit::CELSIUS, "celsius", wxString::Format(wxT("%cC"), 0x00B0)},
+    {TempUnit::FAHRENHEIT, "fahrenheit", wxString::Format(wxT("%cF"), 0x00B0)}};
 
 const UnitDef<SpeedUnit> SPEED_UNITS[] = {
-    { SpeedUnit::KT, "knot", wxT("kt") },
-    { SpeedUnit::KMPH, "kilometer_per_hour", wxT("km/h") },
-    { SpeedUnit::MPS, "meter_per_second", wxT("m/s") },
-    { SpeedUnit::MPH, "mile_per_hour", wxT("mph") }
-};
+    {SpeedUnit::KT, "knot", wxT("kt")},
+    {SpeedUnit::KMPH, "kilometer_per_hour", wxT("km/h")},
+    {SpeedUnit::MPS, "meter_per_second", wxT("m/s")},
+    {SpeedUnit::MPH, "mile_per_hour", wxT("mph")}};
 
 const UnitDef<DistUnit> DIST_UNITS[] = {
-    { DistUnit::NM, "nautical_mile", wxT("NM") },
-    { DistUnit::KM, "kilometer", wxT("km") },
-    { DistUnit::M, "meter", wxT("m") },
-    { DistUnit::MI, "mile", wxT("mi") }
-};
+    {DistUnit::NM, "nautical_mile", wxT("NM")},
+    {DistUnit::KM, "kilometer", wxT("km")},
+    {DistUnit::M, "meter", wxT("m")},
+    {DistUnit::MI, "mile", wxT("mi")}};
 
 const UnitDef<HeightUnit> HEIGHT_UNITS[] = {
-    { HeightUnit::M, "meter", wxT("m") },
-    { HeightUnit::FT, "foot", wxT("ft") }
-};
+    {HeightUnit::M, "meter", wxT("m")},
+    {HeightUnit::FT, "foot", wxT("ft")}};
 
 const UnitDef<RainUnit> RAIN_UNITS[] = {
-    { RainUnit::MM, "millimeter", wxT("mm") },
-    { RainUnit::INCH, "inch", wxT("in") }
-};
+    {RainUnit::MM, "millimeter", wxT("mm")},
+    {RainUnit::INCH, "inch", wxT("in")}};
 
 const UnitDef<SnowUnit> SNOW_UNITS[] = {
-    { SnowUnit::CM, "centimeter", wxT("cm") },
-    { SnowUnit::INCH, "inch", wxT("in") }
-};
+    {SnowUnit::CM, "centimeter", wxT("cm")},
+    {SnowUnit::INCH, "inch", wxT("in")}};
 
 const UnitDef<PressUnit> PRESS_UNITS[] = {
-    { PressUnit::HPA, "hectopascal", wxT("hPa") },
-    { PressUnit::MMHG, "millimeter_of_mercury", wxT("mmHg") },
-    { PressUnit::INHG, "inch_of_mercury", wxT("inHg") }
-};
+    {PressUnit::HPA, "hectopascal", wxT("hPa")},
+    {PressUnit::MMHG, "millimeter_of_mercury", wxT("mmHg")},
+    {PressUnit::INHG, "inch_of_mercury", wxT("inHg")}};
 
 double ConvertTempUnit(double value, TempUnit from, TempUnit to)
 {

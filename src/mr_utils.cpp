@@ -1,31 +1,31 @@
 #include "wx/wxprec.h"
 
-#ifndef  WX_PRECOMP
+#ifndef WX_PRECOMP
 #include "wx/wx.h"
 #endif
-
-#include "meteo_rewind_pi.h"
-#include "mr_utils.h"
-#include "mr_globals.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
+#include "meteo_rewind_pi.h"
+#include "mr_globals.h"
+#include "mr_utils.h"
+
 const char* GetUserAgent()
 {
-    static const std::string user_agent = std::string(PLUGIN_PACKAGE_NAME) + "/" +
-                                          std::to_string(PLUGIN_VERSION_MAJOR) + "." +
-                                          std::to_string(PLUGIN_VERSION_MINOR);
+    static const std::string user_agent = std::string(PLUGIN_PACKAGE_NAME) + "/"
+                                        + std::to_string(PLUGIN_VERSION_MAJOR) + "."
+                                        + std::to_string(PLUGIN_VERSION_MINOR);
     return user_agent.c_str();
 }
 
 std::string GetPluginVersion()
 {
-    return std::to_string(PLUGIN_VERSION_MAJOR) + "." +
-           std::to_string(PLUGIN_VERSION_MINOR) + "." +
-           std::to_string(PLUGIN_VERSION_PATCH) + "." +
-           std::to_string(PLUGIN_VERSION_TWEAK);
+    return std::to_string(PLUGIN_VERSION_MAJOR) + "."
+         + std::to_string(PLUGIN_VERSION_MINOR) + "."
+         + std::to_string(PLUGIN_VERSION_PATCH) + "."
+         + std::to_string(PLUGIN_VERSION_TWEAK);
 }
 
 std::time_t IsoToTimestamp(const char* iso_datetime)
@@ -34,8 +34,8 @@ std::time_t IsoToTimestamp(const char* iso_datetime)
 
     struct tm t = {};
     int matched = sscanf(iso_datetime, "%d-%d-%dT%d:%d:%d",
-                         &t.tm_year, &t.tm_mon, &t.tm_mday,
-                         &t.tm_hour, &t.tm_min, &t.tm_sec);
+        &t.tm_year, &t.tm_mon, &t.tm_mday,
+        &t.tm_hour, &t.tm_min, &t.tm_sec);
 
     // TODO: add support for other formats
 
@@ -43,7 +43,7 @@ std::time_t IsoToTimestamp(const char* iso_datetime)
 
     // adjust read values for struct tm (year from 1900, month from 0)
     t.tm_year -= 1900;
-    t.tm_mon  -= 1;
+    t.tm_mon -= 1;
 
     // convert to UTC epoch for each platform
 #ifdef _WIN32
@@ -56,7 +56,7 @@ std::time_t IsoToTimestamp(const char* iso_datetime)
 /* Formats a timestamp with a given format and UTC offset. */
 std::string FormatTimestamp(std::time_t timestamp, const char* format, int offset_mins)
 {
-    timestamp += offset_mins * static_cast<std::time_t>(MINUTE_SEC);  // apply UTC offset
+    timestamp += offset_mins * static_cast<std::time_t>(MINUTE_SEC); // apply UTC offset
 
     std::tm utc_tm = {};
 
@@ -103,7 +103,7 @@ double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
 
     double a = std::sin(d_lat / 2.0) * std::sin(d_lat / 2.0)
              + std::cos(lat_1 * DEG_TO_RAD) * std::cos(lat_2 * DEG_TO_RAD)
-             * std::sin(d_lon / 2.0) * std::sin(d_lon / 2.0);
+                   * std::sin(d_lon / 2.0) * std::sin(d_lon / 2.0);
 
     double c = 2.0 * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
 
@@ -183,7 +183,7 @@ int InterpolateNearest(int a, int b, double fraction)
     if (a == -1 && b == -1) return -1;
     if (a == -1) return b;
     if (b == -1) return a;
-    
+
     return (fraction < 0.5) ? a : b;
 }
 

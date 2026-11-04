@@ -1,14 +1,14 @@
 #ifndef MR_IMG_ENGINE_H
 #define MR_IMG_ENGINE_H
 
-#include "mr_types.h"
-
 #include <cstddef>
+#include <vector>
+
 #include <wx/bitmap.h>
 #include <wx/bmpbndl.h>
 #include <wx/string.h>
 
-#include <vector>
+#include "mr_types.h"
 
 class MrImgEngine {
 public:

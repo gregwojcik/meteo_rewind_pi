@@ -1,6 +1,6 @@
 /****************************************************************************
  * Project:  MeteoRewind - OpenCPN plugin                                   *
- * Purpose:  Toolbar icons (Frontend2 template, unmodified)                 *
+ * Purpose:  Toolbar icons (Frontend2 template)                             *
  * Author:   Jon Gough                                                      *
  ****************************************************************************
  * Copyright (C) 2010 by David S. Register                                  *
@@ -32,57 +32,55 @@
 //forward declare
 class wxSVGDocument;
 
-class tpicons
-{
+class tpicons {
 public:
     tpicons();
     ~tpicons();
 
-    void    initialize_images(void);
-    bool    ScaleIcons(void);
-    wxSize  GetIconSize(void);
-    bool    SetScaleFactor(void);
-    void    SetColourScheme( PI_ColorScheme cs );
-    void    ChangeScheme(void);
+    void initialize_images(void);
+    bool ScaleIcons(void);
+    wxSize GetIconSize(void);
+    bool SetScaleFactor(void);
+    void SetColourScheme(PI_ColorScheme cs);
+    void ChangeScheme(void);
 
-    wxBitmap    m_bm_meteo_rewind_pi;
-    wxBitmap    m_bm_meteo_rewind_toggled_pi;
-    wxBitmap    m_bm_meteo_rewind_grey_pi;
+    wxBitmap m_bm_meteo_rewind_pi;
+    wxBitmap m_bm_meteo_rewind_toggled_pi;
+    wxBitmap m_bm_meteo_rewind_grey_pi;
 
-    wxString    m_s_meteo_rewind_pi;
-    wxString    m_s_meteo_rewind_toggled_pi;
-    wxString    m_s_meteo_rewind_grey_pi;
+    wxString m_s_meteo_rewind_pi;
+    wxString m_s_meteo_rewind_toggled_pi;
+    wxString m_s_meteo_rewind_grey_pi;
 
-    bool        m_bUpdateIcons;
+    bool m_bUpdateIcons;
 
 private:
-    wxBitmap    *ScaleIcon( wxBitmap bitmap, double sf );
-    void        CreateSchemeIcons(void);
-    wxBitmap    BuildDimmedToolBitmap(wxBitmap bmp_normal, unsigned char dim_ratio);
+    wxBitmap* ScaleIcon(wxBitmap bitmap, double sf);
+    void CreateSchemeIcons(void);
+    wxBitmap BuildDimmedToolBitmap(wxBitmap bmp_normal, unsigned char dim_ratio);
 
 #ifdef PLUGIN_USE_SVG
-    wxBitmap    LoadSVG( const wxString filename, unsigned int width = -1, unsigned int height = -1 );
-    wxBitmap    ScaleIcon( wxBitmap bitmap, const wxString filename, double sf );
+    wxBitmap LoadSVG(const wxString filename, unsigned int width = -1, unsigned int height = -1);
+    wxBitmap ScaleIcon(wxBitmap bitmap, const wxString filename, double sf);
 #endif
-    wxBitmap    m_bm_day_meteo_rewind_pi;
-    wxBitmap    m_bm_day_meteo_rewind_toggled_pi;
-    wxBitmap    m_bm_day_meteo_rewind_grey_pi;
+    wxBitmap m_bm_day_meteo_rewind_pi;
+    wxBitmap m_bm_day_meteo_rewind_toggled_pi;
+    wxBitmap m_bm_day_meteo_rewind_grey_pi;
 
-    wxBitmap    m_bm_dusk_meteo_rewind_pi;
-    wxBitmap    m_bm_dusk_meteo_rewind_toggled_pi;
-    wxBitmap    m_bm_dusk_meteo_rewind_grey_pi;
+    wxBitmap m_bm_dusk_meteo_rewind_pi;
+    wxBitmap m_bm_dusk_meteo_rewind_toggled_pi;
+    wxBitmap m_bm_dusk_meteo_rewind_grey_pi;
 
-    wxBitmap    m_bm_night_meteo_rewind_pi;
-    wxBitmap    m_bm_night_meteo_rewind_toggled_pi;
-    wxBitmap    m_bm_night_meteo_rewind_grey_pi;
+    wxBitmap m_bm_night_meteo_rewind_pi;
+    wxBitmap m_bm_night_meteo_rewind_toggled_pi;
+    wxBitmap m_bm_night_meteo_rewind_grey_pi;
 
-    double          m_dScaleFactor;
-    PI_ColorScheme  m_ColourScheme;
-    bool            m_failedBitmapLoad;
+    double m_dScaleFactor;
+    PI_ColorScheme m_ColourScheme;
+    bool m_failedBitmapLoad;
 
-    int         m_iDisplayScaleFactor;
-    int         m_iToolScaleFactor;
-    int         m_iImageRefSize;
-
+    int m_iDisplayScaleFactor;
+    int m_iToolScaleFactor;
+    int m_iImageRefSize;
 };
 #endif /* TPICONS_H*/

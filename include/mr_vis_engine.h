@@ -1,13 +1,15 @@
 #ifndef MR_VIS_ENGINE_H
 #define MR_VIS_ENGINE_H
 
-#include "mr_types.h"
-#include "TexFont.h"
-
 #include <optional>
 #include <vector>
+
 #include <wx/bitmap.h>
 #include <wx/gdicmn.h>
+
+#include "TexFont.h"
+
+#include "mr_types.h"
 
 class MrImgEngine;
 class MrModel;
@@ -111,4 +113,4 @@ private:
     TexFontPI m_gl_font;
 };
 
-#endif  // MR_VIS_ENGINE_H
+#endif // MR_VIS_ENGINE_H

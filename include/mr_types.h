@@ -2,16 +2,18 @@
 #define MR_TYPES_H
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
-#include <cmath>
 #include <limits>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include <wx/string.h>
+
+// clang-format off
 
 /* **************************************** */
 /*             Common Types                 */
@@ -20,8 +22,8 @@
 // `Point` - represents a single track point
 struct Point {
 
-    double      lat       = std::numeric_limits<double>::quiet_NaN();
-    double      lon       = std::numeric_limits<double>::quiet_NaN();
+    double lat = std::numeric_limits<double>::quiet_NaN();
+    double lon = std::numeric_limits<double>::quiet_NaN();
 
     std::time_t timestamp = 0;
 

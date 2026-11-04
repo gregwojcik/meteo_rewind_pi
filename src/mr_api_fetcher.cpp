@@ -7,11 +7,12 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+
 #include <nlohmann/json.hpp>
 
 #include "mr_api_fetcher.h"
-#include "mr_utils.h"
 #include "mr_globals.h"
+#include "mr_utils.h"
 
 wxDEFINE_EVENT(EVT_FETCH_READY, wxThreadEvent);
 wxDEFINE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
@@ -24,9 +25,9 @@ static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata
     try {
         static_cast<std::string*>(userdata)->append(ptr, bytes);
         return bytes;
-    } 
+    }
     catch (const std::bad_alloc&) {
-        return 0; 
+        return 0;
     }
 }
 
@@ -46,6 +47,7 @@ static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, c
 /* **************************************** */
 /*              Internal Types              */
 /* **************************************** */
+// clang-format off
 
 enum class MrApiFetcher::ApiEndpoint {
     Basic,
@@ -67,6 +69,8 @@ struct MrApiFetcher::FetchJob {
 
     WeatherData weather;
 };
+
+// clang-format on
 
 struct MrApiFetcher::CurlHandles {
     CURLM* multi = nullptr;
@@ -179,13 +183,13 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
     // log fetch results
     wxLogMessage("MeteoRewind: [NET] Fetch Ended. "
                  "Total: %d, OK: %d, ERR: %d (curl: %d, http: %d, parse: %d, multi: %d)",
-                 out_stats.pt_total,
-                 out_stats.pt_ok,
-                 out_stats.pt_err,
-                 out_stats.f_curl,
-                 out_stats.f_http,
-                 out_stats.f_parse,
-                 out_stats.f_multi);
+        out_stats.pt_total,
+        out_stats.pt_ok,
+        out_stats.pt_err,
+        out_stats.f_curl,
+        out_stats.f_http,
+        out_stats.f_parse,
+        out_stats.f_multi);
 
     const int pt_done = out_stats.pt_ok + out_stats.pt_err;
 
@@ -195,9 +199,9 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
     const bool all_err = all_done && (out_stats.pt_total > 0) && (out_stats.pt_ok == 0);
     const bool partial = all_done && (out_stats.pt_ok > 0) && (out_stats.pt_err > 0);
     const bool only_curl_err = all_err
-                               && (out_stats.f_curl == out_stats.pt_err)
-                               && (out_stats.f_http == 0)
-                               && (out_stats.f_parse == 0);
+                            && (out_stats.f_curl == out_stats.pt_err)
+                            && (out_stats.f_http == 0)
+                            && (out_stats.f_parse == 0);
 
     // determine overall error status from classified and unfinished points
     if (internal_err || out_stats.f_multi) {
@@ -214,8 +218,8 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
     }
     else if (all_err) {
         error = only_curl_err
-            ? FetchError::ERR_CONNECTION
-            : FetchError::ERR_ALL_FAILED;
+                  ? FetchError::ERR_CONNECTION
+                  : FetchError::ERR_ALL_FAILED;
     }
     else {
         error = FetchError::ERR_INTERNAL;
@@ -225,7 +229,7 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
 
     try {
         auto evt = std::make_unique<wxThreadEvent>(EVT_FETCH_COMPLETE);
-        evt->SetPayload(FetchResult{ error, out_stats });
+        evt->SetPayload(FetchResult{error, out_stats});
         wxQueueEvent(owner, evt.release());
     }
     catch (const std::exception& e) {
@@ -254,7 +258,7 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
     // initialize easy handles, configure and link them to job pool
     for (int i = 0; i < FETCH_POOL_SIZE; i++) {
         handles.easy[i] = curl_easy_init();
-        
+
         if (!handles.easy[i]) {
             wxLogMessage("MeteoRewind: [NET] ERROR: FetchWeather: failed to init handle %d", i);
             return false;
@@ -284,9 +288,9 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
             FetchJob& job = job_pool[i];
             CURL* curl = handles.easy[i];
 
-            job          = FetchJob();
+            job = FetchJob();
             job.fraction = static_cast<double>(pt.timestamp % HOUR_SEC) / HOUR_SEC;
-            job.point    = pt;
+            job.point = pt;
 
             if (!StartCurlTransfer(handles.multi, curl, job, ApiEndpoint::Basic, out_stats)) {
                 wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start transfer for point %zu", curr_pt + i);
@@ -601,9 +605,9 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
         const nlohmann::json& hourly = parsed.at("hourly");
 
         switch (api_endpoint) {
-            case ApiEndpoint::Basic:
-            {
+            case ApiEndpoint::Basic: {
                 // parse basic API fields; verify equal series lengths before creating WeatherData values
+                // clang-format off
                 auto temperatures    = GetParsedVectorDouble(hourly, "temperature_2m");
                 auto pressures       = GetParsedVectorDouble(hourly, "pressure_msl");
                 auto cloud_covers    = GetParsedVectorDouble(hourly, "cloud_cover");
@@ -614,6 +618,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 auto wind_gusts      = GetParsedVectorDouble(hourly, "wind_gusts_10m");
                 auto weather_codes   = GetParsedVectorInt(hourly, "weather_code");
                 auto is_days         = GetParsedVectorInt(hourly, "is_day");
+                // clang-format on
 
                 const size_t count = temperatures.size();
 
@@ -634,6 +639,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 // write validated vectors into the output series
                 for (size_t i = 0; i < count; i++) {
                     WeatherData& wd = out_series[i];
+                    // clang-format off
                     wd.temperature_2m     = temperatures[i];
                     wd.pressure_msl       = pressures[i];
                     wd.cloud_cover        = cloud_covers[i];
@@ -644,14 +650,15 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                     wd.wind_gusts_10m     = wind_gusts[i];
                     wd.weather_code       = weather_codes[i];
                     wd.is_day             = is_days[i];
+                    // clang-format on
                 }
 
                 return true;
             }
 
-            case ApiEndpoint::Marine:
-            {
+            case ApiEndpoint::Marine: {
                 // parse marine API fields; verify equal series lengths before creating WeatherData values
+                // clang-format off
                 auto wave_heights             = GetParsedVectorDouble(hourly, "wave_height");
                 auto wave_directions          = GetParsedVectorDouble(hourly, "wave_direction");
                 auto wave_periods             = GetParsedVectorDouble(hourly, "wave_period");
@@ -665,6 +672,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 auto sea_level_heights        = GetParsedVectorDouble(hourly, "sea_level_height_msl");
                 auto ocean_current_velocities = GetParsedVectorDouble(hourly, "ocean_current_velocity");
                 auto ocean_current_directions = GetParsedVectorDouble(hourly, "ocean_current_direction");
+                // clang-format on
 
                 const size_t count = wave_heights.size();
 
@@ -688,6 +696,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 // write validated vectors into the output series
                 for (size_t i = 0; i < count; i++) {
                     WeatherData& wd = out_series[i];
+                    // clang-format off
                     wd.wave_height             = wave_heights[i];
                     wd.wave_direction          = wave_directions[i];
                     wd.wave_period             = wave_periods[i];
@@ -701,6 +710,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                     wd.sea_level_height_msl    = sea_level_heights[i];
                     wd.ocean_current_velocity  = ocean_current_velocities[i];
                     wd.ocean_current_direction = ocean_current_directions[i];
+                    // clang-format on
                 }
 
                 return true;
@@ -720,6 +730,8 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     WeatherData out_data;
     const WeatherData& a = in_series.at(0);
     const WeatherData& b = in_series.at(1);
+
+    // clang-format off
 
     // cumulative parameters - use second value (after point's timestamp)
     out_data.rain     = b.rain;
@@ -760,6 +772,7 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     auto [ocean_current_velocity, ocean_current_dir] = InterpolateVector(a.ocean_current_velocity, a.ocean_current_direction, b.ocean_current_velocity, b.ocean_current_direction, fraction);
     out_data.ocean_current_velocity  = ocean_current_velocity;
     out_data.ocean_current_direction = ocean_current_dir;
+    // clang-format on
 
     return out_data;
 }
@@ -769,6 +782,7 @@ void MrApiFetcher::MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherDa
 {
     switch (api_endpoint) {
 
+            // clang-format off
         case ApiEndpoint::Basic:
             out_data.temperature_2m     = in_data.temperature_2m;
             out_data.pressure_msl       = in_data.pressure_msl;
@@ -797,6 +811,7 @@ void MrApiFetcher::MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherDa
             out_data.ocean_current_velocity  = in_data.ocean_current_velocity;
             out_data.ocean_current_direction = in_data.ocean_current_direction;
             break;
+            // clang-format on
 
         default:
             break;

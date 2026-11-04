@@ -1,13 +1,3 @@
-#include "mr_vis_engine.h"
-
-#include "mr_globals.h"
-#include "mr_img_engine.h"
-#include "mr_model.h"
-#include "mr_settings.h"
-#include "mr_utils.h"
-#include "mr_vis_utils.h"
-#include "ocpn_plugin.h"
-
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -16,12 +6,22 @@
 #include <wx/brush.h>
 #include <wx/colour.h>
 #include <wx/dc.h>
-#include <wx/geometry.h>
 #include <wx/font.h>
+#include <wx/geometry.h>
 #include <wx/graphics.h>
 #include <wx/pen.h>
 #include <wx/settings.h>
 #include <wx/string.h>
+
+#include "ocpn_plugin.h"
+
+#include "mr_globals.h"
+#include "mr_img_engine.h"
+#include "mr_model.h"
+#include "mr_settings.h"
+#include "mr_utils.h"
+#include "mr_vis_engine.h"
+#include "mr_vis_utils.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -73,23 +73,23 @@ constexpr int VIS_FALLBACK_ARROW_WIDTH = 24;
 
 std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
 {
-    PointIndex first = { 0, 0 };
-    PointIndex last = { 0, track.segments[0].points.size() - 1 };
+    PointIndex first = {0, 0};
+    PointIndex last = {0, track.segments[0].points.size() - 1};
 
     // compare only sorted segment endpoints to find the global time range
     for (size_t segment_idx = 1; segment_idx < track.segments.size(); segment_idx++) {
         const auto& segment = track.segments[segment_idx];
 
         if (segment.points.front().timestamp < track.segments[first.segment_idx].points.front().timestamp) {
-            first = { segment_idx, 0 };
+            first = {segment_idx, 0};
         }
 
         if (segment.points.back().timestamp > track.segments[last.segment_idx].points.back().timestamp) {
-            last = { segment_idx, segment.points.size() - 1 };
+            last = {segment_idx, segment.points.size() - 1};
         }
     }
 
-    return { first, last };
+    return {first, last};
 }
 
 void DrawTrackMarkersGL(const Track& track, const VisData& vis_data, GLfloat track_width)
@@ -198,8 +198,7 @@ std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, VectorParam p
     return {
         wxPoint2DDouble(center_x + (dir_x * half_length), center_y + (dir_y * half_length)),
         wxPoint2DDouble(base_x + side_x, base_y + side_y),
-        wxPoint2DDouble(base_x - side_x, base_y - side_y)
-    };
+        wxPoint2DDouble(base_x - side_x, base_y - side_y)};
 }
 
 /* Returns the four corners of a texture to draw on screen.
@@ -242,8 +241,7 @@ std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double trac
         wxPoint2DDouble(-half_size, -half_size),
         wxPoint2DDouble(half_size, -half_size),
         wxPoint2DDouble(half_size, half_size),
-        wxPoint2DDouble(-half_size, half_size)
-    };
+        wxPoint2DDouble(-half_size, half_size)};
 
     std::array<wxPoint2DDouble, 4> rotated;
     for (size_t i = 0; i < corners.size(); i++) {
@@ -283,8 +281,8 @@ void DrawTextureGL(unsigned int texture, const std::array<wxPoint2DDouble, 4>& c
 
 void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
 {
-    GLfloat line_range[2] = { 1.0, 1.0 };
-    GLfloat point_range[2] = { 1.0, 1.0 };
+    GLfloat line_range[2] = {1.0, 1.0};
+    GLfloat point_range[2] = {1.0, 1.0};
 
     // get the maximum supported line and point widths from OpenGL
     glGetFloatv(GL_SMOOTH_LINE_WIDTH_RANGE, line_range);
@@ -494,11 +492,11 @@ void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const W
 */
 void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params)
 {
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
     const double nan = std::numeric_limits<double>::quiet_NaN();
 
-    m_vis_data.scalar_min_vals = { nan, nan };
-    m_vis_data.scalar_max_vals = { nan, nan };
+    m_vis_data.scalar_min_vals = {nan, nan};
+    m_vis_data.scalar_max_vals = {nan, nan};
 
     size_t sampled_pos = 0;
 
@@ -514,7 +512,7 @@ void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, 
         const size_t sampled_end = sampled_pos;
 
         for (auto& pt : vis.points) {
-            pt.scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+            pt.scalar_colors = {VisColor{255, 255, 255, 255}, VisColor{255, 255, 255, 255}};
         }
 
         for (auto& ranges : vis.scalar_ranges) {
@@ -580,12 +578,12 @@ void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, 
             for (size_t i = 1; i < edge_has_data.size(); i++) {
                 if (edge_has_data[i] == has_data) continue;
 
-                vis.scalar_ranges[scalar_idx].push_back({ first_idx, i, has_data });
+                vis.scalar_ranges[scalar_idx].push_back({first_idx, i, has_data});
                 first_idx = i;
                 has_data = edge_has_data[i];
             }
 
-            vis.scalar_ranges[scalar_idx].push_back({ first_idx, pts.size() - 1, has_data });
+            vis.scalar_ranges[scalar_idx].push_back({first_idx, pts.size() - 1, has_data});
         }
     }
 
@@ -691,10 +689,9 @@ void MrVisEngine::PrepareSymbolData(const Track& track, const Weather& weather, 
 */
 void MrVisEngine::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
-    const bool needs_normals =
-        (params.GetScalarCount() == 2)
-        || (params.GetVectorCount() == 1)
-        || (params.GetSymbolCount() == 1);
+    const bool needs_normals = (params.GetScalarCount() == 2)
+                            || (params.GetVectorCount() == 1)
+                            || (params.GetSymbolCount() == 1);
 
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
@@ -789,14 +786,12 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
 
             if (hide_selection) continue;
 
-            const bool has_vector_data =
-                (use_vector)
-                && (pt.vector_icon_idx >= 0)
-                && (std::isfinite(pt.vector_dir));
+            const bool has_vector_data = (use_vector)
+                                      && (pt.vector_icon_idx >= 0)
+                                      && (std::isfinite(pt.vector_dir));
 
-            const bool has_symbol_data =
-                (use_symbol)
-                && (pt.symbol_icon_idx >= 0);
+            const bool has_symbol_data = (use_symbol)
+                                      && (pt.symbol_icon_idx >= 0);
 
             if ((!has_vector_data) && (!has_symbol_data)) continue;
 
@@ -850,7 +845,6 @@ void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, f
         }
 
         glEnd();
-
     }
 
     glPointSize(gl_vis_width);
@@ -884,7 +878,6 @@ void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& 
             const wxPoint p1(static_cast<int>(std::lround(vis_p1.x)), static_cast<int>(std::lround(vis_p1.y)));
             dc.DrawLine(p0, p1);
         }
-
     }
 
     for (const auto& index : track.sampled_points) {
@@ -1265,8 +1258,7 @@ void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double tra
             const wxPoint draw_pts[] = {
                 wxPoint(static_cast<int>(std::lround(arrow[0].m_x)), static_cast<int>(std::lround(arrow[0].m_y))),
                 wxPoint(static_cast<int>(std::lround(arrow[1].m_x)), static_cast<int>(std::lround(arrow[1].m_y))),
-                wxPoint(static_cast<int>(std::lround(arrow[2].m_x)), static_cast<int>(std::lround(arrow[2].m_y)))
-            };
+                wxPoint(static_cast<int>(std::lround(arrow[2].m_x)), static_cast<int>(std::lround(arrow[2].m_y)))};
 
             dc.DrawPolygon(3, draw_pts);
         }
@@ -1511,7 +1503,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
     /* Vis Mode */
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
     const size_t scalar_count = params.GetScalarCount();
     const size_t vector_count = params.GetVectorCount();
     const size_t symbol_count = params.GetSymbolCount();
@@ -1586,7 +1578,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
     const auto& params = m_model.GetVisParams();
 
     /* Vis Mode */
-    const std::array<ScalarParam, 2> scalars = { params.scalar1, params.scalar2 };
+    const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
     const size_t scalar_count = params.GetScalarCount();
     const size_t vector_count = params.GetVectorCount();
     const size_t symbol_count = params.GetSymbolCount();
@@ -1604,10 +1596,9 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
     double scalar_offset = 0.0;
 
     // get symbol offset based on full rendered track width
-    double track_half_width =
-        (scalar_count > 0)
-            ? (static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0)
-            : (static_cast<double>(vis_width) / 2.0);
+    double track_half_width = (scalar_count > 0)
+                                ? (static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0)
+                                : (static_cast<double>(vis_width) / 2.0);
 
     // draw track endpoints below all layers
     int track_marker_width = vis_width;

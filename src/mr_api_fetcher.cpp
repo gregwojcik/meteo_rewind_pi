@@ -46,6 +46,7 @@ static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, c
 /* **************************************** */
 /*              Internal Types              */
 /* **************************************** */
+// clang-format off
 
 enum class MrApiFetcher::ApiEndpoint {
     Basic,
@@ -67,6 +68,8 @@ struct MrApiFetcher::FetchJob {
 
     WeatherData weather;
 };
+
+// clang-format on
 
 struct MrApiFetcher::CurlHandles {
     CURLM* multi = nullptr;
@@ -284,9 +287,9 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
             FetchJob& job = job_pool[i];
             CURL* curl = handles.easy[i];
 
-            job          = FetchJob();
+            job = FetchJob();
             job.fraction = static_cast<double>(pt.timestamp % HOUR_SEC) / HOUR_SEC;
-            job.point    = pt;
+            job.point = pt;
 
             if (!StartCurlTransfer(handles.multi, curl, job, ApiEndpoint::Basic, out_stats)) {
                 wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start transfer for point %zu", curr_pt + i);
@@ -604,6 +607,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
             case ApiEndpoint::Basic:
             {
                 // parse basic API fields; verify equal series lengths before creating WeatherData values
+                // clang-format off
                 auto temperatures    = GetParsedVectorDouble(hourly, "temperature_2m");
                 auto pressures       = GetParsedVectorDouble(hourly, "pressure_msl");
                 auto cloud_covers    = GetParsedVectorDouble(hourly, "cloud_cover");
@@ -614,6 +618,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 auto wind_gusts      = GetParsedVectorDouble(hourly, "wind_gusts_10m");
                 auto weather_codes   = GetParsedVectorInt(hourly, "weather_code");
                 auto is_days         = GetParsedVectorInt(hourly, "is_day");
+                // clang-format on
 
                 const size_t count = temperatures.size();
 
@@ -634,6 +639,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 // write validated vectors into the output series
                 for (size_t i = 0; i < count; i++) {
                     WeatherData& wd = out_series[i];
+                    // clang-format off
                     wd.temperature_2m     = temperatures[i];
                     wd.pressure_msl       = pressures[i];
                     wd.cloud_cover        = cloud_covers[i];
@@ -644,6 +650,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                     wd.wind_gusts_10m     = wind_gusts[i];
                     wd.weather_code       = weather_codes[i];
                     wd.is_day             = is_days[i];
+                    // clang-format on
                 }
 
                 return true;
@@ -652,6 +659,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
             case ApiEndpoint::Marine:
             {
                 // parse marine API fields; verify equal series lengths before creating WeatherData values
+                // clang-format off
                 auto wave_heights             = GetParsedVectorDouble(hourly, "wave_height");
                 auto wave_directions          = GetParsedVectorDouble(hourly, "wave_direction");
                 auto wave_periods             = GetParsedVectorDouble(hourly, "wave_period");
@@ -665,6 +673,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 auto sea_level_heights        = GetParsedVectorDouble(hourly, "sea_level_height_msl");
                 auto ocean_current_velocities = GetParsedVectorDouble(hourly, "ocean_current_velocity");
                 auto ocean_current_directions = GetParsedVectorDouble(hourly, "ocean_current_direction");
+                // clang-format on
 
                 const size_t count = wave_heights.size();
 
@@ -688,6 +697,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 // write validated vectors into the output series
                 for (size_t i = 0; i < count; i++) {
                     WeatherData& wd = out_series[i];
+                    // clang-format off
                     wd.wave_height             = wave_heights[i];
                     wd.wave_direction          = wave_directions[i];
                     wd.wave_period             = wave_periods[i];
@@ -701,6 +711,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                     wd.sea_level_height_msl    = sea_level_heights[i];
                     wd.ocean_current_velocity  = ocean_current_velocities[i];
                     wd.ocean_current_direction = ocean_current_directions[i];
+                    // clang-format on
                 }
 
                 return true;
@@ -720,6 +731,8 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     WeatherData out_data;
     const WeatherData& a = in_series.at(0);
     const WeatherData& b = in_series.at(1);
+
+    // clang-format off
 
     // cumulative parameters - use second value (after point's timestamp)
     out_data.rain     = b.rain;
@@ -760,6 +773,7 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
     auto [ocean_current_velocity, ocean_current_dir] = InterpolateVector(a.ocean_current_velocity, a.ocean_current_direction, b.ocean_current_velocity, b.ocean_current_direction, fraction);
     out_data.ocean_current_velocity  = ocean_current_velocity;
     out_data.ocean_current_direction = ocean_current_dir;
+    // clang-format on
 
     return out_data;
 }
@@ -769,6 +783,7 @@ void MrApiFetcher::MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherDa
 {
     switch (api_endpoint) {
 
+        // clang-format off
         case ApiEndpoint::Basic:
             out_data.temperature_2m     = in_data.temperature_2m;
             out_data.pressure_msl       = in_data.pressure_msl;
@@ -797,6 +812,7 @@ void MrApiFetcher::MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherDa
             out_data.ocean_current_velocity  = in_data.ocean_current_velocity;
             out_data.ocean_current_direction = in_data.ocean_current_direction;
             break;
+        // clang-format on
 
         default:
             break;

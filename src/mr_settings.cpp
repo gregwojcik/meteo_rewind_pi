@@ -194,6 +194,7 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
 void MrSettings::SetUnitPreset(UnitPreset preset)
 {
     switch (preset) {
+        // clang-format off
         case UnitPreset::Nautical:
             m_temp_unit   = TempUnit::CELSIUS;
             m_speed_unit  = SpeedUnit::KT;
@@ -223,6 +224,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
             m_snow_unit   = SnowUnit::INCH;
             m_press_unit  = PressUnit::INHG;
             break;
+        // clang-format on
 
         case UnitPreset::Custom:
             return;

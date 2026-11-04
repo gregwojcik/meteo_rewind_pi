@@ -56,8 +56,8 @@ private:
     std::thread m_worker;
 
     /* Flags */
-    std::atomic<bool> m_is_fetching  = false;
-    std::atomic<bool> m_cancel_req   = false;
+    std::atomic<bool> m_is_fetching = false;
+    std::atomic<bool> m_cancel_req = false;
     std::atomic<bool> m_shutdown_req = false;
 
     // Absolute CA bundle path used by OpenSSL-backed Windows libcurl

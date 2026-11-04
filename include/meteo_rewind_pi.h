@@ -243,24 +243,28 @@ private:
     void PointFetched(wxThreadEvent& event);   // Handles actions after single point is fetched; updates model with fetched weather data
     void FetchCompleted(wxThreadEvent& event); // Handles actions after fetch is completed
 
+    // clang-format off
+
     // Plugin's current user settings; manages configurable parameters; saves and loads config to/from file
-    MrSettings       m_settings;
+    MrSettings m_settings;
 
     // Plugin's main data model; contains track, files, and stats; exposes set/get methods for controller and view
-    MrModel          m_model;
+    MrModel m_model;
 
-    MrFileParser     m_file_parser;
-    MrApiFetcher     m_api_fetcher;
-    wxEvtHandler*    m_worker_handler = nullptr;
+    MrFileParser  m_file_parser;
+    MrApiFetcher  m_api_fetcher;
+    wxEvtHandler* m_worker_handler = nullptr;
 
-    wxTimer          m_zoom_timer;
-    wxTimer          m_process_timer;
+    wxTimer m_zoom_timer;
+    wxTimer m_process_timer;
 
-    MrImgEngine      m_img_engine;
-    MrVisEngine      m_vis_engine{m_model, m_img_engine, m_settings};
+    MrImgEngine m_img_engine;
+    MrVisEngine m_vis_engine{m_model, m_img_engine, m_settings};
 
-    double  m_cursor_lat;
-    double  m_cursor_lon;
+    double m_cursor_lat;
+    double m_cursor_lon;
+
+    // clang-format on
 };
 
 #endif  // METEO_REWINDPI_H

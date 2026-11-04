@@ -81,6 +81,8 @@ public:
 private:
     bool IsSameUnitSet(const MrSettings& other) const;
 
+    // clang-format off
+
     // Units; defaults to "Nautical" preset
     TempUnit   m_temp_unit   = TempUnit::CELSIUS;
     SpeedUnit  m_speed_unit  = SpeedUnit::KT;
@@ -94,9 +96,11 @@ private:
     bool m_open_vis_after_fetch = false;
 
     // Time
-    int m_manual_utc_offset = 0;
-    int m_auto_utc_offset = 0; // runtime-only
+    int  m_manual_utc_offset = 0;
+    int  m_auto_utc_offset = 0; // runtime-only
     bool m_use_auto_utc_offset = false;
+
+    // clang-format on
 };
 
 #endif // MR_SETTINGS_H

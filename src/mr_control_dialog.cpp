@@ -1460,6 +1460,7 @@ void MrControlDialog::UpdateTrackSummary()
     const wxString time_max = wxString::FromUTF8(FormatTimestamp(range_max, "%d.%m.%Y %H:%M", m_settings.GetUtcOffset()).c_str());
     const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());
 
+    // clang-format off
     m_txt_track_summary->SetLabel(wxString::Format(
         wxT("Files: %d / %d checked - (%d points)\n")
         wxT("Time range (%s): %s - %s\n")
@@ -1468,6 +1469,7 @@ void MrControlDialog::UpdateTrackSummary()
         offset, time_min, time_max,
         days, hours, minutes
     ));
+    // clang-format on
 }
 
 void MrControlDialog::UpdateWeatherStatus()

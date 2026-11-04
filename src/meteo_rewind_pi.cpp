@@ -209,15 +209,17 @@ int meteo_rewind_pi::Init(void)
         meteo_rewind_POSITION, 0, this);
 #endif
 
+    // clang-format off
     return (
-        //WANTS_CURSOR_LATLON            |
-        WANTS_TOOLBAR_CALLBACK           |
-        INSTALLS_TOOLBAR_TOOL            |
-        //WANTS_LATE_INIT                |
-        WANTS_MOUSE_EVENTS               |
-        WANTS_OPENGL_OVERLAY_CALLBACK    |
+        //WANTS_CURSOR_LATLON         |
+        WANTS_TOOLBAR_CALLBACK        |
+        INSTALLS_TOOLBAR_TOOL         |
+        //WANTS_LATE_INIT             |
+        WANTS_MOUSE_EVENTS            |
+        WANTS_OPENGL_OVERLAY_CALLBACK |
         WANTS_OVERLAY_CALLBACK
     );
+    // clang-format on
 }
 
 void meteo_rewind_pi::LateInit(void)

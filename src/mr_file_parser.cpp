@@ -40,6 +40,7 @@ struct WeatherIntField {
 static constexpr const char* METEO_REWIND_REPO = "https://github.com/gregwojcik/meteo_rewind_pi";
 static constexpr const char* METEO_REWIND_GPX_SCHEMA = "https://github.com/gregwojcik/meteo_rewind_pi/blob/main/docs/gpx_schemas/v1";
 
+// clang-format off
 static constexpr WeatherDoubleField WEATHER_DOUBLE_FIELDS[] = {
     { "temperature_2m",          "°C",  &WeatherData::temperature_2m },
     { "pressure_msl",            "hPa", &WeatherData::pressure_msl },
@@ -68,6 +69,7 @@ static constexpr WeatherIntField WEATHER_INT_FIELDS[] = {
     { "weather_code", "WMO", &WeatherData::weather_code },
     { "is_day",       "0/1", &WeatherData::is_day }
 };
+// clang-format on
 
 MrFileParser::MrFileParser()
 {
@@ -242,14 +244,14 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
                 out_entry.stats.pt_raw++;
 
                 // <lat> / <lon> & skip invalid points
-                if (trkpt->QueryDoubleAttribute("lat", &point.lat) != tinyxml2::XML_SUCCESS ||
-                    trkpt->QueryDoubleAttribute("lon", &point.lon) != tinyxml2::XML_SUCCESS) {
+                if (trkpt->QueryDoubleAttribute("lat", &point.lat) != tinyxml2::XML_SUCCESS
+                    || trkpt->QueryDoubleAttribute("lon", &point.lon) != tinyxml2::XML_SUCCESS) {
                     continue;
                 }
 
-                if (!std::isfinite(point.lat) || !std::isfinite(point.lon) ||
-                    point.lat < -90.0  || point.lat > 90.0 ||
-                    point.lon < -180.0 || point.lon > 180.0) {
+                if (!std::isfinite(point.lat) || !std::isfinite(point.lon)
+                    || point.lat < -90.0 || point.lat > 90.0
+                    || point.lon < -180.0 || point.lon > 180.0) {
                     continue;
                 }
 

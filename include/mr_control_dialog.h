@@ -80,6 +80,7 @@ private:
     /* **************************************** */
     /*              UI Components               */
     /* **************************************** */
+    // clang-format off
 
     wxNotebook* m_notebook;
 
@@ -109,31 +110,33 @@ private:
     // Page 3 - Export
     wxRadioButton* m_radbtn_exp_prc_mode;
     wxRadioButton* m_radbtn_exp_src_mode;
-    wxCheckBox* m_chk_exp_name;
-    wxTextCtrl* m_txt_exp_name;
-    wxCheckBox* m_chk_exp_weather;
-    wxStaticText* m_txt_exp_status;
-    wxStaticText* m_txt_exp_tracks;
-    wxStaticText* m_txt_exp_segments;
-    wxStaticText* m_txt_exp_points;
-    wxStaticText* m_txt_exp_time_start;
-    wxStaticText* m_txt_exp_time_end;
-    wxStaticText* m_txt_exp_weather_points;
-    wxButton*   m_btn_export;
+    wxCheckBox*    m_chk_exp_name;
+    wxTextCtrl*    m_txt_exp_name;
+    wxCheckBox*    m_chk_exp_weather;
+    wxStaticText*  m_txt_exp_status;
+    wxStaticText*  m_txt_exp_tracks;
+    wxStaticText*  m_txt_exp_segments;
+    wxStaticText*  m_txt_exp_points;
+    wxStaticText*  m_txt_exp_time_start;
+    wxStaticText*  m_txt_exp_time_end;
+    wxStaticText*  m_txt_exp_weather_points;
+    wxButton*      m_btn_export;
 
     // Page 4 - Settings
-    wxChoice* m_choice_unit_preset;
-    wxChoice* m_choice_temp_unit;
-    wxChoice* m_choice_speed_unit;
-    wxChoice* m_choice_dist_unit;
-    wxChoice* m_choice_height_unit;
-    wxChoice* m_choice_rain_unit;
-    wxChoice* m_choice_snow_unit;
-    wxChoice* m_choice_press_unit;
-    wxChoice* m_choice_manual_utc_offset;
+    wxChoice*   m_choice_unit_preset;
+    wxChoice*   m_choice_temp_unit;
+    wxChoice*   m_choice_speed_unit;
+    wxChoice*   m_choice_dist_unit;
+    wxChoice*   m_choice_height_unit;
+    wxChoice*   m_choice_rain_unit;
+    wxChoice*   m_choice_snow_unit;
+    wxChoice*   m_choice_press_unit;
+    wxChoice*   m_choice_manual_utc_offset;
     wxCheckBox* m_chk_auto_utc_offset;
     wxCheckBox* m_chk_open_vis_after_fetch;
-    wxButton* m_btn_info;
+    wxButton*   m_btn_info;
+
+    // clang-format on
 
     /* **************************************** */
     /*                 UI State                 */

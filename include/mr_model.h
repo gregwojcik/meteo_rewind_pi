@@ -65,6 +65,8 @@ public:
     void SetVisParams(const VisParams& params) { m_vis_params = params; }
 
 private:
+    // clang-format off
+
     // Main data structures for the plugin
     Track   m_track;
     Files   m_files;
@@ -82,6 +84,8 @@ private:
 
     // Visualization parameters
     VisParams m_vis_params;
+
+    // clang-format on
 };
 
 #endif  // MR_MODEL_H

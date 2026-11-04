@@ -1,6 +1,6 @@
 /****************************************************************************
  * Project:  MeteoRewind - OpenCPN plugin                                   *
- * Purpose:  Toolbar icons (Frontend2 template, unmodified)                 *
+ * Purpose:  Toolbar icons (Frontend2 template)                             *
  * Author:   Jon Gough                                                      *
  ****************************************************************************
  * Copyright (C) 2010 by David S. Register                                  *

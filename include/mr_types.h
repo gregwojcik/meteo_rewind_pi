@@ -1,3 +1,4 @@
+// clang-format off
 #ifndef MR_TYPES_H
 #define MR_TYPES_H
 

@@ -18,6 +18,7 @@ namespace {
 /*                Gradients                 */
 /* **************************************** */
 
+// clang-format off
 constexpr VisGradient TEMPERATURE_GRADIENT[] = {
     { -70.0,  { 115,  70, 105, 255 } },
     { -55.0,  { 202, 172, 195, 255 } },
@@ -163,6 +164,7 @@ constexpr VisGradient SEA_LEVEL_HEIGHT_GRADIENT[] = {
     {  1.5, { 209, 111,  64, 255 } },
     {  3.0, { 148,  45,  52, 255 } },
 };
+// clang-format on
 
 std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
 {

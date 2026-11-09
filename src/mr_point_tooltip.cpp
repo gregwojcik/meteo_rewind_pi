@@ -140,7 +140,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params
 
     // add scalars to content
     for (const auto scalar : scalars) {
-        if (scalar == ScalarParam::None) continue;
+        if (scalar == ScalarParam::NONE) continue;
 
         if (params_changed) {
             m_labels[row_idx]->SetLabel(GetScalarLabel(scalar));
@@ -160,7 +160,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params
     }
 
     // add vector to content
-    if (params.vector != VectorParam::None) {
+    if (params.vector != VectorParam::NONE) {
 
         if (params_changed) {
             m_labels[row_idx]->SetLabel(GetVectorLabel(params.vector));

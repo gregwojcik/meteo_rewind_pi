@@ -199,49 +199,49 @@ VisColor InterpolateGradient(const VisGradient* gradient, std::size_t steps, dou
 const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
 {
     switch (param) {
-        case ScalarParam::Temperature:
-        case ScalarParam::SeaSurfaceTemperature:
+        case ScalarParam::TEMPERATURE:
+        case ScalarParam::SEA_SURFACE_TEMPERATURE:
             out_steps = std::size(TEMPERATURE_GRADIENT);
             return TEMPERATURE_GRADIENT;
 
-        case ScalarParam::WindSpeed:
-        case ScalarParam::WindGusts:
+        case ScalarParam::WIND_SPEED:
+        case ScalarParam::WIND_GUSTS:
             out_steps = std::size(WIND_GRADIENT);
             return WIND_GRADIENT;
 
-        case ScalarParam::SeaLevelPressure:
+        case ScalarParam::SEA_LEVEL_PRESSURE:
             out_steps = std::size(PRESSURE_GRADIENT);
             return PRESSURE_GRADIENT;
 
-        case ScalarParam::CloudCover:
+        case ScalarParam::CLOUD_COVER:
             out_steps = std::size(CLOUD_COVER_GRADIENT);
             return CLOUD_COVER_GRADIENT;
 
-        case ScalarParam::Rain:
+        case ScalarParam::RAIN:
             out_steps = std::size(RAIN_GRADIENT);
             return RAIN_GRADIENT;
 
-        case ScalarParam::Snowfall:
+        case ScalarParam::SNOWFALL:
             out_steps = std::size(SNOWFALL_GRADIENT);
             return SNOWFALL_GRADIENT;
 
-        case ScalarParam::WaveHeight:
-        case ScalarParam::WindWaveHeight:
-        case ScalarParam::SwellWaveHeight:
+        case ScalarParam::WAVE_HEIGHT:
+        case ScalarParam::WIND_WAVE_HEIGHT:
+        case ScalarParam::SWELL_WAVE_HEIGHT:
             out_steps = std::size(WAVE_HEIGHT_GRADIENT);
             return WAVE_HEIGHT_GRADIENT;
 
-        case ScalarParam::WavePeriod:
-        case ScalarParam::WindWavePeriod:
-        case ScalarParam::SwellWavePeriod:
+        case ScalarParam::WAVE_PERIOD:
+        case ScalarParam::WIND_WAVE_PERIOD:
+        case ScalarParam::SWELL_WAVE_PERIOD:
             out_steps = std::size(WAVE_PERIOD_GRADIENT);
             return WAVE_PERIOD_GRADIENT;
 
-        case ScalarParam::SeaLevelHeightMSL:
+        case ScalarParam::SEA_LEVEL_HEIGHT_MSL:
             out_steps = std::size(SEA_LEVEL_HEIGHT_GRADIENT);
             return SEA_LEVEL_HEIGHT_GRADIENT;
 
-        case ScalarParam::OceanCurrentVelocity:
+        case ScalarParam::OCEAN_CURRENT_VELOCITY:
             out_steps = std::size(OCEAN_CURRENT_GRADIENT);
             return OCEAN_CURRENT_GRADIENT;
 
@@ -283,67 +283,67 @@ VisColor GetFetchProgressColor(bool has_weather)
 bool TryGetScalarValue(const WeatherData& data, ScalarParam param, double& out_val)
 {
     switch (param) {
-        case ScalarParam::Temperature:
+        case ScalarParam::TEMPERATURE:
             out_val = data.temperature_2m;
             break;
 
-        case ScalarParam::WindSpeed:
+        case ScalarParam::WIND_SPEED:
             out_val = data.wind_speed_10m;
             break;
 
-        case ScalarParam::WindGusts:
+        case ScalarParam::WIND_GUSTS:
             out_val = data.wind_gusts_10m;
             break;
 
-        case ScalarParam::SeaLevelPressure:
+        case ScalarParam::SEA_LEVEL_PRESSURE:
             out_val = data.pressure_msl;
             break;
 
-        case ScalarParam::CloudCover:
+        case ScalarParam::CLOUD_COVER:
             out_val = data.cloud_cover;
             break;
 
-        case ScalarParam::Rain:
+        case ScalarParam::RAIN:
             out_val = data.rain;
             break;
 
-        case ScalarParam::Snowfall:
+        case ScalarParam::SNOWFALL:
             out_val = data.snowfall;
             break;
 
-        case ScalarParam::WaveHeight:
+        case ScalarParam::WAVE_HEIGHT:
             out_val = data.wave_height;
             break;
 
-        case ScalarParam::WavePeriod:
+        case ScalarParam::WAVE_PERIOD:
             out_val = data.wave_period;
             break;
 
-        case ScalarParam::WindWaveHeight:
+        case ScalarParam::WIND_WAVE_HEIGHT:
             out_val = data.wind_wave_height;
             break;
 
-        case ScalarParam::WindWavePeriod:
+        case ScalarParam::WIND_WAVE_PERIOD:
             out_val = data.wind_wave_period;
             break;
 
-        case ScalarParam::SwellWaveHeight:
+        case ScalarParam::SWELL_WAVE_HEIGHT:
             out_val = data.swell_wave_height;
             break;
 
-        case ScalarParam::SwellWavePeriod:
+        case ScalarParam::SWELL_WAVE_PERIOD:
             out_val = data.swell_wave_period;
             break;
 
-        case ScalarParam::SeaSurfaceTemperature:
+        case ScalarParam::SEA_SURFACE_TEMPERATURE:
             out_val = data.sea_surface_temperature;
             break;
 
-        case ScalarParam::SeaLevelHeightMSL:
+        case ScalarParam::SEA_LEVEL_HEIGHT_MSL:
             out_val = data.sea_level_height_msl;
             break;
 
-        case ScalarParam::OceanCurrentVelocity:
+        case ScalarParam::OCEAN_CURRENT_VELOCITY:
             out_val = data.ocean_current_velocity;
             break;
 
@@ -357,27 +357,27 @@ bool TryGetScalarValue(const WeatherData& data, ScalarParam param, double& out_v
 bool TryGetVectorValue(const WeatherData& data, VectorParam param, double& out_val, double& out_dir)
 {
     switch (param) {
-        case VectorParam::Wind:
+        case VectorParam::WIND:
             out_val = data.wind_speed_10m;
             out_dir = data.wind_direction_10m;
             break;
 
-        case VectorParam::Wave:
+        case VectorParam::WAVE:
             out_val = data.wave_height;
             out_dir = data.wave_direction;
             break;
 
-        case VectorParam::WindWave:
+        case VectorParam::WIND_WAVE:
             out_val = data.wind_wave_height;
             out_dir = data.wind_wave_direction;
             break;
 
-        case VectorParam::Swell:
+        case VectorParam::SWELL:
             out_val = data.swell_wave_height;
             out_dir = data.swell_wave_direction;
             break;
 
-        case VectorParam::OceanCurrent:
+        case VectorParam::OCEAN_CURRENT:
             out_val = data.ocean_current_velocity;
             out_dir = data.ocean_current_direction;
             break;
@@ -392,28 +392,28 @@ bool TryGetVectorValue(const WeatherData& data, VectorParam param, double& out_v
 double ConvertScalarValue(ScalarParam param, double value, const MrSettings& settings)
 {
     switch (param) {
-        case ScalarParam::Temperature:
-        case ScalarParam::SeaSurfaceTemperature:
+        case ScalarParam::TEMPERATURE:
+        case ScalarParam::SEA_SURFACE_TEMPERATURE:
             return ConvertTempUnit(value, TempUnit::CELSIUS, settings.GetTempUnit());
 
-        case ScalarParam::WindSpeed:
-        case ScalarParam::WindGusts:
-        case ScalarParam::OceanCurrentVelocity:
+        case ScalarParam::WIND_SPEED:
+        case ScalarParam::WIND_GUSTS:
+        case ScalarParam::OCEAN_CURRENT_VELOCITY:
             return ConvertSpeedUnit(value, SpeedUnit::KT, settings.GetSpeedUnit());
 
-        case ScalarParam::SeaLevelPressure:
+        case ScalarParam::SEA_LEVEL_PRESSURE:
             return ConvertPressUnit(value, PressUnit::HPA, settings.GetPressUnit());
 
-        case ScalarParam::Rain:
+        case ScalarParam::RAIN:
             return ConvertRainUnit(value, RainUnit::MM, settings.GetRainUnit());
 
-        case ScalarParam::Snowfall:
+        case ScalarParam::SNOWFALL:
             return ConvertSnowUnit(value, SnowUnit::CM, settings.GetSnowUnit());
 
-        case ScalarParam::WaveHeight:
-        case ScalarParam::WindWaveHeight:
-        case ScalarParam::SwellWaveHeight:
-        case ScalarParam::SeaLevelHeightMSL:
+        case ScalarParam::WAVE_HEIGHT:
+        case ScalarParam::WIND_WAVE_HEIGHT:
+        case ScalarParam::SWELL_WAVE_HEIGHT:
+        case ScalarParam::SEA_LEVEL_HEIGHT_MSL:
             return ConvertHeightUnit(value, HeightUnit::M, settings.GetHeightUnit());
 
         default:
@@ -424,13 +424,13 @@ double ConvertScalarValue(ScalarParam param, double value, const MrSettings& set
 double ConvertVectorValue(VectorParam param, double value, const MrSettings& settings)
 {
     switch (param) {
-        case VectorParam::Wind:
-        case VectorParam::OceanCurrent:
+        case VectorParam::WIND:
+        case VectorParam::OCEAN_CURRENT:
             return ConvertSpeedUnit(value, SpeedUnit::KT, settings.GetSpeedUnit());
 
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
             return ConvertHeightUnit(value, HeightUnit::M, settings.GetHeightUnit());
 
         default:
@@ -459,13 +459,13 @@ wxString GetVectorLabel(VectorParam param)
 wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings)
 {
     switch (param) {
-        case VectorParam::Wind:
-        case VectorParam::OceanCurrent:
+        case VectorParam::WIND:
+        case VectorParam::OCEAN_CURRENT:
             return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
 
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
             return GetUnitLabel(settings.GetHeightUnit(), HEIGHT_UNITS);
 
         default:
@@ -476,36 +476,36 @@ wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings)
 wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
 {
     switch (param) {
-        case ScalarParam::Temperature:
-        case ScalarParam::SeaSurfaceTemperature:
+        case ScalarParam::TEMPERATURE:
+        case ScalarParam::SEA_SURFACE_TEMPERATURE:
             return GetUnitLabel(settings.GetTempUnit(), TEMP_UNITS);
 
-        case ScalarParam::WindSpeed:
-        case ScalarParam::WindGusts:
-        case ScalarParam::OceanCurrentVelocity:
+        case ScalarParam::WIND_SPEED:
+        case ScalarParam::WIND_GUSTS:
+        case ScalarParam::OCEAN_CURRENT_VELOCITY:
             return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
 
-        case ScalarParam::SeaLevelPressure:
+        case ScalarParam::SEA_LEVEL_PRESSURE:
             return GetUnitLabel(settings.GetPressUnit(), PRESS_UNITS);
 
-        case ScalarParam::CloudCover:
+        case ScalarParam::CLOUD_COVER:
             return wxT("%");
 
-        case ScalarParam::Rain:
+        case ScalarParam::RAIN:
             return GetUnitLabel(settings.GetRainUnit(), RAIN_UNITS);
 
-        case ScalarParam::Snowfall:
+        case ScalarParam::SNOWFALL:
             return GetUnitLabel(settings.GetSnowUnit(), SNOW_UNITS);
 
-        case ScalarParam::WaveHeight:
-        case ScalarParam::WindWaveHeight:
-        case ScalarParam::SwellWaveHeight:
-        case ScalarParam::SeaLevelHeightMSL:
+        case ScalarParam::WAVE_HEIGHT:
+        case ScalarParam::WIND_WAVE_HEIGHT:
+        case ScalarParam::SWELL_WAVE_HEIGHT:
+        case ScalarParam::SEA_LEVEL_HEIGHT_MSL:
             return GetUnitLabel(settings.GetHeightUnit(), HEIGHT_UNITS);
 
-        case ScalarParam::WavePeriod:
-        case ScalarParam::WindWavePeriod:
-        case ScalarParam::SwellWavePeriod:
+        case ScalarParam::WAVE_PERIOD:
+        case ScalarParam::WIND_WAVE_PERIOD:
+        case ScalarParam::SWELL_WAVE_PERIOD:
             return wxT("s");
 
         default:
@@ -540,10 +540,10 @@ Returns:
 double GetVectorDrawDirection(VectorParam param, double direction)
 {
     switch (param) {
-        case VectorParam::Wind:
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
+        case VectorParam::WIND:
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
             return NormalizeDirection(direction + 180.0);
 
         default:

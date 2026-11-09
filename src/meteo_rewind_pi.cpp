@@ -448,7 +448,7 @@ void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
     // run processing in worker thread
     if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), m_model.GetWeather(), std::move(process_opts))) return;
 
-    m_control_dialog->OnFileOpStarted(FileOpMode::Process);
+    m_control_dialog->OnFileOpStarted(FileOpMode::PROCESS);
 }
 
 void meteo_rewind_pi::SaveConfig()
@@ -578,7 +578,7 @@ FileError meteo_rewind_pi::AddFile(const wxString& path_in)
         return FileError::ERR_INTERNAL;
     }
 
-    m_control_dialog->OnFileOpStarted(FileOpMode::Parse);
+    m_control_dialog->OnFileOpStarted(FileOpMode::PARSE);
 
     return FileError::OK;
 }
@@ -624,7 +624,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
     // validate export input and set options for the selected mode
     switch (exp_mode) {
 
-        case ExportMode::Source: {
+        case ExportMode::SOURCE: {
 
             exp_opts.file_ids = m_control_dialog->GetCheckedFilesIds();
             if (exp_opts.file_ids.empty()) {
@@ -634,7 +634,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
             break;
         }
 
-        case ExportMode::Processed: {
+        case ExportMode::PROCESSED: {
 
             if (HasProcessInputChanged()) {
                 return FileError::ERR_OPERATION_IN_PROGRESS;
@@ -658,7 +658,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
         return FileError::ERR_INTERNAL;
     }
 
-    m_control_dialog->OnFileOpStarted(FileOpMode::Export);
+    m_control_dialog->OnFileOpStarted(FileOpMode::EXPORT);
 
     return FileError::OK;
 }
@@ -740,19 +740,19 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     if (error == FileError::OK) {
         try {
             switch (result->mode) {
-                case FileOpMode::Parse:
+                case FileOpMode::PARSE:
                     m_model.AddFileEntry(std::move(result->entry));
                     m_model.StoreWeatherBatch(result->weather);
                     m_vis_engine.InvalidateWeather(); // new file may contain new weather data
                     break;
 
-                case FileOpMode::Process:
+                case FileOpMode::PROCESS:
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
                     m_vis_engine.ResetData(); // new track resets all vis data
                     break;
 
-                case FileOpMode::Export:
+                case FileOpMode::EXPORT:
                     break;
             }
         }
@@ -763,12 +763,12 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     }
 
     // invalidate track and vis data if processing failed; necessary to clear outdated track from model and vis data
-    if ((result->mode == FileOpMode::Process) && (error != FileError::OK)) {
+    if ((result->mode == FileOpMode::PROCESS) && (error != FileError::OK)) {
         m_model.InvalidateTrack();
         m_vis_engine.ResetData();
     }
 
-    if (result->mode == FileOpMode::Process) {
+    if (result->mode == FileOpMode::PROCESS) {
 
         // save input of finished processing; process opts in model are synchronized with current track; prevents processing loop
         m_model.SetProcessOpts(m_file_parser.GetActiveRequest().process_opts);

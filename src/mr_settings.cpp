@@ -191,7 +191,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
 {
     switch (preset) {
             // clang-format off
-        case UnitPreset::Nautical:
+        case UnitPreset::NAUTICAL:
             m_temp_unit   = TempUnit::CELSIUS;
             m_speed_unit  = SpeedUnit::KT;
             m_dist_unit   = DistUnit::NM;
@@ -201,7 +201,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
             m_press_unit  = PressUnit::HPA;
             break;
 
-        case UnitPreset::Metric:
+        case UnitPreset::METRIC:
             m_temp_unit   = TempUnit::CELSIUS;
             m_speed_unit  = SpeedUnit::KMPH;
             m_dist_unit   = DistUnit::KM;
@@ -211,7 +211,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
             m_press_unit  = PressUnit::HPA;
             break;
 
-        case UnitPreset::Imperial:
+        case UnitPreset::IMPERIAL:
             m_temp_unit   = TempUnit::FAHRENHEIT;
             m_speed_unit  = SpeedUnit::MPH;
             m_dist_unit   = DistUnit::MI;
@@ -222,7 +222,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
             break;
             // clang-format on
 
-        case UnitPreset::Custom:
+        case UnitPreset::CUSTOM:
             return;
     }
 }
@@ -233,19 +233,19 @@ UnitPreset MrSettings::GetUnitPreset() const
     MrSettings expected;
 
     // check if current unit set is "Nautical"
-    if (IsSameUnitSet(expected)) return UnitPreset::Nautical;
+    if (IsSameUnitSet(expected)) return UnitPreset::NAUTICAL;
 
     // check if current unit set is "Metric"; allow for (M, KM) for distance and (M, MPS) for speed
-    expected.SetUnitPreset(UnitPreset::Metric);
+    expected.SetUnitPreset(UnitPreset::METRIC);
     if (m_speed_unit == SpeedUnit::MPS) expected.m_speed_unit = SpeedUnit::MPS;
     if (m_dist_unit == DistUnit::M) expected.m_dist_unit = DistUnit::M;
-    if (IsSameUnitSet(expected)) return UnitPreset::Metric;
+    if (IsSameUnitSet(expected)) return UnitPreset::METRIC;
 
     // check if current unit set is "Imperial"
-    expected.SetUnitPreset(UnitPreset::Imperial);
-    if (IsSameUnitSet(expected)) return UnitPreset::Imperial;
+    expected.SetUnitPreset(UnitPreset::IMPERIAL);
+    if (IsSameUnitSet(expected)) return UnitPreset::IMPERIAL;
 
-    return UnitPreset::Custom;
+    return UnitPreset::CUSTOM;
 }
 
 bool MrSettings::IsSameUnitSet(const MrSettings& other) const

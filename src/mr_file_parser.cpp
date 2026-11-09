@@ -85,7 +85,7 @@ bool MrFileParser::TryParse(wxEvtHandler* owner, ParseOptions parse_opts)
 {
     // create file request for parsing
     FileRequest request;
-    request.mode = FileOpMode::Parse;
+    request.mode = FileOpMode::PARSE;
     request.parse_opts = std::move(parse_opts);
 
     return TryStart(owner, std::move(request));
@@ -95,7 +95,7 @@ bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, const Wea
 {
     // create file request for processing
     FileRequest request;
-    request.mode = FileOpMode::Process;
+    request.mode = FileOpMode::PROCESS;
     request.files = &files;
     request.weather = &weather;
     request.process_opts = std::move(process_opts);
@@ -107,7 +107,7 @@ bool MrFileParser::TryExport(wxEvtHandler* owner, const Files& files, const Trac
 {
     // create file request for exporting
     FileRequest request;
-    request.mode = FileOpMode::Export;
+    request.mode = FileOpMode::EXPORT;
     request.files = &files;
     request.track = &track;
     request.weather = &weather;
@@ -170,15 +170,15 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, const FileRequest& request)
     try {
         switch (request.mode) {
 
-            case FileOpMode::Parse:
+            case FileOpMode::PARSE:
                 result.error = Parse(request.parse_opts, result.entry, result.weather);
                 break;
 
-            case FileOpMode::Process:
+            case FileOpMode::PROCESS:
                 result.error = Process(*request.files, *request.weather, request.process_opts, result.track, result.process_stats);
                 break;
 
-            case FileOpMode::Export:
+            case FileOpMode::EXPORT:
                 result.error = Export(*request.files, *request.track, *request.weather, request.export_opts);
                 break;
         }
@@ -400,7 +400,7 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
     // select export mode and prepare GPX content
     switch (exp_opts.mode) {
 
-        case ExportMode::Source:
+        case ExportMode::SOURCE:
             // write all checked source tracks to GPX
             for (const auto& entry : files.entries) {
 
@@ -412,7 +412,7 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
             }
             break;
 
-        case ExportMode::Processed:
+        case ExportMode::PROCESSED:
             has_weather = WriteExportTrack(doc, gpx, exp_opts.track_name, track.segments, weather, exp_opts.add_weather);
             break;
     }

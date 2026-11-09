@@ -677,22 +677,22 @@ void MrControlDialog::OnFileListChanged()
 void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
 {
     ToggleFileControls(false);
-    ToggleTrimControls((op_mode == FileOpMode::Process) && (HasCheckedFiles())); // keeps controls enabled while processing; trim can be changed mid-process, it will just trigger next on next tick
+    ToggleTrimControls((op_mode == FileOpMode::PROCESS) && (HasCheckedFiles())); // keeps controls enabled while processing; trim can be changed mid-process, it will just trigger next on next tick
     ToggleFetchButton(false);
     ToggleExportSection(false);
 
     // update button/summary labels to indicate op is in progress
     switch (op_mode) {
 
-        case FileOpMode::Parse:
+        case FileOpMode::PARSE:
             m_btn_add_file->SetLabel(wxT("Importing..."));
             break;
 
-        case FileOpMode::Process:
+        case FileOpMode::PROCESS:
             m_txt_track_summary->SetLabel(wxT("Updating track..."));
             break;
 
-        case FileOpMode::Export:
+        case FileOpMode::EXPORT:
             m_txt_exp_status->SetLabel(wxT("Exporting..."));
             break;
     }
@@ -703,7 +703,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     // based on file op mode, update labels and controls state
     switch (op_mode) {
 
-        case FileOpMode::Parse:
+        case FileOpMode::PARSE:
             m_btn_add_file->SetLabel(wxT("(+) Add File..."));
 
             if (error == FileError::OK) {
@@ -712,7 +712,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
             }
             break;
 
-        case FileOpMode::Process: {
+        case FileOpMode::PROCESS: {
             UpdateTimeDisplay();
             UpdateTrackSummary();
             UpdateWeatherStatus();
@@ -740,7 +740,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
             break;
         }
 
-        case FileOpMode::Export:
+        case FileOpMode::EXPORT:
             m_btn_export->SetLabel(wxT("Export Track to GPX..."));
             break;
     }
@@ -829,8 +829,8 @@ std::pair<std::time_t, std::time_t> MrControlDialog::GetTrimRange() const
 ExportMode MrControlDialog::GetSelectedExportMode() const
 {
     return m_radbtn_exp_prc_mode->GetValue()
-             ? ExportMode::Processed
-             : ExportMode::Source;
+             ? ExportMode::PROCESSED
+             : ExportMode::SOURCE;
 }
 
 /* UI Event Handlers */
@@ -873,7 +873,7 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
     if (error == FileError::OK) return;
 
     m_btn_add_file->SetLabel(import_label);
-    ShowFileOpError(FileOpMode::Parse, error);
+    ShowFileOpError(FileOpMode::PARSE, error);
 }
 
 void MrControlDialog::OnRemoveFile(wxCommandEvent& event)
@@ -992,7 +992,7 @@ void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
                          : params.scalar1;
 
     // keepthe  scalar which was selected first
-    if ((selected != ScalarParam::None) && (selected == other)) {
+    if ((selected != ScalarParam::NONE) && (selected == other)) {
         choice->SetSelection(0);
     }
 
@@ -1008,17 +1008,17 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
     int sel1 = m_choice_scalar1->GetSelection();
     params.scalar1 = (sel1 != wxNOT_FOUND)
                        ? static_cast<ScalarParam>((intptr_t)m_choice_scalar1->GetClientData(sel1))
-                       : ScalarParam::None;
+                       : ScalarParam::NONE;
 
     int sel2 = m_choice_scalar2->GetSelection();
     params.scalar2 = (sel2 != wxNOT_FOUND)
                        ? static_cast<ScalarParam>((intptr_t)m_choice_scalar2->GetClientData(sel2))
-                       : ScalarParam::None;
+                       : ScalarParam::NONE;
 
     int sel_vec = m_choice_vector->GetSelection();
     params.vector = (sel_vec != wxNOT_FOUND)
                       ? static_cast<VectorParam>((intptr_t)m_choice_vector->GetClientData(sel_vec))
-                      : VectorParam::None;
+                      : VectorParam::NONE;
 
     params.weather_code = m_chk_weather_code->GetValue();
 
@@ -1028,7 +1028,7 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
 void MrControlDialog::OnExportModeChanged(wxCommandEvent&)
 {
     // if "Source" mode selected, disable "Processed" mode options
-    if (GetSelectedExportMode() == ExportMode::Source) {
+    if (GetSelectedExportMode() == ExportMode::SOURCE) {
         m_chk_exp_name->SetValue(false);
         m_chk_exp_weather->SetValue(false);
     }
@@ -1076,11 +1076,11 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
     FileError error;
 
     switch (exp_mode) {
-        case ExportMode::Source:
+        case ExportMode::SOURCE:
             error = m_plugin->ExportTracks(dlg.GetPath(), exp_mode);
             break;
 
-        case ExportMode::Processed: {
+        case ExportMode::PROCESSED: {
             const wxString track_name = m_chk_exp_name->GetValue()
                                           ? m_txt_exp_name->GetValue()
                                           : wxString();
@@ -1095,7 +1095,7 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
     if (error == FileError::OK) return;
 
     m_btn_export->SetLabel(export_label);
-    ShowFileOpError(FileOpMode::Export, error);
+    ShowFileOpError(FileOpMode::EXPORT, error);
 }
 
 /* Calls controler to update unit settings when a unit choice is changed. */
@@ -1142,7 +1142,7 @@ void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
     const UnitPreset preset = static_cast<UnitPreset>(m_choice_unit_preset->GetSelection());
 
     // if not "Custom", load preset, else keep current
-    if (preset != UnitPreset::Custom) {
+    if (preset != UnitPreset::CUSTOM) {
 
         MrSettings settings = m_settings;
         settings.SetUnitPreset(preset);
@@ -1556,7 +1556,7 @@ void MrControlDialog::UpdateExportPreview()
 
     switch (GetSelectedExportMode()) {
 
-        case ExportMode::Source: {
+        case ExportMode::SOURCE: {
             if (!HasCheckedFiles()) {
                 status = wxT("No source files checked.");
                 break;
@@ -1602,7 +1602,7 @@ void MrControlDialog::UpdateExportPreview()
             break;
         }
 
-        case ExportMode::Processed: {
+        case ExportMode::PROCESSED: {
             if (!m_model.HasTrack()) {
                 status = wxT("No processed track available.");
                 break;
@@ -1755,14 +1755,14 @@ void MrControlDialog::ToggleExportSection(bool state)
 
     switch (GetSelectedExportMode()) {
 
-        case ExportMode::Processed:
+        case ExportMode::PROCESSED:
             m_chk_exp_name->Enable(track_current);
             m_txt_exp_name->Enable((track_current) && (m_chk_exp_name->GetValue()));
             m_chk_exp_weather->Enable((track_current) && (m_model.HasTrackWeather()));
             m_btn_export->Enable(track_current);
             break;
 
-        case ExportMode::Source:
+        case ExportMode::SOURCE:
             m_chk_exp_name->Enable(false);
             m_txt_exp_name->Enable(false);
             m_chk_exp_weather->Enable(false);
@@ -1834,15 +1834,15 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
     wxString title = wxT("File Error");
 
     switch (op_mode) {
-        case FileOpMode::Parse:
+        case FileOpMode::PARSE:
             title = wxT("Import Error");
             break;
 
-        case FileOpMode::Process:
+        case FileOpMode::PROCESS:
             title = wxT("Process Error");
             break;
 
-        case FileOpMode::Export:
+        case FileOpMode::EXPORT:
             title = wxT("Export Error");
             break;
     }
@@ -1870,10 +1870,10 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
             break;
 
         case FileError::ERR_TRACKS_NOT_FOUND:
-            if (op_mode == FileOpMode::Parse) {
+            if (op_mode == FileOpMode::PARSE) {
                 err_msg = wxT("No usable track points were found. Check that the GPX contains a track points with lat, lon, and time.");
             }
-            else if (op_mode == FileOpMode::Export) {
+            else if (op_mode == FileOpMode::EXPORT) {
                 err_msg = wxT("No processed track is available to export. Process the checked files first.");
             }
             break;
@@ -1883,13 +1883,13 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
             break;
 
         case FileError::ERR_OUT_OF_MEMORY:
-            if (op_mode == FileOpMode::Parse) {
+            if (op_mode == FileOpMode::PARSE) {
                 err_msg = wxT("This GPX file is too large to import. Split it into smaller files or try different file.");
             }
-            else if (op_mode == FileOpMode::Process) {
+            else if (op_mode == FileOpMode::PROCESS) {
                 err_msg = wxT("There is not enough memory to process these tracks. Select fewer files or shorter time range.");
             }
-            else if (op_mode == FileOpMode::Export) {
+            else if (op_mode == FileOpMode::EXPORT) {
                 err_msg = wxT("There is not enough memory to export the GPX file. Select fewer files or shorter time range.");
             }
             break;

@@ -50,15 +50,15 @@ static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, c
 // clang-format off
 
 enum class MrApiFetcher::ApiEndpoint : std::uint8_t {
-    Basic,
-    Marine
+    BASIC,
+    MARINE
 };
 
 struct MrApiFetcher::FetchJob {
 
     Point       point;
 
-    ApiEndpoint api_endpoint = ApiEndpoint::Basic;
+    ApiEndpoint api_endpoint = ApiEndpoint::BASIC;
 
     std::string url;
 
@@ -292,7 +292,7 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
             job.fraction = static_cast<double>(pt.timestamp % HOUR_SEC) / HOUR_SEC;
             job.point = pt;
 
-            if (!StartCurlTransfer(handles.multi, curl, job, ApiEndpoint::Basic, out_stats)) {
+            if (!StartCurlTransfer(handles.multi, curl, job, ApiEndpoint::BASIC, out_stats)) {
                 wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start transfer for point %zu", curr_pt + i);
                 return false;
             }
@@ -367,8 +367,8 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
                     continue;
                 }
 
-                if (job.api_endpoint == ApiEndpoint::Basic) {
-                    if (!StartCurlTransfer(handles.multi, easy, job, ApiEndpoint::Marine, out_stats)) {
+                if (job.api_endpoint == ApiEndpoint::BASIC) {
+                    if (!StartCurlTransfer(handles.multi, easy, job, ApiEndpoint::MARINE, out_stats)) {
                         wxLogMessage("MeteoRewind: [NET] ERROR: Failed to start Marine transfer");
                         return false;
                     }
@@ -558,7 +558,7 @@ std::string MrApiFetcher::BuildApiUrl(ApiEndpoint api_endpoint, double lat, doub
     char buf[1024];
 
     switch (api_endpoint) {
-        case ApiEndpoint::Basic:
+        case ApiEndpoint::BASIC:
             std::snprintf(buf, sizeof(buf),
                 "https://archive-api.open-meteo.com/v1/archive"
                 "?latitude=%.6f&longitude=%.6f"
@@ -575,7 +575,7 @@ std::string MrApiFetcher::BuildApiUrl(ApiEndpoint api_endpoint, double lat, doub
 
             return std::string(buf);
 
-        case ApiEndpoint::Marine:
+        case ApiEndpoint::MARINE:
             std::snprintf(buf, sizeof(buf),
                 "https://marine-api.open-meteo.com/v1/marine"
                 "?latitude=%.6f&longitude=%.6f"
@@ -605,7 +605,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
         const nlohmann::json& hourly = parsed.at("hourly");
 
         switch (api_endpoint) {
-            case ApiEndpoint::Basic: {
+            case ApiEndpoint::BASIC: {
                 // parse basic API fields; verify equal series lengths before creating WeatherData values
                 // clang-format off
                 auto temperatures    = GetParsedVectorDouble(hourly, "temperature_2m");
@@ -656,7 +656,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 return true;
             }
 
-            case ApiEndpoint::Marine: {
+            case ApiEndpoint::MARINE: {
                 // parse marine API fields; verify equal series lengths before creating WeatherData values
                 // clang-format off
                 auto wave_heights             = GetParsedVectorDouble(hourly, "wave_height");
@@ -783,7 +783,7 @@ void MrApiFetcher::MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherDa
     switch (api_endpoint) {
 
             // clang-format off
-        case ApiEndpoint::Basic:
+        case ApiEndpoint::BASIC:
             out_data.temperature_2m     = in_data.temperature_2m;
             out_data.pressure_msl       = in_data.pressure_msl;
             out_data.cloud_cover        = in_data.cloud_cover;
@@ -796,7 +796,7 @@ void MrApiFetcher::MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherDa
             out_data.wind_gusts_10m     = in_data.wind_gusts_10m;
             break;
 
-        case ApiEndpoint::Marine:
+        case ApiEndpoint::MARINE:
             out_data.wave_height             = in_data.wave_height;
             out_data.wave_direction          = in_data.wave_direction;
             out_data.wave_period             = in_data.wave_period;

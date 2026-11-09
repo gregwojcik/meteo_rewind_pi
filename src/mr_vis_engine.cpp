@@ -521,7 +521,7 @@ void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, 
 
         for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
             const ScalarParam scalar = scalars[scalar_idx];
-            if (scalar == ScalarParam::None) continue;
+            if (scalar == ScalarParam::NONE) continue;
 
             std::vector<bool> edge_has_data(pts.size() - 1, false);
 
@@ -988,7 +988,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
             glColor4ub(255, 255, 255, 255);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
+                if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
                 for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
@@ -1004,7 +1004,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
             glPointSize(gl_vis_width);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
+                if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
                 for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
@@ -1064,7 +1064,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
             dc.SetPen(CreateVisPen(wxColour(255, 255, 255), vis_width + VIS_LINE_UNDERLAY_WIDTH));
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
+                if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
                 for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
@@ -1081,7 +1081,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
 
         const auto draw_gradient = [&]() {
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
+                if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
                 for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
@@ -1129,7 +1129,7 @@ Takes:
 */
 void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale)
 {
-    if (param == VectorParam::None) return;
+    if (param == VectorParam::NONE) return;
 
     if (textures.empty()) {
         RenderVectorFallbackGL(param, track_half_width, obj_scale);
@@ -1169,7 +1169,7 @@ void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned 
 */
 void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale)
 {
-    if (param == VectorParam::None) return;
+    if (param == VectorParam::NONE) return;
 
     glColor4ub(0, 0, 0, 255);
     glBegin(GL_TRIANGLES);
@@ -1192,7 +1192,7 @@ void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_wi
 /* Renders vector bitmaps in device context; falls back to triangles when unavailable. */
 void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, float obj_scale) const
 {
-    if (param == VectorParam::None) return;
+    if (param == VectorParam::NONE) return;
 
     if (bitmaps.empty()) {
         RenderVectorFallbackDC(dc, param, track_half_width, obj_scale);
@@ -1244,7 +1244,7 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
 */
 void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const
 {
-    if (param == VectorParam::None) return;
+    if (param == VectorParam::NONE) return;
 
     dc.SetPen(wxPen(wxColour(0, 0, 0)));
     dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
@@ -1350,7 +1350,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
 
         // take scalar; skip if None
         const ScalarParam scalar = scalars[scalar_idx];
-        if (scalar == ScalarParam::None) continue;
+        if (scalar == ScalarParam::NONE) continue;
 
         const int bar_y = entry_y + font_height + title_gap;
         const int label_y = bar_y + bar_height;
@@ -1440,7 +1440,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
 
         // take scalar; skip if None
         const ScalarParam scalar = scalars[scalar_idx];
-        if (scalar == ScalarParam::None) continue;
+        if (scalar == ScalarParam::NONE) continue;
 
         const int bar_y = entry_y + font_height + title_gap;
         const int label_y = bar_y + bar_height;

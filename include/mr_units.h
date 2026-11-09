@@ -13,10 +13,10 @@
 
 // `UnitPreset` - predefined sets of user-facing units
 enum class UnitPreset : std::uint8_t {
-    Nautical,
-    Metric,
-    Imperial,
-    Custom
+    NAUTICAL,
+    METRIC,
+    IMPERIAL,
+    CUSTOM
 };
 
 // `TempUnit` - supported temperature units

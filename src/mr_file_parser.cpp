@@ -162,7 +162,7 @@ void MrFileParser::Shutdown()
     m_shutdown_req = false;
 }
 
-void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
+void MrFileParser::WorkerThread(wxEvtHandler* owner, const FileRequest& request)
 {
     FileResult result;
     result.mode = request.mode;
@@ -276,12 +276,12 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
                 if (ReadWeatherExtensions(trkpt, weather_data)) {
                     WeatherRecord record;
                     record.point = point;
-                    record.weather = std::move(weather_data);
-                    out_weather.push_back(std::move(record));
+                    record.weather = weather_data;
+                    out_weather.push_back(record);
                 }
 
                 // append valid point; update point count stats
-                segment.points.push_back(std::move(point));
+                segment.points.push_back(point);
                 out_entry.stats.pt_count++;
             }
 
@@ -684,7 +684,7 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
     TrackSegment curr_seg;
 
     // always add first point to segment
-    curr_seg.points.push_back(std::move(points[0]));
+    curr_seg.points.push_back(points[0]);
 
     // check all next points for time/dist thresholds to determine if they belong to the current segment or a new one
     for (size_t i = 1; i < points.size(); i++) {
@@ -707,7 +707,7 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
             curr_seg = TrackSegment();
         }
 
-        curr_seg.points.push_back(std::move(points[i]));
+        curr_seg.points.push_back(points[i]);
     }
 
     // add last segment to track if it has more than one point

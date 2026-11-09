@@ -129,7 +129,7 @@ struct WeatherRecord {
 /* **************************************** */
 
 // `FileOpMode` - file operation types
-enum class FileOpMode {
+enum class FileOpMode : std::uint8_t {
     Parse,
     Process,
     Export
@@ -137,13 +137,13 @@ enum class FileOpMode {
 
 
 // `ExportMode` - geometry source used for GPX export
-enum class ExportMode {
+enum class ExportMode : std::uint8_t {
     Source,
     Processed
 };
 
 // `FileError` - errors returned by GPX parser
-enum class FileError {
+enum class FileError : std::uint8_t {
     OK = 0,
     ERR_FILE_NOT_FOUND,
     ERR_FILE_MALFORMED,
@@ -284,7 +284,7 @@ struct FileResult {
 /* **************************************** */
 
 // `FetchError` - errors returned by API fetcher
-enum class FetchError {
+enum class FetchError : std::uint8_t {
     OK = 0,
     ERR_PARTIAL,
     ERR_ALL_FAILED,
@@ -331,7 +331,7 @@ struct FetchResult {
 /* **************************************** */
 
 // `ScalarParam` - visualization parameter for scalar data, should be used with `SCALAR_PARAMS` registry
-enum class ScalarParam {
+enum class ScalarParam : std::uint8_t {
     None = 0,
     Temperature,
     WindSpeed,
@@ -352,7 +352,7 @@ enum class ScalarParam {
 };
 
 // `VectorParam` - visualization parameter for vector data, should be used with `VECTOR_PARAMS` registry
-enum class VectorParam {
+enum class VectorParam : std::uint8_t {
     None = 0,
     Wind,
     Wave,

@@ -49,7 +49,7 @@ static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, c
 /* **************************************** */
 // clang-format off
 
-enum class MrApiFetcher::ApiEndpoint {
+enum class MrApiFetcher::ApiEndpoint : std::uint8_t {
     Basic,
     Marine
 };
@@ -163,7 +163,7 @@ void MrApiFetcher::Shutdown()
     m_shutdown_req = false;
 }
 
-void MrApiFetcher::WorkerThread(wxEvtHandler* owner, FetchRequest request)
+void MrApiFetcher::WorkerThread(wxEvtHandler* owner, const FetchRequest& request)
 {
     // initialize fetch stats and error
     DataFetchStats out_stats;

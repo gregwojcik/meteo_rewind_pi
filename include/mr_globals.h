@@ -3,46 +3,46 @@
 
 class tpicons;
 
-#define meteo_rewind_POSITION -1
-#define ID_NONE -1
+// Toolbar position passed to OpenCPN; -1 is the default position
+constexpr int TOOLBAR_PLUGIN_POSITION = -1;
 
-// needed for ocpndc.cpp to compile. Normally would be in glChartCanvas.cpp
+// Needed for ocpndc.cpp to compile. Normally would be in glChartCanvas.cpp
 extern float g_GLMinSymbolLineWidth;
 
-// constants for timers
+// Constants for timers
 constexpr int ZOOM_TIMER_DELAY_MS = 150;
 constexpr int PROCESS_TIMER_INTERVAL_MS = 1000;
 
-// constants for icons
+// Constants for icons
 constexpr int PARAM_ICON_SIZE = 24;
 
-// constants for file parser
+// Constants for file parser
 constexpr size_t MAX_FILE_COUNT = 10;
 
-// constants for weather fetcher
+// Constants for weather fetcher
 constexpr int FETCH_POOL_SIZE = 4;
 
-// constants for unit conversions
+// Constants for unit conversions
 constexpr double PI = 3.14159265358979323846;
 constexpr double DEG_TO_RAD = PI / 180.0;
 constexpr double RAD_TO_DEG = 180.0 / PI;
 constexpr double EARTH_RADIUS_M = 6371000.0;
 
-// constants for sampling (base + port)
+// Constants for sampling (base + port)
 constexpr double SAMPLING_TIME_THRESHOLD_S = 3600.0; // 1 hour
 constexpr double SAMPLING_DIST_THRESHOLD_M = 9000.0; // 9 km
 constexpr double PORT_TIME_THRESHOLD_S = 43200.0;    // 12 hours
 constexpr double PORT_DIST_THRESHOLD_M = 463.0;      // 0.25 nautical miles
 
-// constants for segmenting
+// Constants for segmenting
 constexpr double SEGMENTING_TIME_THRESHOLD_S = 14400.0; // 4 hours
 constexpr double SEGMENTING_DIST_THRESHOLD_M = 18000.0; // 18 km
 
-// constants for density reduction
+// Constants for density reduction
 constexpr double DENSITY_TIME_THRESHOLD_S = 30.0; // 30 seconds
 constexpr double DENSITY_DIST_THRESHOLD_M = 24.0; // 24 meters
 
-// constants for time calculations
+// Constants for time calculations
 constexpr size_t MINUTE_SEC = 60;
 constexpr size_t HOUR_SEC = 3600;
 constexpr size_t DAY_SEC = 86400;

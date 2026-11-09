@@ -60,7 +60,7 @@ private:
     bool TryStart(wxEvtHandler* owner, FileRequest request);
 
     // Performs the requested operation and queues its complete result
-    void WorkerThread(wxEvtHandler* owner, FileRequest request);
+    void WorkerThread(wxEvtHandler* owner, const FileRequest& request);
 
     // Parse a single GPX file into raw tracks, weather records and basic stats
     FileError Parse(const ParseOptions& parse_opts, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);

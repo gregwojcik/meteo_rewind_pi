@@ -2,6 +2,7 @@
 #define MR_CONTROL_DIALOG_H
 
 #include <cstddef>
+#include <cstdint>
 #include <ctime>
 #include <utility>
 #include <vector>
@@ -30,10 +31,10 @@ class wxNotebook;
 template <typename Unit>
 struct UnitDef;
 
-enum class FileOpMode;
-enum class FileError;
-enum class ExportMode;
-enum class FetchError;
+enum class FileOpMode : std::uint8_t;
+enum class FileError : std::uint8_t;
+enum class ExportMode : std::uint8_t;
+enum class FetchError : std::uint8_t;
 
 class MrControlDialog : public wxDialog {
 public:

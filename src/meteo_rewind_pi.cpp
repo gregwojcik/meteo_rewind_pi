@@ -198,7 +198,7 @@ int meteo_rewind_pi::Init(void)
         m_ptpicons->m_s_meteo_rewind_toggled_pi,
         wxITEM_CHECK,
         _("MeteoRewind"), wxS(""), NULL,
-        meteo_rewind_POSITION, 0, this);
+        TOOLBAR_PLUGIN_POSITION, 0, this);
 #else
     m_meteo_rewind_button_id = InsertPlugInTool(
         _("MeteoRewind"),
@@ -206,7 +206,7 @@ int meteo_rewind_pi::Init(void)
         &m_ptpicons->m_bm_meteo_rewind_pi,
         wxITEM_CHECK,
         _("MeteoRewind"), wxS(""), NULL,
-        meteo_rewind_POSITION, 0, this);
+        TOOLBAR_PLUGIN_POSITION, 0, this);
 #endif
 
     // clang-format off
@@ -706,7 +706,7 @@ void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
     WeatherRecord record = event.GetPayload<WeatherRecord>();
 
     // save fetched weather record to model
-    if (!m_model.StoreWeather(std::move(record))) {
+    if (!m_model.StoreWeather(record)) {
         wxLogMessage("MeteoRewind: [CACHE] ERROR: Weather data could not be saved");
         return;
     }
@@ -742,7 +742,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
             switch (result->mode) {
                 case FileOpMode::Parse:
                     m_model.AddFileEntry(std::move(result->entry));
-                    m_model.StoreWeatherBatch(std::move(result->weather));
+                    m_model.StoreWeatherBatch(result->weather);
                     m_vis_engine.InvalidateWeather(); // new file may contain new weather data
                     break;
 

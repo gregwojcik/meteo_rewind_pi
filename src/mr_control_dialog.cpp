@@ -879,11 +879,11 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
 void MrControlDialog::OnRemoveFile(wxCommandEvent& event)
 {
     // get selected file index from file list
-    long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    const long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
     if (idx < 0) return;
 
     // get file id stored in item data
-    int file_id = m_file_list->GetItemData(idx);
+    const int file_id = static_cast<int>(m_file_list->GetItemData(idx));
 
     // request file removal from controller
     m_plugin->RemoveFile(file_id);
@@ -1083,7 +1083,7 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
         case ExportMode::Processed: {
             const wxString track_name = m_chk_exp_name->GetValue()
                                           ? m_txt_exp_name->GetValue()
-                                          : wxEmptyString;
+                                          : wxString();
             const bool add_weather = m_chk_exp_weather->GetValue();
 
             error = m_plugin->ExportTracks(
@@ -1799,10 +1799,7 @@ void MrControlDialog::BuildScalarChoices()
 
         for (const auto& def : SCALAR_PARAMS) {
             // add to list, store id as client data
-            choice->Append(
-                def.label,
-                m_img_engine.GetParamIcon(def.id),
-                (void*)(intptr_t)def.id);
+            choice->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id); // NOLINT(performance-no-int-to-ptr)
         }
 
         choice->SetSelection(0);
@@ -1816,7 +1813,7 @@ void MrControlDialog::BuildVectorChoices()
 
     for (const auto& def : VECTOR_PARAMS) {
         // add to list, store id as client data
-        m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id);
+        m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id); // NOLINT(performance-no-int-to-ptr)
     }
 
     m_choice_vector->SetSelection(0);
@@ -1950,7 +1947,7 @@ void MrControlDialog::ShowFetchError(FetchError error)
 
 int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr second_id, wxIntPtr sort_data)
 {
-    const auto* dialog = reinterpret_cast<const MrControlDialog*>(sort_data);
+    const auto* dialog = reinterpret_cast<const MrControlDialog*>(sort_data); // NOLINT(performance-no-int-to-ptr)
     const auto& entries = dialog->m_model.GetFiles().entries;
 
     const FileEntry* first_ptr = nullptr;
@@ -1985,6 +1982,9 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
         case 2:
             result = (first.stats.time_max > second.stats.time_max)
                    - (first.stats.time_max < second.stats.time_max);
+            break;
+
+        default:
             break;
     }
 

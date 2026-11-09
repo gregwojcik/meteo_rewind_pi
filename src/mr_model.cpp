@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <new>
 
 #include "mr_model.h"
@@ -21,7 +22,7 @@ void MrModel::RemoveFileEntry(int file_id)
     // loop over entries, find matching ID end erase it from the list
     for (size_t i = 0; i < m_files.entries.size(); i++) {
         if (m_files.entries[i].file_id == file_id) {
-            m_files.entries.erase(m_files.entries.begin() + i);
+            m_files.entries.erase(m_files.entries.begin() + static_cast<std::ptrdiff_t>(i));
             return;
         }
     }
@@ -59,7 +60,7 @@ std::pair<std::time_t, std::time_t> MrModel::GetFilesTimeRange(const std::vector
 bool MrModel::StoreWeather(WeatherRecord record)
 {
     try {
-        m_weather.Insert(std::move(record.point), std::move(record.weather));
+        m_weather.Insert(record.point, record.weather);
     }
     catch (const std::bad_alloc&) {
         return false;
@@ -68,10 +69,10 @@ bool MrModel::StoreWeather(WeatherRecord record)
     return true;
 }
 
-bool MrModel::StoreWeatherBatch(std::vector<WeatherRecord> records)
+bool MrModel::StoreWeatherBatch(const std::vector<WeatherRecord>& records)
 {
-    for (auto& record : records) {
-        if (!StoreWeather(std::move(record))) return false;
+    for (const auto& record : records) {
+        if (!StoreWeather(record)) return false;
     }
 
     return true;

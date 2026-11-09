@@ -185,36 +185,36 @@ public:
 
     wxWindow* m_parent_window = nullptr;
 
-    int Init(void);
-    bool DeInit(void);
-    void LateInit(void);
+    int Init(void) override;
+    bool DeInit(void) override;
+    void LateInit(void) override;
 
-    int GetPlugInVersionMajor();
-    int GetPlugInVersionMinor();
-    int GetPlugInVersionPatch();
-    int GetPlugInVersionPost();
-    int GetAPIVersionMajor();
-    int GetAPIVersionMinor();
-    wxBitmap* GetPlugInBitmap();
-    wxString GetCommonName();
-    wxString GetShortDescription();
-    wxString GetLongDescription();
+    int GetPlugInVersionMajor() override;
+    int GetPlugInVersionMinor() override;
+    int GetPlugInVersionPatch() override;
+    int GetPlugInVersionPost() override;
+    int GetAPIVersionMajor() override;
+    int GetAPIVersionMinor() override;
+    wxBitmap* GetPlugInBitmap() override;
+    wxString GetCommonName() override;
+    wxString GetShortDescription() override;
+    wxString GetLongDescription() override;
 
-    int GetToolbarToolCount(void);
-    void ShowPreferencesDialog(wxWindow* parent);
-    void OnToolbarToolCallback(int id);
-    void OnToolbarToolDownCallback(int id);
-    void OnToolbarToolUpCallback(int id);
-    void SetPluginMessage(wxString& message_id, wxString& message_body);
+    int GetToolbarToolCount(void) override;
+    void ShowPreferencesDialog(wxWindow* parent) override;
+    void OnToolbarToolCallback(int id) override;
+    void OnToolbarToolDownCallback(int id) override;
+    void OnToolbarToolUpCallback(int id) override;
+    void SetPluginMessage(wxString& message_id, wxString& message_body) override;
 
-    bool KeyboardEventHook(wxKeyEvent& event);
-    bool MouseEventHook(wxMouseEvent& event);
-    void SetCursorLatLon(double lat, double lon);
+    bool KeyboardEventHook(wxKeyEvent& event) override;
+    bool MouseEventHook(wxMouseEvent& event) override;
+    void SetCursorLatLon(double lat, double lon) override;
 
-    void SetColorScheme(PI_ColorScheme cs);
-    void SetCurrentViewPort(PlugIn_ViewPort& vp);
-    bool RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1);
-    bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1);
+    void SetColorScheme(PI_ColorScheme cs) override;
+    void SetCurrentViewPort(PlugIn_ViewPort& vp) override;
+    bool RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1) override;
+    bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1) override;
 
     void appendOSDirSlash(wxString* pString);
     void SetToolbarTool(void);

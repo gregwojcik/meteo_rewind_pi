@@ -130,6 +130,7 @@ struct WeatherRecord {
 
 // `FileOpMode` - file operation types
 enum class FileOpMode : std::uint8_t {
+    NONE = 0,
     PARSE,
     PROCESS,
     EXPORT
@@ -138,6 +139,7 @@ enum class FileOpMode : std::uint8_t {
 
 // `ExportMode` - geometry source used for GPX export
 enum class ExportMode : std::uint8_t {
+    NONE = 0,
     SOURCE,
     PROCESSED
 };
@@ -202,7 +204,7 @@ struct FileTrack {
 struct FileEntry {
 
     // File identifiers
-    int         file_id;
+    int         file_id = 0;
     std::string file_path;
 
     // File parse result
@@ -233,7 +235,7 @@ struct ProcessOptions {
 struct ExportOptions {
 
     // Export source (source/processed track)
-    ExportMode mode;
+    ExportMode mode = ExportMode::NONE;
 
     std::vector<int> file_ids;
 
@@ -248,7 +250,7 @@ struct ExportOptions {
 struct FileRequest {
 
     // File operation mode (parse/process/export)
-    FileOpMode mode;
+    FileOpMode mode = FileOpMode::NONE;
 
     // Operation inputs
     ParseOptions   parse_opts;
@@ -265,8 +267,8 @@ struct FileRequest {
 struct FileResult {
 
     // operation outcome
-    FileOpMode mode;
-    FileError error;
+    FileOpMode mode = FileOpMode::NONE;
+    FileError error = FileError::ERR_INTERNAL;
 
     // parse result
     FileEntry entry;
@@ -321,7 +323,7 @@ struct DataFetchStats {
 // `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
 struct FetchResult {
 
-    FetchError error;
+    FetchError error = FetchError::ERR_INTERNAL;
     DataFetchStats stats;
 };
 

@@ -181,6 +181,9 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, const FileRequest& request)
             case FileOpMode::EXPORT:
                 result.error = Export(*request.files, *request.track, *request.weather, request.export_opts);
                 break;
+
+            default:
+                break;
         }
     }
     catch (const std::bad_alloc&) {
@@ -415,6 +418,9 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
         case ExportMode::PROCESSED:
             has_weather = WriteExportTrack(doc, gpx, exp_opts.track_name, track.segments, weather, exp_opts.add_weather);
             break;
+
+        default:
+            return FileError::ERR_INTERNAL;
     }
 
     // add plugin's metadata to exported GPX
@@ -578,7 +584,7 @@ bool MrFileParser::ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherDat
 
     // read existing double fields; invalid vals are left as NaN
     for (const auto& field : WEATHER_DOUBLE_FIELDS) {
-        double value;
+        double value = 0.0;
         if (weather_el->QueryDoubleAttribute(field.name, &value) != tinyxml2::XML_SUCCESS) continue;
         if (!std::isfinite(value)) continue;
 
@@ -588,7 +594,7 @@ bool MrFileParser::ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherDat
 
     // read existing int fields; invalid vals are left as -1
     for (const auto& field : WEATHER_INT_FIELDS) {
-        int value;
+        int value = 0;
         if (weather_el->QueryIntAttribute(field.name, &value) != tinyxml2::XML_SUCCESS) continue;
         if (value < 0) continue;
 

@@ -87,7 +87,7 @@ double ConvertPressUnit(double value, PressUnit from, PressUnit to);
 template <typename Unit>
 struct UnitDef {
     Unit unit;
-    const char* id;
+    const char* id = nullptr;
     wxString label;
 };
 

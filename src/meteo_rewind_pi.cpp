@@ -649,6 +649,9 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
 
             break;
         }
+
+        default:
+            return FileError::ERR_INTERNAL;
     }
 
     exp_opts.path_out = path_out.ToStdString();
@@ -740,6 +743,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     if (error == FileError::OK) {
         try {
             switch (result->mode) {
+
                 case FileOpMode::PARSE:
                     m_model.AddFileEntry(std::move(result->entry));
                     m_model.StoreWeatherBatch(result->weather);
@@ -753,6 +757,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
                     break;
 
                 case FileOpMode::EXPORT:
+                default:
                     break;
             }
         }

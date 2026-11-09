@@ -72,52 +72,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_plugin(plugin),
       m_model(model),
       m_img_engine(img_engine),
-      m_settings(settings),
-      m_notebook(nullptr),
-      m_file_list(nullptr),
-      m_btn_add_file(nullptr),
-      m_btn_remove_file(nullptr),
-      m_chk_trim_start(nullptr),
-      m_chk_trim_end(nullptr),
-      m_date_trim_start(nullptr),
-      m_date_trim_end(nullptr),
-      m_time_trim_start(nullptr),
-      m_time_trim_end(nullptr),
-      m_btn_trim_reset(nullptr),
-      m_box_trim(nullptr),
-      m_txt_track_summary(nullptr),
-      m_bmp_weather_indctr(nullptr),
-      m_txt_weather_status(nullptr),
-      m_btn_fetch(nullptr),
-      m_choice_scalar1(nullptr),
-      m_choice_scalar2(nullptr),
-      m_choice_vector(nullptr),
-      m_chk_weather_code(nullptr),
-      m_radbtn_exp_prc_mode(nullptr),
-      m_radbtn_exp_src_mode(nullptr),
-      m_chk_exp_name(nullptr),
-      m_txt_exp_name(nullptr),
-      m_chk_exp_weather(nullptr),
-      m_txt_exp_status(nullptr),
-      m_txt_exp_tracks(nullptr),
-      m_txt_exp_segments(nullptr),
-      m_txt_exp_points(nullptr),
-      m_txt_exp_time_start(nullptr),
-      m_txt_exp_time_end(nullptr),
-      m_txt_exp_weather_points(nullptr),
-      m_btn_export(nullptr),
-      m_choice_unit_preset(nullptr),
-      m_choice_temp_unit(nullptr),
-      m_choice_speed_unit(nullptr),
-      m_choice_dist_unit(nullptr),
-      m_choice_height_unit(nullptr),
-      m_choice_rain_unit(nullptr),
-      m_choice_snow_unit(nullptr),
-      m_choice_press_unit(nullptr),
-      m_choice_manual_utc_offset(nullptr),
-      m_chk_auto_utc_offset(nullptr),
-      m_chk_open_vis_after_fetch(nullptr),
-      m_btn_info(nullptr)
+      m_settings(settings)
 {
     /* Icon */
     const wxBitmap* plugin_bitmap = m_plugin->GetPlugInBitmap();
@@ -695,6 +650,9 @@ void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
         case FileOpMode::EXPORT:
             m_txt_exp_status->SetLabel(wxT("Exporting..."));
             break;
+
+        default:
+            break;
     }
 }
 
@@ -742,6 +700,9 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 
         case FileOpMode::EXPORT:
             m_btn_export->SetLabel(wxT("Export Track to GPX..."));
+            break;
+
+        default:
             break;
     }
 
@@ -937,14 +898,16 @@ void MrControlDialog::OnTrimToggle(wxCommandEvent&)
     UpdateTrimRange();
     ToggleTrimControls(true); // enable pickers of checked boundaries
 
-    OnTrimChanged(wxDateEvent());
+    wxDateEvent evt;
+    OnTrimChanged(evt);
 }
 
 void MrControlDialog::OnTrimReset(wxCommandEvent&)
 {
     UpdateTrimRange(true);
 
-    OnTrimChanged(wxDateEvent());
+    wxDateEvent evt;
+    OnTrimChanged(evt);
 }
 
 /* Handles changes applied to time trim. Reads picker values and stores them in `m_trim_start/m_trim_end` as UTC timestamps. */
@@ -1073,9 +1036,10 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
         return;
     }
 
-    FileError error;
+    FileError error = FileError::ERR_INTERNAL;
 
     switch (exp_mode) {
+
         case ExportMode::SOURCE:
             error = m_plugin->ExportTracks(dlg.GetPath(), exp_mode);
             break;
@@ -1086,10 +1050,12 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
                                           : wxString();
             const bool add_weather = m_chk_exp_weather->GetValue();
 
-            error = m_plugin->ExportTracks(
-                dlg.GetPath(), exp_mode, track_name, add_weather);
+            error = m_plugin->ExportTracks(dlg.GetPath(), exp_mode, track_name, add_weather);
             break;
         }
+
+        default:
+            break;
     }
 
     if (error == FileError::OK) return;
@@ -1557,6 +1523,7 @@ void MrControlDialog::UpdateExportPreview()
     switch (GetSelectedExportMode()) {
 
         case ExportMode::SOURCE: {
+
             if (!HasCheckedFiles()) {
                 status = wxT("No source files checked.");
                 break;
@@ -1603,6 +1570,7 @@ void MrControlDialog::UpdateExportPreview()
         }
 
         case ExportMode::PROCESSED: {
+
             if (!m_model.HasTrack()) {
                 status = wxT("No processed track available.");
                 break;
@@ -1648,6 +1616,9 @@ void MrControlDialog::UpdateExportPreview()
             time_end = wxString::Format(wxT("%s (%s)"), time_max_str, offset);
             break;
         }
+
+        default:
+            break;
     }
 
     // set final labels in export preview section
@@ -1768,6 +1739,9 @@ void MrControlDialog::ToggleExportSection(bool state)
             m_chk_exp_weather->Enable(false);
             m_btn_export->Enable(state && has_sources);
             break;
+
+        default:
+            break;
     }
 }
 
@@ -1834,6 +1808,7 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
     wxString title = wxT("File Error");
 
     switch (op_mode) {
+
         case FileOpMode::PARSE:
             title = wxT("Import Error");
             break;
@@ -1844,6 +1819,9 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
 
         case FileOpMode::EXPORT:
             title = wxT("Export Error");
+            break;
+
+        default:
             break;
     }
 

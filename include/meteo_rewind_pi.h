@@ -183,7 +183,7 @@ public:
     meteo_rewind_pi(void* ppimgr);
     ~meteo_rewind_pi();
 
-    wxWindow* m_parent_window;
+    wxWindow* m_parent_window = nullptr;
 
     int Init(void);
     bool DeInit(void);
@@ -243,22 +243,23 @@ public:
     void UpdateVis(const VisParams& params);
 
     tpicons* m_ptpicons;
-    bool eventsEnabled;
-    bool m_btpDialog;
-    int m_meteo_rewind_button_id;
+    bool eventsEnabled = false;
+    bool m_btpDialog = false;
+    int m_meteo_rewind_button_id = 0;
 
-    PI_ColorScheme m_color_scheme;
+    PI_ColorScheme m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
+
     PlugIn_ViewPort m_current_vp;
-    bool m_viewport_valid;
+    bool m_viewport_valid = false;
 
     float m_obj_scale = 0.0;
     double m_gui_scale = 1.0;
 
     // Plugin's main control dialog - View
-    MrControlDialog* m_control_dialog;
+    MrControlDialog* m_control_dialog = nullptr;
 
     // Text tooltip for currently hovered track point
-    MrPointTooltip* m_point_tooltip;
+    MrPointTooltip* m_point_tooltip = nullptr;
 
 private:
     /* Timers */
@@ -292,8 +293,8 @@ private:
     MrImgEngine m_img_engine;
     MrVisEngine m_vis_engine{m_model, m_img_engine, m_settings};
 
-    double m_cursor_lat;
-    double m_cursor_lon;
+    double m_cursor_lat = 0.0;
+    double m_cursor_lon = 0.0;
 };
 
 #endif // METEO_REWINDPI_H

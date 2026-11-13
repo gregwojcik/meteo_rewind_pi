@@ -167,7 +167,7 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, const FetchRequest& request
 {
     // initialize fetch stats and error
     DataFetchStats out_stats;
-    FetchError error = FetchError::OK;
+    FetchError error = FetchError::ERR;
 
     bool internal_err = false;
 
@@ -220,9 +220,6 @@ void MrApiFetcher::WorkerThread(wxEvtHandler* owner, const FetchRequest& request
         error = only_curl_err
                   ? FetchError::ERR_CONNECTION
                   : FetchError::ERR_ALL_FAILED;
-    }
-    else {
-        error = FetchError::ERR_INTERNAL;
     }
 
     if (m_shutdown_req) return;

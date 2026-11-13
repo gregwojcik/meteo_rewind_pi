@@ -1036,7 +1036,7 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
         return;
     }
 
-    FileError error = FileError::ERR_INTERNAL;
+    FileError error = FileError::ERR;
 
     switch (exp_mode) {
 
@@ -1878,6 +1878,7 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
             icon = wxICON_INFORMATION;
             break;
 
+        case FileError::ERR:
         case FileError::ERR_INTERNAL:
             err_msg = wxT("The operation could not be completed. Try again. If the problem continues, restart OpenCPN.");
             break;
@@ -1911,6 +1912,7 @@ void MrControlDialog::ShowFetchError(FetchError error)
             icon = wxICON_INFORMATION;
             break;
 
+        case FetchError::ERR:
         case FetchError::ERR_INTERNAL:
             msg = wxT("An internal error occurred.\nYou can retry by clicking 'Get Missing Data'.");
             break;

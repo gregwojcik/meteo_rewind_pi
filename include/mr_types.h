@@ -147,6 +147,7 @@ enum class ExportMode : std::uint8_t {
 // `FileError` - errors returned by GPX parser
 enum class FileError : std::uint8_t {
     OK = 0,
+    ERR,
     ERR_FILE_NOT_FOUND,
     ERR_FILE_MALFORMED,
     ERR_TRACKS_NOT_FOUND,
@@ -268,7 +269,7 @@ struct FileResult {
 
     // operation outcome
     FileOpMode mode = FileOpMode::NONE;
-    FileError error = FileError::ERR_INTERNAL;
+    FileError error = FileError::ERR;
 
     // parse result
     FileEntry entry;
@@ -288,6 +289,7 @@ struct FileResult {
 // `FetchError` - errors returned by API fetcher
 enum class FetchError : std::uint8_t {
     OK = 0,
+    ERR,
     ERR_PARTIAL,
     ERR_ALL_FAILED,
     ERR_CONNECTION,
@@ -323,7 +325,7 @@ struct DataFetchStats {
 // `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
 struct FetchResult {
 
-    FetchError error = FetchError::ERR_INTERNAL;
+    FetchError error = FetchError::ERR;
     DataFetchStats stats;
 };
 

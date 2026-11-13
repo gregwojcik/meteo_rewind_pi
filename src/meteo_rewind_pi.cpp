@@ -150,9 +150,9 @@ meteo_rewind_pi::~meteo_rewind_pi()
     g_pData = NULL;
 }
 
-int meteo_rewind_pi::Init(void)
+int meteo_rewind_pi::Init()
 {
-    m_btpDialog = false;
+    m_dialog_shown = false;
     m_cursor_lat = 0.0;
     m_cursor_lon = 0.0;
     m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
@@ -222,11 +222,11 @@ int meteo_rewind_pi::Init(void)
     // clang-format on
 }
 
-void meteo_rewind_pi::LateInit(void)
+void meteo_rewind_pi::LateInit()
 {
 }
 
-bool meteo_rewind_pi::DeInit(void)
+bool meteo_rewind_pi::DeInit()
 {
     // stop and unbind timers
     m_process_timer.Stop();
@@ -304,7 +304,7 @@ wxString meteo_rewind_pi::GetLongDescription()
     return _(PLUGIN_LONG_DESCRIPTION);
 }
 
-int meteo_rewind_pi::GetToolbarToolCount(void)
+int meteo_rewind_pi::GetToolbarToolCount()
 {
     return 1;
 }
@@ -354,7 +354,7 @@ bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
                             || (params.GetVectorCount() > 0)
                             || (params.GetSymbolCount() > 0);
 
-    const bool can_hit_test = (m_btpDialog)
+    const bool can_hit_test = (m_dialog_shown)
                            && (m_model.HasTrack())
                            && (has_vis_param);
 
@@ -402,20 +402,20 @@ void meteo_rewind_pi::appendOSDirSlash(wxString* pString)
         pString->Append(sep);
 }
 
-void meteo_rewind_pi::SetToolbarTool(void)
+void meteo_rewind_pi::SetToolbarTool()
 {
 }
 
-void meteo_rewind_pi::ToggleToolbarIcon(void)
+void meteo_rewind_pi::ToggleToolbarIcon()
 {
-    if (m_btpDialog) {
-        m_btpDialog = false;
+    if (m_dialog_shown) {
+        m_dialog_shown = false;
         SetToolbarItemState(m_meteo_rewind_button_id, false);
         m_control_dialog->Hide();
         return;
     }
 
-    m_btpDialog = true;
+    m_dialog_shown = true;
     SetToolbarItemState(m_meteo_rewind_button_id, true);
     m_control_dialog->Show();
 }
@@ -528,11 +528,11 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
     m_gui_scale = gui_scale;
 }
 
-bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvasIndex, int priority)
+bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvas_index, int priority)
 {
 
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || !m_model.HasTrack() || !vp || !vp->bValid) return false;
+    if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
@@ -541,10 +541,10 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_V
     return true;
 }
 
-bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvasIndex, int priority)
+bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvas_index, int priority)
 {
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || !m_model.HasTrack() || !vp || !vp->bValid) return false;
+    if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);

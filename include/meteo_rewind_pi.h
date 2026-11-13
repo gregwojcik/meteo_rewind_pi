@@ -185,9 +185,9 @@ public:
 
     wxWindow* m_parent_window = nullptr;
 
-    int Init(void) override;
-    bool DeInit(void) override;
-    void LateInit(void) override;
+    int Init() override;
+    bool DeInit() override;
+    void LateInit() override;
 
     int GetPlugInVersionMajor() override;
     int GetPlugInVersionMinor() override;
@@ -200,7 +200,7 @@ public:
     wxString GetShortDescription() override;
     wxString GetLongDescription() override;
 
-    int GetToolbarToolCount(void) override;
+    int GetToolbarToolCount() override;
     void ShowPreferencesDialog(wxWindow* parent) override;
     void OnToolbarToolCallback(int id) override;
     void OnToolbarToolDownCallback(int id) override;
@@ -213,12 +213,12 @@ public:
 
     void SetColorScheme(PI_ColorScheme cs) override;
     void SetCurrentViewPort(PlugIn_ViewPort& vp) override;
-    bool RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1) override;
-    bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1) override;
+    bool RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvas_index, int priority = -1) override;
+    bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvas_index, int priority = -1) override;
 
     void appendOSDirSlash(wxString* pString);
-    void SetToolbarTool(void);
-    void ToggleToolbarIcon(void);
+    void SetToolbarTool();
+    void ToggleToolbarIcon();
 
     /* Settings */
     const MrSettings& GetSettings() const { return m_settings; }
@@ -244,7 +244,7 @@ public:
 
     tpicons* m_ptpicons;
     bool eventsEnabled = false;
-    bool m_btpDialog = false;
+    bool m_dialog_shown = false;
     int m_meteo_rewind_button_id = 0;
 
     PI_ColorScheme m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
@@ -266,8 +266,8 @@ private:
     void OnZoomTimer(wxTimerEvent&);    // Handles zoom timer to avoid excessive viewport updates while zooming
     void OnProcessTimer(wxTimerEvent&); // Starts processing when inputs change and both workers are idle
 
-    void SaveConfig(void);
-    void LoadConfig(void);
+    void SaveConfig();
+    void LoadConfig();
 
     // Commits a complete parse/process/export result received from the file worker
     void FileOpCompleted(wxThreadEvent& event);

@@ -41,22 +41,30 @@ FormatStyle: file
 
 CheckOptions:
   modernize-use-override.IgnoreDestructors: true
+
+  readability-identifier-naming.NamespaceCase: lower_case
+
   readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.ClassIgnoredRegexp: '^meteo_rewind_pi$' # OpenCPN plugin class conv.
+  readability-identifier-naming.StructCase: CamelCase
   readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+
   readability-identifier-naming.EnumConstantCase: UPPER_CASE
-  readability-identifier-naming.FunctionCase: CamelCase
   readability-identifier-naming.GlobalConstantCase: UPPER_CASE
+
   readability-identifier-naming.GlobalVariableCase: lower_case
   readability-identifier-naming.GlobalVariablePrefix: g_
-  readability-identifier-naming.LocalVariableCase: lower_case
+
+  readability-identifier-naming.FunctionCase: CamelCase
+  readability-identifier-naming.FunctionIgnoredRegexp: '^(create_pi|destroy_pi)$' # OpenCPN plugin entry points
   readability-identifier-naming.MethodCase: CamelCase
-  readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.LocalVariableCase: lower_case
+
   readability-identifier-naming.PrivateMemberCase: lower_case
   readability-identifier-naming.PrivateMemberPrefix: m_
   readability-identifier-naming.ProtectedMemberCase: lower_case
   readability-identifier-naming.ProtectedMemberPrefix: m_
   readability-identifier-naming.PublicMemberCase: lower_case
-  readability-identifier-naming.StructCase: CamelCase
-  readability-identifier-naming.TemplateParameterCase: CamelCase
 ...

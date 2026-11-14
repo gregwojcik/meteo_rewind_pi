@@ -17,8 +17,10 @@
 wxDEFINE_EVENT(EVT_FETCH_READY, wxThreadEvent);
 wxDEFINE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
 
+namespace {
+
 // Write callback function needed for libcurl, returns number of bytes written
-static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata)
+size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata)
 {
     const size_t bytes = size * nmemb;
 
@@ -32,7 +34,7 @@ static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata
 }
 
 // Aborts an active curl transfer after cancellation or shutdown is requested
-static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
 {
     const auto* cancel_req = static_cast<const std::atomic<bool>*>(clientp);
 
@@ -42,6 +44,8 @@ static int ProgressCallback(void* clientp, curl_off_t, curl_off_t, curl_off_t, c
 
     return 0;
 }
+
+} // namespace
 
 
 /* **************************************** */
@@ -565,7 +569,7 @@ std::string MrApiFetcher::BuildApiUrl(ApiEndpoint api_endpoint, double lat, doub
                 "&models=best_match",
                 lat, lon, hour_min, hour_max);
 
-            return std::string(buf);
+            return {buf};
 
         case ApiEndpoint::MARINE:
             std::snprintf(buf, sizeof(buf),
@@ -583,7 +587,7 @@ std::string MrApiFetcher::BuildApiUrl(ApiEndpoint api_endpoint, double lat, doub
                 "&models=best_match",
                 lat, lon, hour_min, hour_max);
 
-            return std::string(buf);
+            return {buf};
 
         default:
             return {};

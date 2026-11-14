@@ -1763,7 +1763,7 @@ void MrControlDialog::BuildScalarChoices()
     const std::array<wxBitmapComboBox*, 2> choices = {m_choice_scalar1, m_choice_scalar2};
 
     // run and build list for both scalar choices
-    for (auto choice : choices) {
+    for (auto* choice : choices) {
 
         choice->Clear();
 

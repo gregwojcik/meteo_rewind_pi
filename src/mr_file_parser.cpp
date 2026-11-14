@@ -387,7 +387,7 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
     tinyxml2::XMLDocument doc;
 
     // XML declaration
-    doc.InsertFirstChild(doc.NewDeclaration("xml version=\"1.0\" encoding=\"UTF-8\""));
+    doc.InsertFirstChild(doc.NewDeclaration(R"(xml version="1.0" encoding="UTF-8")"));
 
     // <gpx> root element
     tinyxml2::XMLElement* gpx = doc.NewElement("gpx");

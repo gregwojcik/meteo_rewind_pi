@@ -23,7 +23,7 @@ constexpr size_t MAX_FILE_COUNT = 10;
 constexpr int FETCH_POOL_SIZE = 4;
 
 // Constants for unit conversions
-constexpr double PI = 3.14159265358979323846;
+constexpr double PI = 3.14159265358979323846; // NOLINT(misc-confusable-identifiers)
 constexpr double DEG_TO_RAD = PI / 180.0;
 constexpr double RAD_TO_DEG = 180.0 / PI;
 constexpr double EARTH_RADIUS_M = 6371000.0;

@@ -69,7 +69,7 @@ std::string FormatTimestamp(std::time_t timestamp, const char* format, int offse
     char buf[64];
     std::strftime(buf, sizeof(buf), format, &utc_tm);
 
-    return std::string(buf);
+    return {buf};
 }
 
 /* Takes int offset in minutes, returns formatted string with UTC offset. */

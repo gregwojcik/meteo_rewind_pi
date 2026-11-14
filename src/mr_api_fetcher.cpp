@@ -20,7 +20,7 @@ wxDEFINE_EVENT(EVT_FETCH_COMPLETE, wxThreadEvent);
 // Write callback function needed for libcurl, returns number of bytes written
 static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, void* userdata)
 {
-    size_t bytes = size * nmemb;
+    const size_t bytes = size * nmemb;
 
     try {
         static_cast<std::string*>(userdata)->append(ptr, bytes);
@@ -334,7 +334,7 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
 
                 // get completed easy handle and read its result
                 CURL* easy = msg->easy_handle;
-                CURLcode res = msg->data.result;
+                const CURLcode res = msg->data.result;
 
                 FetchJob* job_ptr = nullptr;
                 const CURLcode info_res = curl_easy_getinfo(easy, CURLINFO_PRIVATE, &job_ptr);
@@ -467,11 +467,11 @@ bool MrApiFetcher::StartCurlTransfer(CURLM* multi, CURL* curl, FetchJob& job, Ap
     job.http_code = 0;
 
     // calculate 2h window for given timestamp
-    std::time_t curr_full_hour = job.point.timestamp - (job.point.timestamp % HOUR_SEC);
-    std::time_t next_full_hour = curr_full_hour + HOUR_SEC;
+    const std::time_t curr_full_hour = job.point.timestamp - (job.point.timestamp % HOUR_SEC);
+    const std::time_t next_full_hour = curr_full_hour + HOUR_SEC;
 
-    std::string fetch_min = FormatTimestamp(curr_full_hour, "%Y-%m-%dT%H:00");
-    std::string fetch_max = FormatTimestamp(next_full_hour, "%Y-%m-%dT%H:00");
+    const std::string fetch_min = FormatTimestamp(curr_full_hour, "%Y-%m-%dT%H:00");
+    const std::string fetch_max = FormatTimestamp(next_full_hour, "%Y-%m-%dT%H:00");
 
     // build URL
     job.url = BuildApiUrl(api_endpoint, job.point.lat, job.point.lon, fetch_min.c_str(), fetch_max.c_str());
@@ -490,7 +490,7 @@ bool MrApiFetcher::StartCurlTransfer(CURLM* multi, CURL* curl, FetchJob& job, Ap
         return false;
     }
 
-    CURLMcode res = curl_multi_add_handle(multi, curl);
+    const CURLMcode res = curl_multi_add_handle(multi, curl);
     if (!CheckCurlMultiResult(res, "curl_multi_add_handle", out_stats)) {
         return false;
     }

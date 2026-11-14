@@ -136,7 +136,6 @@ enum class FileOpMode : std::uint8_t {
     EXPORT
 };
 
-
 // `ExportMode` - geometry source used for GPX export
 enum class ExportMode : std::uint8_t {
     NONE = 0,
@@ -479,9 +478,9 @@ struct VisParams {
     VectorParam vector       = VectorParam::NONE;
     bool        weather_code = false;
 
-    size_t GetScalarCount() const { return (scalar1 != ScalarParam::NONE) + (scalar2 != ScalarParam::NONE); }
-    size_t GetVectorCount() const { return vector != VectorParam::NONE; }
-    size_t GetSymbolCount() const { return weather_code; }
+    size_t GetScalarCount() const { return static_cast<size_t>(scalar1 != ScalarParam::NONE) + static_cast<size_t>(scalar2 != ScalarParam::NONE); }
+    size_t GetVectorCount() const { return static_cast<size_t>(vector != VectorParam::NONE); }
+    size_t GetSymbolCount() const { return static_cast<size_t>(weather_code); }
 };
 
 #endif  // MR_TYPES_H

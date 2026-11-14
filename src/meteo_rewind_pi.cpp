@@ -560,7 +560,7 @@ FileError meteo_rewind_pi::AddFile(const wxString& path_in)
     }
 
     // check file count limit
-    if ((int)m_model.GetFiles().entries.size() >= MAX_FILE_COUNT) {
+    if (m_model.GetFiles().entries.size() >= MAX_FILE_COUNT) {
         return FileError::ERR_FILE_LIMIT_REACHED;
     }
 
@@ -706,7 +706,7 @@ void meteo_rewind_pi::CancelFetch()
 
 void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
 {
-    WeatherRecord record = event.GetPayload<WeatherRecord>();
+    const WeatherRecord record = event.GetPayload<WeatherRecord>();
 
     // save fetched weather record to model
     if (!m_model.StoreWeather(record)) {
@@ -721,7 +721,7 @@ void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
 
 void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
 {
-    FetchResult result = event.GetPayload<FetchResult>();
+    const FetchResult result = event.GetPayload<FetchResult>();
 
     // update stats; trigger vis rebuilding; release fetch slot and reset cancel flag
     m_model.SetFetchStats(result.stats);

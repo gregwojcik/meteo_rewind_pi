@@ -605,7 +605,7 @@ MrControlDialog::~MrControlDialog()
 void MrControlDialog::OnFileListChanged()
 {
     // locks file list while rebuilding content to avoid flickering
-    wxWindowUpdateLocker update_lock(m_file_list);
+    const wxWindowUpdateLocker update_lock(m_file_list);
 
     // update controls that depend on file list content
     UpdateFileListContent();
@@ -623,7 +623,7 @@ void MrControlDialog::OnFileListChanged()
     ToggleExportSection();
 
     // show or hide Add button based on file count limit
-    m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
+    m_btn_add_file->Show(m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
 
     // fit dialog height after updating all dependent controls
     FitDialogHeight();
@@ -853,7 +853,7 @@ void MrControlDialog::OnRemoveFile(wxCommandEvent& event)
 void MrControlDialog::OnFileSelectionChanged(wxListEvent& event)
 {
     // get selected file index from file list
-    long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    const long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
 
     // manage actions for selected file
     m_btn_remove_file->Enable(idx >= 0);
@@ -968,17 +968,17 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
 
     VisParams params;
 
-    int sel1 = m_choice_scalar1->GetSelection();
+    const int sel1 = m_choice_scalar1->GetSelection();
     params.scalar1 = (sel1 != wxNOT_FOUND)
                        ? static_cast<ScalarParam>((intptr_t)m_choice_scalar1->GetClientData(sel1))
                        : ScalarParam::NONE;
 
-    int sel2 = m_choice_scalar2->GetSelection();
+    const int sel2 = m_choice_scalar2->GetSelection();
     params.scalar2 = (sel2 != wxNOT_FOUND)
                        ? static_cast<ScalarParam>((intptr_t)m_choice_scalar2->GetClientData(sel2))
                        : ScalarParam::NONE;
 
-    int sel_vec = m_choice_vector->GetSelection();
+    const int sel_vec = m_choice_vector->GetSelection();
     params.vector = (sel_vec != wxNOT_FOUND)
                       ? static_cast<VectorParam>((intptr_t)m_choice_vector->GetClientData(sel_vec))
                       : VectorParam::NONE;
@@ -1215,7 +1215,7 @@ void MrControlDialog::UpdateFileListContent()
     }
 
     // silence events while rebuilding list (prevents unnecesary OnFileCheckToggle calls)
-    wxEventBlocker event_blocker(m_file_list);
+    const wxEventBlocker event_blocker(m_file_list);
 
     // remove all previous items from file list
     m_file_list->DeleteAllItems();
@@ -1223,8 +1223,8 @@ void MrControlDialog::UpdateFileListContent()
     // rebuild list with current file entries from model; return their checked state
     for (const auto& entry : m_model.GetFiles().entries) {
 
-        wxFileName fn(wxString(entry.file_path.c_str()));
-        long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
+        const wxFileName fn(wxString(entry.file_path.c_str()));
+        const long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
 
         // store file id for identification in events
         m_file_list->SetItemData(idx, entry.file_id);
@@ -1418,7 +1418,7 @@ void MrControlDialog::UpdateTrackSummary()
     const std::time_t range_min = track.segments.front().points.front().timestamp;
     const std::time_t range_max = track.segments.back().points.back().timestamp;
     const long long total_minutes = static_cast<long long>(std::difftime(range_max, range_min)) / 60;
-    const long long days = total_minutes / (24 * 60);
+    const long long days = total_minutes / (24LL * 60);
     const long long hours = (total_minutes / 60) % 24;
     const long long minutes = total_minutes % 60;
 
@@ -1578,7 +1578,7 @@ void MrControlDialog::UpdateExportPreview()
 
             const auto& track = m_model.GetTrack();
 
-            int segment_count = static_cast<int>(track.segments.size());
+            const int segment_count = static_cast<int>(track.segments.size());
             int point_count = 0;
             int weather_count = 0;
             std::time_t time_min = 0;
@@ -1648,8 +1648,8 @@ void MrControlDialog::UpdateSettingsSelection()
     const bool use_auto = m_settings.GetUseAutoUtcOffset();
 
     // select applied offset (manual or auto) in choice control; if not found, keep previous selection
-    const auto offsets_end = std::end(UTC_OFFSETS_MINS);
-    const auto offset_it = std::find(std::begin(UTC_OFFSETS_MINS), offsets_end, m_settings.GetUtcOffset());
+    const auto* const offsets_end = std::end(UTC_OFFSETS_MINS);
+    const auto* const offset_it = std::find(std::begin(UTC_OFFSETS_MINS), offsets_end, m_settings.GetUtcOffset());
     if (offset_it != offsets_end) m_choice_manual_utc_offset->SetSelection(static_cast<int>(offset_it - std::begin(UTC_OFFSETS_MINS)));
 
     m_choice_manual_utc_offset->Enable(!use_auto);
@@ -1890,7 +1890,6 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
 void MrControlDialog::ShowFetchError(FetchError error)
 {
     wxString msg;
-    wxString title = wxT("Fetch Error");
     int icon = wxICON_ERROR;
 
     switch (error) {
@@ -1922,7 +1921,7 @@ void MrControlDialog::ShowFetchError(FetchError error)
             break;
     }
 
-    wxMessageBox(msg, title, wxOK | icon, this);
+    wxMessageBox(msg, wxT("Fetch Error"), wxOK | icon, this);
 }
 
 int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr second_id, wxIntPtr sort_data)
@@ -1955,13 +1954,13 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
         }
 
         case 1:
-            result = (first.stats.time_min > second.stats.time_min)
-                   - (first.stats.time_min < second.stats.time_min);
+            result = static_cast<int>(first.stats.time_min > second.stats.time_min)
+                   - static_cast<int>(first.stats.time_min < second.stats.time_min);
             break;
 
         case 2:
-            result = (first.stats.time_max > second.stats.time_max)
-                   - (first.stats.time_max < second.stats.time_max);
+            result = static_cast<int>(first.stats.time_max > second.stats.time_max)
+                   - static_cast<int>(first.stats.time_max < second.stats.time_max);
             break;
 
         default:
@@ -1970,7 +1969,7 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
 
     // handle equal values (smaller file id wins)
     if (result == 0) {
-        result = (first.file_id > second.file_id) - (first.file_id < second.file_id);
+        result = static_cast<int>(first.file_id > second.file_id) - static_cast<int>(first.file_id < second.file_id);
     }
 
     // return result based on sort type (asc/desc)

@@ -209,7 +209,7 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
     out_weather.clear();
 
     tinyxml2::XMLDocument doc;
-    tinyxml2::XMLError err = doc.LoadFile(parse_opts.path_in.c_str());
+    const tinyxml2::XMLError err = doc.LoadFile(parse_opts.path_in.c_str());
 
     // check for file error from tinyxml2
     if (err != tinyxml2::XML_SUCCESS) {
@@ -427,7 +427,7 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
     WriteExportMetadata(doc, gpx, has_weather);
 
     // save track to file
-    tinyxml2::XMLError err = doc.SaveFile(exp_opts.path_out.c_str());
+    const tinyxml2::XMLError err = doc.SaveFile(exp_opts.path_out.c_str());
 
     if (err != tinyxml2::XML_SUCCESS) {
         wxLogMessage("MeteoRewind [GPX]: Export failed: %s", exp_opts.path_out.c_str());
@@ -464,7 +464,7 @@ bool MrFileParser::WriteExportTrack(tinyxml2::XMLDocument& doc, tinyxml2::XMLEle
             trkpt->SetAttribute("lon", FormatCoordinate(pt.lon).c_str());
 
             // set timestamp in ISO 8601
-            std::string ts = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M:%SZ");
+            const std::string ts = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M:%SZ");
             tinyxml2::XMLElement* time_el = doc.NewElement("time");
             time_el->SetText(ts.c_str());
             trkpt->InsertEndChild(time_el);
@@ -652,7 +652,7 @@ void MrFileParser::SortPointsByTime(std::vector<Point>& points)
 
 int MrFileParser::DeduplicatePoints(std::vector<Point>& points)
 {
-    int size_before = (int)points.size();
+    const int size_before = static_cast<int>(points.size());
 
     auto is_duplicate = [](const Point& a, const Point& b) {
         return a.timestamp == b.timestamp;
@@ -662,12 +662,12 @@ int MrFileParser::DeduplicatePoints(std::vector<Point>& points)
     auto it = std::unique(points.begin(), points.end(), is_duplicate);
     points.erase(it, points.end());
 
-    return size_before - (int)points.size();
+    return size_before - static_cast<int>(points.size());
 }
 
 int MrFileParser::TrimPointsByTime(std::vector<Point>& points, std::time_t trim_min, std::time_t trim_max)
 {
-    int size_before = (int)points.size();
+    const int size_before = static_cast<int>(points.size());
 
     auto is_outside_range = [&](const Point& pt) {
         if ((pt.timestamp < trim_min) || (pt.timestamp >= trim_max)) {
@@ -679,7 +679,7 @@ int MrFileParser::TrimPointsByTime(std::vector<Point>& points, std::time_t trim_
     auto it = std::remove_if(points.begin(), points.end(), is_outside_range);
     points.erase(it, points.end());
 
-    return size_before - (int)points.size();
+    return size_before - static_cast<int>(points.size());
 }
 
 int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
@@ -697,8 +697,8 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
         const Point& prev = curr_seg.points.back();
         const Point& curr = points[i];
 
-        double time_diff = std::difftime(curr.timestamp, prev.timestamp);
-        double dist_diff = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);
+        const double time_diff = std::difftime(curr.timestamp, prev.timestamp);
+        const double dist_diff = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);
 
         if (time_diff >= SEGMENTING_TIME_THRESHOLD_S || dist_diff >= SEGMENTING_DIST_THRESHOLD_M) {
 

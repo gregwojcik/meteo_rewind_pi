@@ -33,7 +33,7 @@ std::time_t IsoToTimestamp(const char* iso_datetime)
     if (!iso_datetime) return 0;
 
     struct tm t = {};
-    int matched = sscanf(iso_datetime, "%d-%d-%dT%d:%d:%d",
+    const int matched = sscanf(iso_datetime, "%d-%d-%dT%d:%d:%d",
         &t.tm_year, &t.tm_mon, &t.tm_mday,
         &t.tm_hour, &t.tm_min, &t.tm_sec);
 
@@ -98,14 +98,14 @@ int GetNauticalZoneOffset(double lon)
 
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
 {
-    double d_lat = (lat_2 - lat_1) * DEG_TO_RAD;
-    double d_lon = (lon_2 - lon_1) * DEG_TO_RAD;
+    const double d_lat = (lat_2 - lat_1) * DEG_TO_RAD;
+    const double d_lon = (lon_2 - lon_1) * DEG_TO_RAD;
 
-    double a = std::sin(d_lat / 2.0) * std::sin(d_lat / 2.0)
-             + std::cos(lat_1 * DEG_TO_RAD) * std::cos(lat_2 * DEG_TO_RAD)
-                   * std::sin(d_lon / 2.0) * std::sin(d_lon / 2.0);
+    const double a = std::sin(d_lat / 2.0) * std::sin(d_lat / 2.0)
+                   + std::cos(lat_1 * DEG_TO_RAD) * std::cos(lat_2 * DEG_TO_RAD)
+                         * std::sin(d_lon / 2.0) * std::sin(d_lon / 2.0);
 
-    double c = 2.0 * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
+    const double c = 2.0 * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
 
     return EARTH_RADIUS_M * c;
 }
@@ -190,8 +190,8 @@ int InterpolateNearest(int a, int b, double fraction)
 std::pair<double, double> InterpolateVector(double val_a, double dir_a, double val_b, double dir_b, double fraction)
 {
     // check for valid data
-    bool is_a_valid = !std::isnan(val_a) && !std::isnan(dir_a);
-    bool is_b_valid = !std::isnan(val_b) && !std::isnan(dir_b);
+    const bool is_a_valid = !std::isnan(val_a) && !std::isnan(dir_a);
+    const bool is_b_valid = !std::isnan(val_b) && !std::isnan(dir_b);
 
     // fallback when both values are NaN
     if (!is_a_valid && !is_b_valid) {
@@ -207,14 +207,14 @@ std::pair<double, double> InterpolateVector(double val_a, double dir_a, double v
     }
 
     // decompose vectors into U (east-west) and V (north-south) components
-    double u_a = val_a * std::sin(dir_a * DEG_TO_RAD);
-    double v_a = val_a * std::cos(dir_a * DEG_TO_RAD);
-    double u_b = val_b * std::sin(dir_b * DEG_TO_RAD);
-    double v_b = val_b * std::cos(dir_b * DEG_TO_RAD);
+    const double u_a = val_a * std::sin(dir_a * DEG_TO_RAD);
+    const double v_a = val_a * std::cos(dir_a * DEG_TO_RAD);
+    const double u_b = val_b * std::sin(dir_b * DEG_TO_RAD);
+    const double v_b = val_b * std::cos(dir_b * DEG_TO_RAD);
 
     // interpolate each component linearly
-    double u = u_a + fraction * (u_b - u_a);
-    double v = v_a + fraction * (v_b - v_a);
+    const double u = u_a + fraction * (u_b - u_a);
+    const double v = v_a + fraction * (v_b - v_a);
 
     // calculate speed as vector length
     double out_val = std::sqrt(u * u + v * v);

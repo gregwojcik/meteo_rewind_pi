@@ -69,7 +69,7 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, 
     SetForegroundColour(foreground);
 
     // set control fonts (base + base bold)
-    wxFont base_font = GetFont();
+    const wxFont base_font = GetFont();
     wxFont bold_font = base_font;
     bold_font.SetWeight(wxFONTWEIGHT_BOLD);
 

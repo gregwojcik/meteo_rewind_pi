@@ -296,8 +296,8 @@ void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
     }
 
     // get max widths for line and point
-    const GLfloat max_line_width = (line_range[1] >= 1.0) ? line_range[1] : 1.0;
-    const GLfloat max_point_size = (point_range[1] >= 1.0) ? point_range[1] : 1.0;
+    const GLfloat max_line_width = (line_range[1] >= 1.0f) ? line_range[1] : 1.0f;
+    const GLfloat max_point_size = (point_range[1] >= 1.0f) ? point_range[1] : 1.0f;
 
     // get max width; this is for track line + underlay
     const GLfloat max_width = (max_line_width < max_point_size) ? max_line_width : max_point_size;
@@ -537,7 +537,7 @@ void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, 
                 // get the current sampled value
                 double curr_val = 0.0;
                 const WeatherData* data = weather.Find(pts[i]);
-                const bool curr_val_ok = data && TryGetScalarValue(*data, scalar, curr_val);
+                const bool curr_val_ok = (data != nullptr) && TryGetScalarValue(*data, scalar, curr_val);
 
                 // update scalar value range for legend
                 if (curr_val_ok) {
@@ -1200,7 +1200,7 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
     }
 
     // create graphics context from dc for bitmap rotation
-    std::unique_ptr<wxGraphicsContext> graphics(wxGraphicsContext::CreateFromUnknownDC(dc));
+    const std::unique_ptr<wxGraphicsContext> graphics(wxGraphicsContext::CreateFromUnknownDC(dc));
     if (!graphics) {
         RenderVectorFallbackDC(dc, param, track_half_width, obj_scale);
         return;
@@ -1333,7 +1333,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
     const int entry_height = (font_height * 2) + bar_height + margin + title_gap;
 
     // current legend entry position (x, y)
-    int entry_x = vp.pix_width - margin - bar_width;
+    const int entry_x = vp.pix_width - margin - bar_width;
     int entry_y = vp.pix_height - bottom_margin - (entry_height * static_cast<int>(scalar_count));
 
     // draw text with TexFontPI (alternative to wxDC for OpenGL)
@@ -1431,7 +1431,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
     const int entry_height = (font_height * 2) + bar_height + margin + title_gap;
 
     // current legend entry position (x, y)
-    int entry_x = vp.pix_width - margin - bar_width;
+    const int entry_x = vp.pix_width - margin - bar_width;
     int entry_y = vp.pix_height - bottom_margin - (entry_height * static_cast<int>(scalar_count));
 
     /* Legend Render */
@@ -1535,7 +1535,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     GLfloat track_marker_width = gl_vis_width;
 
     if (scalar_count == 2) {
-        scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0;
+        scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0f;
         track_half_width = scalar_offset + (gl_und_width / 2.0);
         track_marker_width = (gl_vis_width * 2.0f) + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH);
     }

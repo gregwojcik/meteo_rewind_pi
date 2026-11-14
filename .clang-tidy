@@ -41,6 +41,7 @@ FormatStyle: file
 
 CheckOptions:
   modernize-use-override.IgnoreDestructors: true
+  readability-implicit-bool-conversion.AllowPointerConditions: true
 
   readability-identifier-naming.NamespaceCase: lower_case
 

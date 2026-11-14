@@ -24,8 +24,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.    *
  ***************************************************************************/
 
-#ifndef METEO_REWINDPI_H
-#define METEO_REWINDPI_H
+#ifndef METEO_REWIND_PI_H
+#define METEO_REWIND_PI_H
 
 #ifdef __OCPN__ANDROID__
 #include "qopengl.h" // this gives us the qt runtime gles2.h
@@ -169,4 +169,4 @@ private:
     double m_cursor_lon = 0.0;
 };
 
-#endif // METEO_REWINDPI_H
+#endif // METEO_REWIND_PI_H

@@ -35,11 +35,6 @@
 #include "tpicons.h"
 
 
-extern wxString* g_SData_Locn;
-extern wxString* g_pHome_locn;
-extern wxString* g_pData;
-extern wxString* g_pImage;
-
 tpicons::tpicons()
 {
     m_dScaleFactor = 1.0;
@@ -54,8 +49,6 @@ tpicons::tpicons()
 
 tpicons::~tpicons()
 {
-    delete g_SData_Locn;
-    g_SData_Locn = NULL;
 }
 void tpicons::initialize_images(void)
 {
@@ -76,7 +69,6 @@ void tpicons::initialize_images(void)
     //    fn.AppendDir( wxT("plugins") );
     //    fn.AppendDir(wxT("meteo_rewind_pi"));
     fn.AppendDir(wxT("data"));
-    g_SData_Locn = new wxString(fn.GetFullPath().c_str());
     //#endif
     wxString s = _("meteo_rewind_pi data location");
     wxLogMessage(wxT("%s: %s"), s.c_str(), fn.GetFullPath().c_str());

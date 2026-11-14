@@ -12,8 +12,6 @@
 
 #include "tinyxml2.h"
 
-#include <wx/thread.h>
-
 #include "mr_file_parser.h"
 #include "mr_globals.h"
 #include "mr_utils.h"

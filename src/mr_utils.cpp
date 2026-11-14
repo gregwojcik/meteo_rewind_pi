@@ -8,9 +8,9 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "meteo_rewind_pi.h"
 #include "mr_globals.h"
 #include "mr_utils.h"
+#include "version.h"
 
 const char* GetUserAgent()
 {

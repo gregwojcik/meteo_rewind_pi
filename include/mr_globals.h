@@ -6,9 +6,6 @@ class tpicons;
 // Toolbar position passed to OpenCPN; -1 is the default position
 constexpr int TOOLBAR_PLUGIN_POSITION = -1;
 
-// Needed for ocpndc.cpp to compile. Normally would be in glChartCanvas.cpp
-extern float g_GLMinSymbolLineWidth;
-
 // Constants for timers
 constexpr int ZOOM_TIMER_DELAY_MS = 150;
 constexpr int PROCESS_TIMER_INTERVAL_MS = 1000;

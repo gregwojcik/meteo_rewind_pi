@@ -33,23 +33,9 @@
 #include <memory>
 #include <new>
 
-#include <wx/aui/aui.h>
-#include <wx/dir.h>
 #include <wx/event.h>
-#include <wx/filefn.h>
 #include <wx/filename.h>
-#include <wx/stdpaths.h>
-#include <wx/thread.h>
 #include <wx/timer.h>
-
-#ifdef __OCPN__ANDROID__
-#include "qopengl.h"
-#else
-#ifdef _WIN32
-#include <windows.h>
-#endif
-#include <GL/gl.h>
-#endif
 
 #include "wxWTranslateCatalog.h"
 
@@ -59,28 +45,6 @@
 #include "mr_utils.h"
 #include "tpicons.h"
 #include "version.h"
-
-#ifndef DECL_EXP
-#ifdef __WXMSW__
-#define DECL_EXP __declspec(dllexport)
-#else
-#define DECL_EXP
-#endif
-#endif
-
-#if !defined(NAN)
-static const long long lNaN = 0xfff8000000000000;
-#define NAN (*(double*)&lNaN)
-#endif
-
-meteo_rewind_pi* g_meteo_rewind_pi;
-wxString* g_PrivateDataDir;
-wxString* g_pData;
-wxString* g_SData_Locn;
-void* g_ppimgr;
-
-float g_GLMinSymbolLineWidth;
-
 
 extern "C" DECL_EXP opencpn_plugin* create_pi(void* ppimgr)
 {
@@ -101,32 +65,15 @@ extern "C" DECL_EXP void destroy_pi(opencpn_plugin* p)
 meteo_rewind_pi::meteo_rewind_pi(void* ppimgr)
     : opencpn_plugin_118(ppimgr)
 {
-    g_ppimgr = ppimgr;
-    g_meteo_rewind_pi = this;
+    // plugin's private data dir (<private>/plugins/meteo_rewind_pi/); holds settings.json
+    wxFileName dir = wxFileName::DirName(*GetpPrivateApplicationDataLocation());
+    dir.AppendDir(wxS("plugins"));
+    dir.AppendDir(wxS("meteo_rewind_pi"));
+    if (!dir.DirExists()) dir.Mkdir(wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
 
-    wxString* l_pDir = new wxString(*GetpPrivateApplicationDataLocation());
-    appendOSDirSlash(l_pDir);
-    l_pDir->Append(_T("plugins"));
-    appendOSDirSlash(l_pDir);
-    if (!wxDir::Exists(*l_pDir))
-        wxMkdir(*l_pDir);
-    l_pDir->Append(_T("meteo_rewind_pi"));
-    appendOSDirSlash(l_pDir);
-    if (!wxDir::Exists(*l_pDir))
-        wxMkdir(*l_pDir);
-
-    g_PrivateDataDir = new wxString;
-    g_PrivateDataDir->Append(*l_pDir);
-
-    g_pData = new wxString(*l_pDir);
-    g_pData->append(wxS("data"));
-    appendOSDirSlash(g_pData);
-    if (!wxDir::Exists(*g_pData))
-        wxMkdir(*g_pData);
+    m_private_data_dir = dir.GetPath(wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR);
 
     m_ptpicons = new tpicons();
-
-    delete l_pDir;
 }
 
 meteo_rewind_pi::~meteo_rewind_pi()
@@ -142,12 +89,6 @@ meteo_rewind_pi::~meteo_rewind_pi()
 
     delete m_worker_handler;
     m_worker_handler = nullptr;
-
-    delete g_PrivateDataDir;
-    g_PrivateDataDir = nullptr;
-
-    delete g_pData;
-    g_pData = nullptr;
 }
 
 int meteo_rewind_pi::Init()
@@ -159,7 +100,6 @@ int meteo_rewind_pi::Init()
     m_viewport_valid = false;
 
     m_parent_window = GetOCPNCanvasWindow();
-    eventsEnabled = true;
 
     AddLocaleCatalog(PLUGIN_CATALOG_NAME);
 
@@ -395,17 +335,6 @@ wxBitmap* meteo_rewind_pi::GetPlugInBitmap()
     return &m_ptpicons->m_bm_meteo_rewind_pi;
 }
 
-void meteo_rewind_pi::appendOSDirSlash(wxString* path)
-{
-    wxChar const sep = wxFileName::GetPathSeparator();
-    if (path->Last() != sep)
-        path->Append(sep);
-}
-
-void meteo_rewind_pi::SetToolbarTool()
-{
-}
-
 void meteo_rewind_pi::ToggleToolbarIcon()
 {
     if (m_dialog_shown) {
@@ -453,12 +382,12 @@ void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
 
 void meteo_rewind_pi::SaveConfig()
 {
-    m_settings.SaveSettings(*g_PrivateDataDir);
+    m_settings.SaveSettings(m_private_data_dir);
 }
 
 void meteo_rewind_pi::LoadConfig()
 {
-    m_settings.LoadSettings(*g_PrivateDataDir);
+    m_settings.LoadSettings(m_private_data_dir);
 }
 
 bool meteo_rewind_pi::SetSettings(const MrSettings& settings)

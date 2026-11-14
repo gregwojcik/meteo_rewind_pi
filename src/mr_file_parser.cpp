@@ -72,9 +72,7 @@ static constexpr WeatherIntField WEATHER_INT_FIELDS[] = {
 };
 // clang-format on
 
-MrFileParser::MrFileParser()
-{
-}
+MrFileParser::MrFileParser() = default;
 
 MrFileParser::~MrFileParser()
 {

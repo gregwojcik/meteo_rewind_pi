@@ -595,9 +595,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 }
 
 /* Destructor */
-MrControlDialog::~MrControlDialog()
-{
-}
+MrControlDialog::~MrControlDialog() = default;
 
 
 /* Controller Callbacks */

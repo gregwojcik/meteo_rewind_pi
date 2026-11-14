@@ -101,9 +101,7 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, 
     SetSizerAndFit(sizer);
 }
 
-MrPointTooltip::~MrPointTooltip()
-{
-}
+MrPointTooltip::~MrPointTooltip() = default;
 
 /* Sets header and content for tooltip */
 void MrPointTooltip::SetPoint(const Point& pt, const WeatherData* data, const VisParams& params)

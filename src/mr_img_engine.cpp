@@ -194,9 +194,7 @@ size_t GetCurrentIconIndex(double speed_kt)
 } // namespace
 
 
-MrImgEngine::MrImgEngine()
-{
-}
+MrImgEngine::MrImgEngine() = default;
 
 MrImgEngine::~MrImgEngine()
 {

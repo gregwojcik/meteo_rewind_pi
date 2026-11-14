@@ -97,9 +97,7 @@ struct MrApiFetcher::CurlHandles {
 /*                Lifecycle                 */
 /* **************************************** */
 
-MrApiFetcher::MrApiFetcher()
-{
-}
+MrApiFetcher::MrApiFetcher() = default;
 
 MrApiFetcher::~MrApiFetcher()
 {

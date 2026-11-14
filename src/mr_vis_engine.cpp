@@ -334,9 +334,7 @@ MrVisEngine::MrVisEngine(const MrModel& model, MrImgEngine& img_engine, const Mr
 {
 }
 
-MrVisEngine::~MrVisEngine()
-{
-}
+MrVisEngine::~MrVisEngine() = default;
 
 
 /* **************************************** */

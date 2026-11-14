@@ -794,7 +794,7 @@ ExportMode MrControlDialog::GetSelectedExportMode() const
 
 /* UI Event Handlers */
 
-void MrControlDialog::OnClose(wxCloseEvent& event)
+void MrControlDialog::OnClose(wxCloseEvent& /*event*/)
 {
     Hide(); // keeps dialog state on next Show() call
 
@@ -803,7 +803,7 @@ void MrControlDialog::OnClose(wxCloseEvent& event)
     }
 }
 
-void MrControlDialog::OnAddFile(wxCommandEvent& event)
+void MrControlDialog::OnAddFile(wxCommandEvent& /*event*/)
 {
     if (!m_plugin) return;
 
@@ -835,7 +835,7 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
     ShowFileOpError(FileOpMode::PARSE, error);
 }
 
-void MrControlDialog::OnRemoveFile(wxCommandEvent& event)
+void MrControlDialog::OnRemoveFile(wxCommandEvent& /*event*/)
 {
     // get selected file index from file list
     const long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
@@ -848,7 +848,7 @@ void MrControlDialog::OnRemoveFile(wxCommandEvent& event)
     m_plugin->RemoveFile(file_id);
 }
 
-void MrControlDialog::OnFileSelectionChanged(wxListEvent& event)
+void MrControlDialog::OnFileSelectionChanged(wxListEvent& /*event*/)
 {
     // get selected file index from file list
     const long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
@@ -926,7 +926,7 @@ void MrControlDialog::OnTrimChanged(wxDateEvent&)
     ToggleExportSection();
 }
 
-void MrControlDialog::OnFetchWeather(wxCommandEvent& event)
+void MrControlDialog::OnFetchWeather(wxCommandEvent& /*event*/)
 {
     if (!m_plugin) return;
 
@@ -960,7 +960,7 @@ void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
     OnVisSelectionChanged(event);
 }
 
-void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
+void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& /*event*/)
 {
     if (!m_plugin) return;
 
@@ -1008,7 +1008,7 @@ void MrControlDialog::OnExportNameToggle(wxCommandEvent&)
     ToggleExportSection();
 }
 
-void MrControlDialog::OnExportTracks(wxCommandEvent& event)
+void MrControlDialog::OnExportTracks(wxCommandEvent& /*event*/)
 {
     if (!m_plugin) return;
 
@@ -1100,7 +1100,7 @@ void MrControlDialog::OnUnitChanged(wxCommandEvent& event)
     UpdateSettingsSelection();
 }
 
-void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
+void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& /*event*/)
 {
     // read selected preset
     const UnitPreset preset = static_cast<UnitPreset>(m_choice_unit_preset->GetSelection());
@@ -1117,7 +1117,7 @@ void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
     UpdateSettingsSelection();
 }
 
-void MrControlDialog::OnOpenVisAfterFetchChanged(wxCommandEvent& event)
+void MrControlDialog::OnOpenVisAfterFetchChanged(wxCommandEvent& /*event*/)
 {
     MrSettings settings = m_settings;
     settings.SetOpenVisAfterFetch(m_chk_open_vis_after_fetch->GetValue());
@@ -1151,7 +1151,7 @@ void MrControlDialog::OnAutoUtcOffsetToggle(wxCommandEvent&)
     UpdateSettingsSelection();
 }
 
-void MrControlDialog::OnInfo(wxCommandEvent& event)
+void MrControlDialog::OnInfo(wxCommandEvent& /*event*/)
 {
     wxMessageBox(
         wxT("TODO: Add plugin information..."),
@@ -1936,6 +1936,8 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
         if (entry.file_id == static_cast<int>(second_id)) second_ptr = &entry;
         if (first_ptr && second_ptr) break;
     }
+
+    if (!first_ptr || !second_ptr) return 0;
 
     const auto& first = *first_ptr;
     const auto& second = *second_ptr;

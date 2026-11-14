@@ -313,7 +313,7 @@ void meteo_rewind_pi::ShowPreferencesDialog(wxWindow* parent)
 {
 }
 
-void meteo_rewind_pi::OnToolbarToolCallback(int id)
+void meteo_rewind_pi::OnToolbarToolCallback(int /*id*/)
 {
     ToggleToolbarIcon();
 }
@@ -322,7 +322,7 @@ void meteo_rewind_pi::OnToolbarToolDownCallback(int id)
 {
 }
 
-void meteo_rewind_pi::OnToolbarToolUpCallback(int id)
+void meteo_rewind_pi::OnToolbarToolUpCallback(int /*id*/)
 {
     m_ptpicons->SetScaleFactor();
 }
@@ -331,7 +331,7 @@ void meteo_rewind_pi::SetPluginMessage(wxString& message_id, wxString& message_b
 {
 }
 
-bool meteo_rewind_pi::KeyboardEventHook(wxKeyEvent& event)
+bool meteo_rewind_pi::KeyboardEventHook(wxKeyEvent& /*event*/)
 {
     return false;
 }
@@ -395,11 +395,11 @@ wxBitmap* meteo_rewind_pi::GetPlugInBitmap()
     return &m_ptpicons->m_bm_meteo_rewind_pi;
 }
 
-void meteo_rewind_pi::appendOSDirSlash(wxString* pString)
+void meteo_rewind_pi::appendOSDirSlash(wxString* path)
 {
     wxChar sep = wxFileName::GetPathSeparator();
-    if (pString->Last() != sep)
-        pString->Append(sep);
+    if (path->Last() != sep)
+        path->Append(sep);
 }
 
 void meteo_rewind_pi::SetToolbarTool()
@@ -528,7 +528,7 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
     m_gui_scale = gui_scale;
 }
 
-bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvas_index, int priority)
+bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* /*pcontext*/, PlugIn_ViewPort* vp, int /*canvas_index*/, int priority)
 {
 
     // check if rendering is safe and on correct layer
@@ -541,7 +541,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_V
     return true;
 }
 
-bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvas_index, int priority)
+bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int /*canvas_index*/, int priority)
 {
     // check if rendering is safe and on correct layer
     if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;

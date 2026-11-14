@@ -216,7 +216,7 @@ public:
     bool RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvas_index, int priority = -1) override;
     bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvas_index, int priority = -1) override;
 
-    void appendOSDirSlash(wxString* pString);
+    void appendOSDirSlash(wxString* path);
     void SetToolbarTool();
     void ToggleToolbarIcon();
 

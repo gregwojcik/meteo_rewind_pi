@@ -101,9 +101,9 @@ double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
     const double d_lat = (lat_2 - lat_1) * DEG_TO_RAD;
     const double d_lon = (lon_2 - lon_1) * DEG_TO_RAD;
 
-    const double a = std::sin(d_lat / 2.0) * std::sin(d_lat / 2.0)
-                   + std::cos(lat_1 * DEG_TO_RAD) * std::cos(lat_2 * DEG_TO_RAD)
-                         * std::sin(d_lon / 2.0) * std::sin(d_lon / 2.0);
+    const double a = (std::sin(d_lat / 2.0) * std::sin(d_lat / 2.0))
+                   + (std::cos(lat_1 * DEG_TO_RAD) * std::cos(lat_2 * DEG_TO_RAD)
+                       * std::sin(d_lon / 2.0) * std::sin(d_lon / 2.0));
 
     const double c = 2.0 * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
 
@@ -174,7 +174,7 @@ double InterpolateLinear(double a, double b, double fraction)
     if (std::isnan(a)) return b;
     if (std::isnan(b)) return a;
 
-    return a + fraction * (b - a);
+    return a + (fraction * (b - a));
 }
 
 int InterpolateNearest(int a, int b, double fraction)
@@ -213,11 +213,11 @@ std::pair<double, double> InterpolateVector(double val_a, double dir_a, double v
     const double v_b = val_b * std::cos(dir_b * DEG_TO_RAD);
 
     // interpolate each component linearly
-    const double u = u_a + fraction * (u_b - u_a);
-    const double v = v_a + fraction * (v_b - v_a);
+    const double u = u_a + (fraction * (u_b - u_a));
+    const double v = v_a + (fraction * (v_b - v_a));
 
     // calculate speed as vector length
-    double out_val = std::sqrt(u * u + v * v);
+    double out_val = std::sqrt((u * u) + (v * v));
     double out_dir = 0.0;
 
     if (out_val < 0.05) {

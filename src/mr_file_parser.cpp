@@ -670,10 +670,7 @@ int MrFileParser::TrimPointsByTime(std::vector<Point>& points, std::time_t trim_
     const int size_before = static_cast<int>(points.size());
 
     auto is_outside_range = [&](const Point& pt) {
-        if ((pt.timestamp < trim_min) || (pt.timestamp >= trim_max)) {
-            return true;
-        }
-        return false;
+        return (pt.timestamp < trim_min) || (pt.timestamp >= trim_max);
     };
 
     auto it = std::remove_if(points.begin(), points.end(), is_outside_range);

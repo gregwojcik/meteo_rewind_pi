@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -309,9 +310,9 @@ void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
     und_width = vis_width + VIS_LINE_UNDERLAY_WIDTH;
 
     // set vis and underlay widths to the supported max if exceeded
-    if (vis_width > max_inner_width) vis_width = max_inner_width;
-    if (vis_width < 1.0) vis_width = 1.0;
-    if (und_width > max_width) und_width = max_width;
+    vis_width = std::min(vis_width, max_inner_width);
+    vis_width = std::max(vis_width, 1.0f);
+    und_width = std::min(und_width, max_width);
 }
 
 wxPen CreateVisPen(const wxColour& color, int width)

@@ -1307,7 +1307,7 @@ void MrControlDialog::UpdateFileListHeight()
     const bool has_scroll_line = (columns_width > m_file_list->GetClientSize().GetWidth()) && (item_count >= rows_count);
 
     const int scroll_height = has_scroll_line ? wxSystemSettings::GetMetric(wxSYS_HSCROLL_Y, m_file_list) : 0;
-    const int list_height = row_rect.GetTop() + rows_count * row_rect.GetHeight();
+    const int list_height = row_rect.GetTop() + (rows_count * row_rect.GetHeight());
     const int border_height = m_file_list->GetWindowBorderSize().GetHeight();
 
     m_file_list->SetMinSize(wxSize(-1, list_height + border_height + scroll_height));

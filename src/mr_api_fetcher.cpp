@@ -491,11 +491,8 @@ bool MrApiFetcher::StartCurlTransfer(CURLM* multi, CURL* curl, FetchJob& job, Ap
     }
 
     const CURLMcode res = curl_multi_add_handle(multi, curl);
-    if (!CheckCurlMultiResult(res, "curl_multi_add_handle", out_stats)) {
-        return false;
-    }
 
-    return true;
+    return CheckCurlMultiResult(res, "curl_multi_add_handle", out_stats);
 }
 
 bool MrApiFetcher::ProcessCurlResult(CURL* curl, CURLcode res, FetchJob& job, DataFetchStats& out_stats)

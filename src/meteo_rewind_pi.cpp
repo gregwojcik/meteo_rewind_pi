@@ -144,10 +144,10 @@ meteo_rewind_pi::~meteo_rewind_pi()
     m_worker_handler = nullptr;
 
     delete g_PrivateDataDir;
-    g_PrivateDataDir = NULL;
+    g_PrivateDataDir = nullptr;
 
     delete g_pData;
-    g_pData = NULL;
+    g_pData = nullptr;
 }
 
 int meteo_rewind_pi::Init()
@@ -197,7 +197,7 @@ int meteo_rewind_pi::Init()
         m_ptpicons->m_s_meteo_rewind_pi,
         m_ptpicons->m_s_meteo_rewind_toggled_pi,
         wxITEM_CHECK,
-        _("MeteoRewind"), wxS(""), NULL,
+        _("MeteoRewind"), wxS(""), nullptr,
         TOOLBAR_PLUGIN_POSITION, 0, this);
 #else
     m_meteo_rewind_button_id = InsertPlugInTool(

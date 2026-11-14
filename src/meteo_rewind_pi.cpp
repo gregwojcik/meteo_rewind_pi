@@ -231,7 +231,7 @@ int meteo_rewind_pi::GetPlugInVersionPost()
 
 wxString meteo_rewind_pi::GetCommonName()
 {
-    return _T(PLUGIN_COMMON_NAME);
+    return wxS(PLUGIN_COMMON_NAME);
 }
 
 wxString meteo_rewind_pi::GetShortDescription()

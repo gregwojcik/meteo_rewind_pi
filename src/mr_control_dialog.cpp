@@ -798,7 +798,7 @@ void MrControlDialog::OnClose(wxCloseEvent& /*event*/)
 {
     Hide(); // keeps dialog state on next Show() call
 
-    if (m_plugin && m_plugin->m_dialog_shown) {
+    if (m_plugin && m_plugin->IsDialogShown()) {
         m_plugin->ToggleToolbarIcon();
     }
 }

@@ -397,7 +397,7 @@ wxBitmap* meteo_rewind_pi::GetPlugInBitmap()
 
 void meteo_rewind_pi::appendOSDirSlash(wxString* path)
 {
-    wxChar sep = wxFileName::GetPathSeparator();
+    wxChar const sep = wxFileName::GetPathSeparator();
     if (path->Last() != sep)
         path->Append(sep);
 }

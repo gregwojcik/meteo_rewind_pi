@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -296,8 +297,8 @@ void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
     }
 
     // get max widths for line and point
-    const GLfloat max_line_width = (line_range[1] >= 1.0) ? line_range[1] : 1.0;
-    const GLfloat max_point_size = (point_range[1] >= 1.0) ? point_range[1] : 1.0;
+    const GLfloat max_line_width = (line_range[1] >= 1.0f) ? line_range[1] : 1.0f;
+    const GLfloat max_point_size = (point_range[1] >= 1.0f) ? point_range[1] : 1.0f;
 
     // get max width; this is for track line + underlay
     const GLfloat max_width = (max_line_width < max_point_size) ? max_line_width : max_point_size;
@@ -309,9 +310,9 @@ void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
     und_width = vis_width + VIS_LINE_UNDERLAY_WIDTH;
 
     // set vis and underlay widths to the supported max if exceeded
-    if (vis_width > max_inner_width) vis_width = max_inner_width;
-    if (vis_width < 1.0) vis_width = 1.0;
-    if (und_width > max_width) und_width = max_width;
+    vis_width = std::min(vis_width, max_inner_width);
+    vis_width = std::max(vis_width, 1.0f);
+    und_width = std::min(und_width, max_width);
 }
 
 wxPen CreateVisPen(const wxColour& color, int width)
@@ -333,9 +334,7 @@ MrVisEngine::MrVisEngine(const MrModel& model, MrImgEngine& img_engine, const Mr
 {
 }
 
-MrVisEngine::~MrVisEngine()
-{
-}
+MrVisEngine::~MrVisEngine() = default;
 
 
 /* **************************************** */
@@ -521,7 +520,7 @@ void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, 
 
         for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
             const ScalarParam scalar = scalars[scalar_idx];
-            if (scalar == ScalarParam::None) continue;
+            if (scalar == ScalarParam::NONE) continue;
 
             std::vector<bool> edge_has_data(pts.size() - 1, false);
 
@@ -537,7 +536,7 @@ void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, 
                 // get the current sampled value
                 double curr_val = 0.0;
                 const WeatherData* data = weather.Find(pts[i]);
-                const bool curr_val_ok = data && TryGetScalarValue(*data, scalar, curr_val);
+                const bool curr_val_ok = (data != nullptr) && TryGetScalarValue(*data, scalar, curr_val);
 
                 // update scalar value range for legend
                 if (curr_val_ok) {
@@ -988,7 +987,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
             glColor4ub(255, 255, 255, 255);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
+                if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
                 for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
@@ -1004,7 +1003,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
             glPointSize(gl_vis_width);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
+                if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
                 for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
@@ -1064,7 +1063,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
             dc.SetPen(CreateVisPen(wxColour(255, 255, 255), vis_width + VIS_LINE_UNDERLAY_WIDTH));
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
+                if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
                 for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
@@ -1081,7 +1080,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
 
         const auto draw_gradient = [&]() {
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
-                if (scalars[scalar_idx] == ScalarParam::None) continue;
+                if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
                 for (const auto& range : vis.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
@@ -1129,7 +1128,7 @@ Takes:
 */
 void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale)
 {
-    if (param == VectorParam::None) return;
+    if (param == VectorParam::NONE) return;
 
     if (textures.empty()) {
         RenderVectorFallbackGL(param, track_half_width, obj_scale);
@@ -1169,7 +1168,7 @@ void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned 
 */
 void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale)
 {
-    if (param == VectorParam::None) return;
+    if (param == VectorParam::NONE) return;
 
     glColor4ub(0, 0, 0, 255);
     glBegin(GL_TRIANGLES);
@@ -1192,7 +1191,7 @@ void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_wi
 /* Renders vector bitmaps in device context; falls back to triangles when unavailable. */
 void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, float obj_scale) const
 {
-    if (param == VectorParam::None) return;
+    if (param == VectorParam::NONE) return;
 
     if (bitmaps.empty()) {
         RenderVectorFallbackDC(dc, param, track_half_width, obj_scale);
@@ -1200,7 +1199,7 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
     }
 
     // create graphics context from dc for bitmap rotation
-    std::unique_ptr<wxGraphicsContext> graphics(wxGraphicsContext::CreateFromUnknownDC(dc));
+    const std::unique_ptr<wxGraphicsContext> graphics(wxGraphicsContext::CreateFromUnknownDC(dc));
     if (!graphics) {
         RenderVectorFallbackDC(dc, param, track_half_width, obj_scale);
         return;
@@ -1244,7 +1243,7 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
 */
 void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const
 {
-    if (param == VectorParam::None) return;
+    if (param == VectorParam::NONE) return;
 
     dc.SetPen(wxPen(wxColour(0, 0, 0)));
     dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
@@ -1333,7 +1332,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
     const int entry_height = (font_height * 2) + bar_height + margin + title_gap;
 
     // current legend entry position (x, y)
-    int entry_x = vp.pix_width - margin - bar_width;
+    const int entry_x = vp.pix_width - margin - bar_width;
     int entry_y = vp.pix_height - bottom_margin - (entry_height * static_cast<int>(scalar_count));
 
     // draw text with TexFontPI (alternative to wxDC for OpenGL)
@@ -1350,7 +1349,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
 
         // take scalar; skip if None
         const ScalarParam scalar = scalars[scalar_idx];
-        if (scalar == ScalarParam::None) continue;
+        if (scalar == ScalarParam::NONE) continue;
 
         const int bar_y = entry_y + font_height + title_gap;
         const int label_y = bar_y + bar_height;
@@ -1431,7 +1430,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
     const int entry_height = (font_height * 2) + bar_height + margin + title_gap;
 
     // current legend entry position (x, y)
-    int entry_x = vp.pix_width - margin - bar_width;
+    const int entry_x = vp.pix_width - margin - bar_width;
     int entry_y = vp.pix_height - bottom_margin - (entry_height * static_cast<int>(scalar_count));
 
     /* Legend Render */
@@ -1440,7 +1439,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
 
         // take scalar; skip if None
         const ScalarParam scalar = scalars[scalar_idx];
-        if (scalar == ScalarParam::None) continue;
+        if (scalar == ScalarParam::NONE) continue;
 
         const int bar_y = entry_y + font_height + title_gap;
         const int label_y = bar_y + bar_height;
@@ -1535,7 +1534,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     GLfloat track_marker_width = gl_vis_width;
 
     if (scalar_count == 2) {
-        scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0;
+        scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0f;
         track_half_width = scalar_offset + (gl_und_width / 2.0);
         track_marker_width = (gl_vis_width * 2.0f) + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH);
     }

@@ -128,8 +128,8 @@ constexpr const char* VECTOR_PARAM_ICON_FILES[] = {
     "ocean_current_direction.svg",
 };
 
-static_assert(std::size(SCALAR_PARAM_ICON_FILES) == (static_cast<size_t>(ScalarParam::OceanCurrentVelocity) + 1));
-static_assert(std::size(VECTOR_PARAM_ICON_FILES) == (static_cast<size_t>(VectorParam::OceanCurrent) + 1));
+static_assert(std::size(SCALAR_PARAM_ICON_FILES) == (static_cast<size_t>(ScalarParam::OCEAN_CURRENT_VELOCITY) + 1));
+static_assert(std::size(VECTOR_PARAM_ICON_FILES) == (static_cast<size_t>(VectorParam::OCEAN_CURRENT) + 1));
 
 
 /* **************************************** */
@@ -194,9 +194,7 @@ size_t GetCurrentIconIndex(double speed_kt)
 } // namespace
 
 
-MrImgEngine::MrImgEngine()
-{
-}
+MrImgEngine::MrImgEngine() = default;
 
 MrImgEngine::~MrImgEngine()
 {
@@ -267,17 +265,17 @@ bool MrImgEngine::TryGetVectorIconIndex(VectorParam param, double value, int& ou
     if (!std::isfinite(value)) return false;
 
     switch (param) {
-        case VectorParam::Wind:
+        case VectorParam::WIND:
             out_idx = static_cast<int>(GetWindIconIndex(value));
             break;
 
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
             out_idx = static_cast<int>(GetWaveIconIndex(value));
             break;
 
-        case VectorParam::OceanCurrent:
+        case VectorParam::OCEAN_CURRENT:
             out_idx = static_cast<int>(GetCurrentIconIndex(value));
             break;
 
@@ -522,15 +520,15 @@ void MrImgEngine::PrepareBitmaps(int img_size)
 const std::vector<unsigned int>& MrImgEngine::GetVectorTextures(VectorParam param) const
 {
     switch (param) {
-        case VectorParam::Wind:
+        case VectorParam::WIND:
             return m_wind_arrow_textures;
 
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
             return m_wave_arrow_textures;
 
-        case VectorParam::OceanCurrent:
+        case VectorParam::OCEAN_CURRENT:
             return m_curr_arrow_textures;
 
         default: {
@@ -548,15 +546,15 @@ const std::vector<unsigned int>& MrImgEngine::GetWeatherCodeTextures() const
 const std::vector<wxBitmap>& MrImgEngine::GetVectorBitmaps(VectorParam param) const
 {
     switch (param) {
-        case VectorParam::Wind:
+        case VectorParam::WIND:
             return m_wind_arrow_bitmaps;
 
-        case VectorParam::Wave:
-        case VectorParam::WindWave:
-        case VectorParam::Swell:
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
             return m_wave_arrow_bitmaps;
 
-        case VectorParam::OceanCurrent:
+        case VectorParam::OCEAN_CURRENT:
             return m_curr_arrow_bitmaps;
 
         default: {

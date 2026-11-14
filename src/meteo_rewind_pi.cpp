@@ -144,15 +144,15 @@ meteo_rewind_pi::~meteo_rewind_pi()
     m_worker_handler = nullptr;
 
     delete g_PrivateDataDir;
-    g_PrivateDataDir = NULL;
+    g_PrivateDataDir = nullptr;
 
     delete g_pData;
-    g_pData = NULL;
+    g_pData = nullptr;
 }
 
-int meteo_rewind_pi::Init(void)
+int meteo_rewind_pi::Init()
 {
-    m_btpDialog = false;
+    m_dialog_shown = false;
     m_cursor_lat = 0.0;
     m_cursor_lon = 0.0;
     m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
@@ -197,8 +197,8 @@ int meteo_rewind_pi::Init(void)
         m_ptpicons->m_s_meteo_rewind_pi,
         m_ptpicons->m_s_meteo_rewind_toggled_pi,
         wxITEM_CHECK,
-        _("MeteoRewind"), wxS(""), NULL,
-        meteo_rewind_POSITION, 0, this);
+        _("MeteoRewind"), wxS(""), nullptr,
+        TOOLBAR_PLUGIN_POSITION, 0, this);
 #else
     m_meteo_rewind_button_id = InsertPlugInTool(
         _("MeteoRewind"),
@@ -206,7 +206,7 @@ int meteo_rewind_pi::Init(void)
         &m_ptpicons->m_bm_meteo_rewind_pi,
         wxITEM_CHECK,
         _("MeteoRewind"), wxS(""), NULL,
-        meteo_rewind_POSITION, 0, this);
+        TOOLBAR_PLUGIN_POSITION, 0, this);
 #endif
 
     // clang-format off
@@ -222,11 +222,11 @@ int meteo_rewind_pi::Init(void)
     // clang-format on
 }
 
-void meteo_rewind_pi::LateInit(void)
+void meteo_rewind_pi::LateInit()
 {
 }
 
-bool meteo_rewind_pi::DeInit(void)
+bool meteo_rewind_pi::DeInit()
 {
     // stop and unbind timers
     m_process_timer.Stop();
@@ -304,7 +304,7 @@ wxString meteo_rewind_pi::GetLongDescription()
     return _(PLUGIN_LONG_DESCRIPTION);
 }
 
-int meteo_rewind_pi::GetToolbarToolCount(void)
+int meteo_rewind_pi::GetToolbarToolCount()
 {
     return 1;
 }
@@ -313,7 +313,7 @@ void meteo_rewind_pi::ShowPreferencesDialog(wxWindow* parent)
 {
 }
 
-void meteo_rewind_pi::OnToolbarToolCallback(int id)
+void meteo_rewind_pi::OnToolbarToolCallback(int /*id*/)
 {
     ToggleToolbarIcon();
 }
@@ -322,7 +322,7 @@ void meteo_rewind_pi::OnToolbarToolDownCallback(int id)
 {
 }
 
-void meteo_rewind_pi::OnToolbarToolUpCallback(int id)
+void meteo_rewind_pi::OnToolbarToolUpCallback(int /*id*/)
 {
     m_ptpicons->SetScaleFactor();
 }
@@ -331,7 +331,7 @@ void meteo_rewind_pi::SetPluginMessage(wxString& message_id, wxString& message_b
 {
 }
 
-bool meteo_rewind_pi::KeyboardEventHook(wxKeyEvent& event)
+bool meteo_rewind_pi::KeyboardEventHook(wxKeyEvent& /*event*/)
 {
     return false;
 }
@@ -354,7 +354,7 @@ bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
                             || (params.GetVectorCount() > 0)
                             || (params.GetSymbolCount() > 0);
 
-    const bool can_hit_test = (m_btpDialog)
+    const bool can_hit_test = (m_dialog_shown)
                            && (m_model.HasTrack())
                            && (has_vis_param);
 
@@ -395,27 +395,27 @@ wxBitmap* meteo_rewind_pi::GetPlugInBitmap()
     return &m_ptpicons->m_bm_meteo_rewind_pi;
 }
 
-void meteo_rewind_pi::appendOSDirSlash(wxString* pString)
+void meteo_rewind_pi::appendOSDirSlash(wxString* path)
 {
-    wxChar sep = wxFileName::GetPathSeparator();
-    if (pString->Last() != sep)
-        pString->Append(sep);
+    wxChar const sep = wxFileName::GetPathSeparator();
+    if (path->Last() != sep)
+        path->Append(sep);
 }
 
-void meteo_rewind_pi::SetToolbarTool(void)
+void meteo_rewind_pi::SetToolbarTool()
 {
 }
 
-void meteo_rewind_pi::ToggleToolbarIcon(void)
+void meteo_rewind_pi::ToggleToolbarIcon()
 {
-    if (m_btpDialog) {
-        m_btpDialog = false;
+    if (m_dialog_shown) {
+        m_dialog_shown = false;
         SetToolbarItemState(m_meteo_rewind_button_id, false);
         m_control_dialog->Hide();
         return;
     }
 
-    m_btpDialog = true;
+    m_dialog_shown = true;
     SetToolbarItemState(m_meteo_rewind_button_id, true);
     m_control_dialog->Show();
 }
@@ -448,7 +448,7 @@ void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
     // run processing in worker thread
     if (!m_file_parser.TryProcess(m_worker_handler, m_model.GetFiles(), m_model.GetWeather(), std::move(process_opts))) return;
 
-    m_control_dialog->OnFileOpStarted(FileOpMode::Process);
+    m_control_dialog->OnFileOpStarted(FileOpMode::PROCESS);
 }
 
 void meteo_rewind_pi::SaveConfig()
@@ -528,11 +528,11 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
     m_gui_scale = gui_scale;
 }
 
-bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvasIndex, int priority)
+bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* /*pcontext*/, PlugIn_ViewPort* vp, int /*canvas_index*/, int priority)
 {
 
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || !m_model.HasTrack() || !vp || !vp->bValid) return false;
+    if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
@@ -541,10 +541,10 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_V
     return true;
 }
 
-bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvasIndex, int priority)
+bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int /*canvas_index*/, int priority)
 {
     // check if rendering is safe and on correct layer
-    if (!m_btpDialog || !m_model.HasTrack() || !vp || !vp->bValid) return false;
+    if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;
     if (priority != OVERLAY_LEGACY) return false;
 
     SetCurrentViewPort(*vp);
@@ -560,7 +560,7 @@ FileError meteo_rewind_pi::AddFile(const wxString& path_in)
     }
 
     // check file count limit
-    if ((int)m_model.GetFiles().entries.size() >= MAX_FILE_COUNT) {
+    if (m_model.GetFiles().entries.size() >= MAX_FILE_COUNT) {
         return FileError::ERR_FILE_LIMIT_REACHED;
     }
 
@@ -578,7 +578,7 @@ FileError meteo_rewind_pi::AddFile(const wxString& path_in)
         return FileError::ERR_INTERNAL;
     }
 
-    m_control_dialog->OnFileOpStarted(FileOpMode::Parse);
+    m_control_dialog->OnFileOpStarted(FileOpMode::PARSE);
 
     return FileError::OK;
 }
@@ -624,7 +624,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
     // validate export input and set options for the selected mode
     switch (exp_mode) {
 
-        case ExportMode::Source: {
+        case ExportMode::SOURCE: {
 
             exp_opts.file_ids = m_control_dialog->GetCheckedFilesIds();
             if (exp_opts.file_ids.empty()) {
@@ -634,7 +634,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
             break;
         }
 
-        case ExportMode::Processed: {
+        case ExportMode::PROCESSED: {
 
             if (HasProcessInputChanged()) {
                 return FileError::ERR_OPERATION_IN_PROGRESS;
@@ -649,6 +649,9 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
 
             break;
         }
+
+        default:
+            return FileError::ERR_INTERNAL;
     }
 
     exp_opts.path_out = path_out.ToStdString();
@@ -658,7 +661,7 @@ FileError meteo_rewind_pi::ExportTracks(const wxString& path_out, ExportMode exp
         return FileError::ERR_INTERNAL;
     }
 
-    m_control_dialog->OnFileOpStarted(FileOpMode::Export);
+    m_control_dialog->OnFileOpStarted(FileOpMode::EXPORT);
 
     return FileError::OK;
 }
@@ -703,10 +706,10 @@ void meteo_rewind_pi::CancelFetch()
 
 void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
 {
-    WeatherRecord record = event.GetPayload<WeatherRecord>();
+    const WeatherRecord record = event.GetPayload<WeatherRecord>();
 
     // save fetched weather record to model
-    if (!m_model.StoreWeather(std::move(record))) {
+    if (!m_model.StoreWeather(record)) {
         wxLogMessage("MeteoRewind: [CACHE] ERROR: Weather data could not be saved");
         return;
     }
@@ -718,7 +721,7 @@ void meteo_rewind_pi::PointFetched(wxThreadEvent& event)
 
 void meteo_rewind_pi::FetchCompleted(wxThreadEvent& event)
 {
-    FetchResult result = event.GetPayload<FetchResult>();
+    const FetchResult result = event.GetPayload<FetchResult>();
 
     // update stats; trigger vis rebuilding; release fetch slot and reset cancel flag
     m_model.SetFetchStats(result.stats);
@@ -740,19 +743,21 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     if (error == FileError::OK) {
         try {
             switch (result->mode) {
-                case FileOpMode::Parse:
+
+                case FileOpMode::PARSE:
                     m_model.AddFileEntry(std::move(result->entry));
-                    m_model.StoreWeatherBatch(std::move(result->weather));
+                    m_model.StoreWeatherBatch(result->weather);
                     m_vis_engine.InvalidateWeather(); // new file may contain new weather data
                     break;
 
-                case FileOpMode::Process:
+                case FileOpMode::PROCESS:
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
                     m_vis_engine.ResetData(); // new track resets all vis data
                     break;
 
-                case FileOpMode::Export:
+                case FileOpMode::EXPORT:
+                default:
                     break;
             }
         }
@@ -763,12 +768,12 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     }
 
     // invalidate track and vis data if processing failed; necessary to clear outdated track from model and vis data
-    if ((result->mode == FileOpMode::Process) && (error != FileError::OK)) {
+    if ((result->mode == FileOpMode::PROCESS) && (error != FileError::OK)) {
         m_model.InvalidateTrack();
         m_vis_engine.ResetData();
     }
 
-    if (result->mode == FileOpMode::Process) {
+    if (result->mode == FileOpMode::PROCESS) {
 
         // save input of finished processing; process opts in model are synchronized with current track; prevents processing loop
         m_model.SetProcessOpts(m_file_parser.GetActiveRequest().process_opts);

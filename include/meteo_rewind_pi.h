@@ -183,42 +183,42 @@ public:
     meteo_rewind_pi(void* ppimgr);
     ~meteo_rewind_pi();
 
-    wxWindow* m_parent_window;
+    wxWindow* m_parent_window = nullptr;
 
-    int Init(void);
-    bool DeInit(void);
-    void LateInit(void);
+    int Init() override;
+    bool DeInit() override;
+    void LateInit() override;
 
-    int GetPlugInVersionMajor();
-    int GetPlugInVersionMinor();
-    int GetPlugInVersionPatch();
-    int GetPlugInVersionPost();
-    int GetAPIVersionMajor();
-    int GetAPIVersionMinor();
-    wxBitmap* GetPlugInBitmap();
-    wxString GetCommonName();
-    wxString GetShortDescription();
-    wxString GetLongDescription();
+    int GetPlugInVersionMajor() override;
+    int GetPlugInVersionMinor() override;
+    int GetPlugInVersionPatch() override;
+    int GetPlugInVersionPost() override;
+    int GetAPIVersionMajor() override;
+    int GetAPIVersionMinor() override;
+    wxBitmap* GetPlugInBitmap() override;
+    wxString GetCommonName() override;
+    wxString GetShortDescription() override;
+    wxString GetLongDescription() override;
 
-    int GetToolbarToolCount(void);
-    void ShowPreferencesDialog(wxWindow* parent);
-    void OnToolbarToolCallback(int id);
-    void OnToolbarToolDownCallback(int id);
-    void OnToolbarToolUpCallback(int id);
-    void SetPluginMessage(wxString& message_id, wxString& message_body);
+    int GetToolbarToolCount() override;
+    void ShowPreferencesDialog(wxWindow* parent) override;
+    void OnToolbarToolCallback(int id) override;
+    void OnToolbarToolDownCallback(int id) override;
+    void OnToolbarToolUpCallback(int id) override;
+    void SetPluginMessage(wxString& message_id, wxString& message_body) override;
 
-    bool KeyboardEventHook(wxKeyEvent& event);
-    bool MouseEventHook(wxMouseEvent& event);
-    void SetCursorLatLon(double lat, double lon);
+    bool KeyboardEventHook(wxKeyEvent& event) override;
+    bool MouseEventHook(wxMouseEvent& event) override;
+    void SetCursorLatLon(double lat, double lon) override;
 
-    void SetColorScheme(PI_ColorScheme cs);
-    void SetCurrentViewPort(PlugIn_ViewPort& vp);
-    bool RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1);
-    bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvasIndex, int priority = -1);
+    void SetColorScheme(PI_ColorScheme cs) override;
+    void SetCurrentViewPort(PlugIn_ViewPort& vp) override;
+    bool RenderGLOverlayMultiCanvas(wxGLContext* pcontext, PlugIn_ViewPort* vp, int canvas_index, int priority = -1) override;
+    bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvas_index, int priority = -1) override;
 
-    void appendOSDirSlash(wxString* pString);
-    void SetToolbarTool(void);
-    void ToggleToolbarIcon(void);
+    void appendOSDirSlash(wxString* path);
+    void SetToolbarTool();
+    void ToggleToolbarIcon();
 
     /* Settings */
     const MrSettings& GetSettings() const { return m_settings; }
@@ -243,30 +243,31 @@ public:
     void UpdateVis(const VisParams& params);
 
     tpicons* m_ptpicons;
-    bool eventsEnabled;
-    bool m_btpDialog;
-    int m_meteo_rewind_button_id;
+    bool eventsEnabled = false;
+    bool m_dialog_shown = false;
+    int m_meteo_rewind_button_id = 0;
 
-    PI_ColorScheme m_color_scheme;
+    PI_ColorScheme m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
+
     PlugIn_ViewPort m_current_vp;
-    bool m_viewport_valid;
+    bool m_viewport_valid = false;
 
     float m_obj_scale = 0.0;
     double m_gui_scale = 1.0;
 
     // Plugin's main control dialog - View
-    MrControlDialog* m_control_dialog;
+    MrControlDialog* m_control_dialog = nullptr;
 
     // Text tooltip for currently hovered track point
-    MrPointTooltip* m_point_tooltip;
+    MrPointTooltip* m_point_tooltip = nullptr;
 
 private:
     /* Timers */
     void OnZoomTimer(wxTimerEvent&);    // Handles zoom timer to avoid excessive viewport updates while zooming
     void OnProcessTimer(wxTimerEvent&); // Starts processing when inputs change and both workers are idle
 
-    void SaveConfig(void);
-    void LoadConfig(void);
+    void SaveConfig();
+    void LoadConfig();
 
     // Commits a complete parse/process/export result received from the file worker
     void FileOpCompleted(wxThreadEvent& event);
@@ -292,8 +293,8 @@ private:
     MrImgEngine m_img_engine;
     MrVisEngine m_vis_engine{m_model, m_img_engine, m_settings};
 
-    double m_cursor_lat;
-    double m_cursor_lon;
+    double m_cursor_lat = 0.0;
+    double m_cursor_lon = 0.0;
 };
 
 #endif // METEO_REWINDPI_H

@@ -67,7 +67,7 @@ double ConvertTempUnit(double value, TempUnit from, TempUnit to)
             return value_celsius;
 
         case TempUnit::FAHRENHEIT:
-            return value_celsius * 9.0 / 5.0 + 32.0;
+            return (value_celsius * 9.0 / 5.0) + 32.0;
     }
 
     return value;

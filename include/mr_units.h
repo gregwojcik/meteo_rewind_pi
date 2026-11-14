@@ -2,6 +2,7 @@
 #define MR_UNITS_H
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 #include <wx/string.h>
@@ -11,21 +12,21 @@
 /* **************************************** */
 
 // `UnitPreset` - predefined sets of user-facing units
-enum class UnitPreset {
-    Nautical,
-    Metric,
-    Imperial,
-    Custom
+enum class UnitPreset : std::uint8_t {
+    NAUTICAL,
+    METRIC,
+    IMPERIAL,
+    CUSTOM
 };
 
 // `TempUnit` - supported temperature units
-enum class TempUnit {
+enum class TempUnit : std::uint8_t {
     CELSIUS,
     FAHRENHEIT
 };
 
 // `SpeedUnit` - supported speed units
-enum class SpeedUnit {
+enum class SpeedUnit : std::uint8_t {
     KT,
     KMPH,
     MPS,
@@ -33,7 +34,7 @@ enum class SpeedUnit {
 };
 
 // `DistUnit` - supported horizontal distance units
-enum class DistUnit {
+enum class DistUnit : std::uint8_t {
     NM,
     KM,
     M,
@@ -41,25 +42,25 @@ enum class DistUnit {
 };
 
 // `HeightUnit` - supported vertical length units
-enum class HeightUnit {
+enum class HeightUnit : std::uint8_t {
     M,
     FT
 };
 
 // `RainUnit` - supported rainfall units
-enum class RainUnit {
+enum class RainUnit : std::uint8_t {
     MM,
     INCH
 };
 
 // `SnowUnit` - supported snowfall units
-enum class SnowUnit {
+enum class SnowUnit : std::uint8_t {
     CM,
     INCH
 };
 
 // `PressUnit` - supported atmospheric pressure units
-enum class PressUnit {
+enum class PressUnit : std::uint8_t {
     HPA,
     MMHG,
     INHG
@@ -86,7 +87,7 @@ double ConvertPressUnit(double value, PressUnit from, PressUnit to);
 template <typename Unit>
 struct UnitDef {
     Unit unit;
-    const char* id;
+    const char* id = nullptr;
     wxString label;
 };
 

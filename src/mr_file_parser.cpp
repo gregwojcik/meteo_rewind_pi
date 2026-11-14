@@ -72,9 +72,7 @@ static constexpr WeatherIntField WEATHER_INT_FIELDS[] = {
 };
 // clang-format on
 
-MrFileParser::MrFileParser()
-{
-}
+MrFileParser::MrFileParser() = default;
 
 MrFileParser::~MrFileParser()
 {
@@ -85,7 +83,7 @@ bool MrFileParser::TryParse(wxEvtHandler* owner, ParseOptions parse_opts)
 {
     // create file request for parsing
     FileRequest request;
-    request.mode = FileOpMode::Parse;
+    request.mode = FileOpMode::PARSE;
     request.parse_opts = std::move(parse_opts);
 
     return TryStart(owner, std::move(request));
@@ -95,7 +93,7 @@ bool MrFileParser::TryProcess(wxEvtHandler* owner, const Files& files, const Wea
 {
     // create file request for processing
     FileRequest request;
-    request.mode = FileOpMode::Process;
+    request.mode = FileOpMode::PROCESS;
     request.files = &files;
     request.weather = &weather;
     request.process_opts = std::move(process_opts);
@@ -107,7 +105,7 @@ bool MrFileParser::TryExport(wxEvtHandler* owner, const Files& files, const Trac
 {
     // create file request for exporting
     FileRequest request;
-    request.mode = FileOpMode::Export;
+    request.mode = FileOpMode::EXPORT;
     request.files = &files;
     request.track = &track;
     request.weather = &weather;
@@ -162,7 +160,7 @@ void MrFileParser::Shutdown()
     m_shutdown_req = false;
 }
 
-void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
+void MrFileParser::WorkerThread(wxEvtHandler* owner, const FileRequest& request)
 {
     FileResult result;
     result.mode = request.mode;
@@ -170,16 +168,19 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, FileRequest request)
     try {
         switch (request.mode) {
 
-            case FileOpMode::Parse:
+            case FileOpMode::PARSE:
                 result.error = Parse(request.parse_opts, result.entry, result.weather);
                 break;
 
-            case FileOpMode::Process:
+            case FileOpMode::PROCESS:
                 result.error = Process(*request.files, *request.weather, request.process_opts, result.track, result.process_stats);
                 break;
 
-            case FileOpMode::Export:
+            case FileOpMode::EXPORT:
                 result.error = Export(*request.files, *request.track, *request.weather, request.export_opts);
+                break;
+
+            default:
                 break;
         }
     }
@@ -206,7 +207,7 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
     out_weather.clear();
 
     tinyxml2::XMLDocument doc;
-    tinyxml2::XMLError err = doc.LoadFile(parse_opts.path_in.c_str());
+    const tinyxml2::XMLError err = doc.LoadFile(parse_opts.path_in.c_str());
 
     // check for file error from tinyxml2
     if (err != tinyxml2::XML_SUCCESS) {
@@ -276,12 +277,12 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
                 if (ReadWeatherExtensions(trkpt, weather_data)) {
                     WeatherRecord record;
                     record.point = point;
-                    record.weather = std::move(weather_data);
-                    out_weather.push_back(std::move(record));
+                    record.weather = weather_data;
+                    out_weather.push_back(record);
                 }
 
                 // append valid point; update point count stats
-                segment.points.push_back(std::move(point));
+                segment.points.push_back(point);
                 out_entry.stats.pt_count++;
             }
 
@@ -386,7 +387,7 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
     tinyxml2::XMLDocument doc;
 
     // XML declaration
-    doc.InsertFirstChild(doc.NewDeclaration("xml version=\"1.0\" encoding=\"UTF-8\""));
+    doc.InsertFirstChild(doc.NewDeclaration(R"(xml version="1.0" encoding="UTF-8")"));
 
     // <gpx> root element
     tinyxml2::XMLElement* gpx = doc.NewElement("gpx");
@@ -400,7 +401,7 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
     // select export mode and prepare GPX content
     switch (exp_opts.mode) {
 
-        case ExportMode::Source:
+        case ExportMode::SOURCE:
             // write all checked source tracks to GPX
             for (const auto& entry : files.entries) {
 
@@ -412,16 +413,19 @@ FileError MrFileParser::Export(const Files& files, const Track& track, const Wea
             }
             break;
 
-        case ExportMode::Processed:
+        case ExportMode::PROCESSED:
             has_weather = WriteExportTrack(doc, gpx, exp_opts.track_name, track.segments, weather, exp_opts.add_weather);
             break;
+
+        default:
+            return FileError::ERR_INTERNAL;
     }
 
     // add plugin's metadata to exported GPX
     WriteExportMetadata(doc, gpx, has_weather);
 
     // save track to file
-    tinyxml2::XMLError err = doc.SaveFile(exp_opts.path_out.c_str());
+    const tinyxml2::XMLError err = doc.SaveFile(exp_opts.path_out.c_str());
 
     if (err != tinyxml2::XML_SUCCESS) {
         wxLogMessage("MeteoRewind [GPX]: Export failed: %s", exp_opts.path_out.c_str());
@@ -458,7 +462,7 @@ bool MrFileParser::WriteExportTrack(tinyxml2::XMLDocument& doc, tinyxml2::XMLEle
             trkpt->SetAttribute("lon", FormatCoordinate(pt.lon).c_str());
 
             // set timestamp in ISO 8601
-            std::string ts = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M:%SZ");
+            const std::string ts = FormatTimestamp(pt.timestamp, "%Y-%m-%dT%H:%M:%SZ");
             tinyxml2::XMLElement* time_el = doc.NewElement("time");
             time_el->SetText(ts.c_str());
             trkpt->InsertEndChild(time_el);
@@ -578,7 +582,7 @@ bool MrFileParser::ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherDat
 
     // read existing double fields; invalid vals are left as NaN
     for (const auto& field : WEATHER_DOUBLE_FIELDS) {
-        double value;
+        double value = 0.0;
         if (weather_el->QueryDoubleAttribute(field.name, &value) != tinyxml2::XML_SUCCESS) continue;
         if (!std::isfinite(value)) continue;
 
@@ -588,7 +592,7 @@ bool MrFileParser::ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherDat
 
     // read existing int fields; invalid vals are left as -1
     for (const auto& field : WEATHER_INT_FIELDS) {
-        int value;
+        int value = 0;
         if (weather_el->QueryIntAttribute(field.name, &value) != tinyxml2::XML_SUCCESS) continue;
         if (value < 0) continue;
 
@@ -646,7 +650,7 @@ void MrFileParser::SortPointsByTime(std::vector<Point>& points)
 
 int MrFileParser::DeduplicatePoints(std::vector<Point>& points)
 {
-    int size_before = (int)points.size();
+    const int size_before = static_cast<int>(points.size());
 
     auto is_duplicate = [](const Point& a, const Point& b) {
         return a.timestamp == b.timestamp;
@@ -656,24 +660,21 @@ int MrFileParser::DeduplicatePoints(std::vector<Point>& points)
     auto it = std::unique(points.begin(), points.end(), is_duplicate);
     points.erase(it, points.end());
 
-    return size_before - (int)points.size();
+    return size_before - static_cast<int>(points.size());
 }
 
 int MrFileParser::TrimPointsByTime(std::vector<Point>& points, std::time_t trim_min, std::time_t trim_max)
 {
-    int size_before = (int)points.size();
+    const int size_before = static_cast<int>(points.size());
 
     auto is_outside_range = [&](const Point& pt) {
-        if ((pt.timestamp < trim_min) || (pt.timestamp >= trim_max)) {
-            return true;
-        }
-        return false;
+        return (pt.timestamp < trim_min) || (pt.timestamp >= trim_max);
     };
 
     auto it = std::remove_if(points.begin(), points.end(), is_outside_range);
     points.erase(it, points.end());
 
-    return size_before - (int)points.size();
+    return size_before - static_cast<int>(points.size());
 }
 
 int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
@@ -684,15 +685,15 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
     TrackSegment curr_seg;
 
     // always add first point to segment
-    curr_seg.points.push_back(std::move(points[0]));
+    curr_seg.points.push_back(points[0]);
 
     // check all next points for time/dist thresholds to determine if they belong to the current segment or a new one
     for (size_t i = 1; i < points.size(); i++) {
         const Point& prev = curr_seg.points.back();
         const Point& curr = points[i];
 
-        double time_diff = std::difftime(curr.timestamp, prev.timestamp);
-        double dist_diff = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);
+        const double time_diff = std::difftime(curr.timestamp, prev.timestamp);
+        const double dist_diff = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);
 
         if (time_diff >= SEGMENTING_TIME_THRESHOLD_S || dist_diff >= SEGMENTING_DIST_THRESHOLD_M) {
 
@@ -707,7 +708,7 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
             curr_seg = TrackSegment();
         }
 
-        curr_seg.points.push_back(std::move(points[i]));
+        curr_seg.points.push_back(points[i]);
     }
 
     // add last segment to track if it has more than one point

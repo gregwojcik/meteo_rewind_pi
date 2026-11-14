@@ -2,6 +2,7 @@
 #define MR_CONTROL_DIALOG_H
 
 #include <cstddef>
+#include <cstdint>
 #include <ctime>
 #include <utility>
 #include <vector>
@@ -30,10 +31,10 @@ class wxNotebook;
 template <typename Unit>
 struct UnitDef;
 
-enum class FileOpMode;
-enum class FileError;
-enum class ExportMode;
-enum class FetchError;
+enum class FileOpMode : std::uint8_t;
+enum class FileError : std::uint8_t;
+enum class ExportMode : std::uint8_t;
+enum class FetchError : std::uint8_t;
 
 class MrControlDialog : public wxDialog {
 public:
@@ -82,59 +83,59 @@ private:
     /* **************************************** */
     // clang-format off
 
-    wxNotebook* m_notebook;
+    wxNotebook* m_notebook = nullptr;
 
     // Page 1 - Tracks & Weather
-    wxListCtrl*       m_file_list;
-    wxButton*         m_btn_add_file;
-    wxButton*         m_btn_remove_file;
-    wxCheckBox*       m_chk_trim_start;
-    wxCheckBox*       m_chk_trim_end;
-    wxDatePickerCtrl* m_date_trim_start;
-    wxDatePickerCtrl* m_date_trim_end;
-    wxTimePickerCtrl* m_time_trim_start;
-    wxTimePickerCtrl* m_time_trim_end;
-    wxButton*         m_btn_trim_reset;
-    wxStaticBox*      m_box_trim;
-    wxStaticText*     m_txt_track_summary;
-    wxStaticBitmap*   m_bmp_weather_indctr;
-    wxStaticText*     m_txt_weather_status;
-    wxButton*         m_btn_fetch;
+    wxListCtrl*       m_file_list          = nullptr;
+    wxButton*         m_btn_add_file       = nullptr;
+    wxButton*         m_btn_remove_file    = nullptr;
+    wxCheckBox*       m_chk_trim_start     = nullptr;
+    wxCheckBox*       m_chk_trim_end       = nullptr;
+    wxDatePickerCtrl* m_date_trim_start    = nullptr;
+    wxDatePickerCtrl* m_date_trim_end      = nullptr;
+    wxTimePickerCtrl* m_time_trim_start    = nullptr;
+    wxTimePickerCtrl* m_time_trim_end      = nullptr;
+    wxButton*         m_btn_trim_reset     = nullptr;
+    wxStaticBox*      m_box_trim           = nullptr;
+    wxStaticText*     m_txt_track_summary  = nullptr;
+    wxStaticBitmap*   m_bmp_weather_indctr = nullptr;
+    wxStaticText*     m_txt_weather_status = nullptr;
+    wxButton*         m_btn_fetch          = nullptr;
 
     // Page 2 - Visualization
-    wxBitmapComboBox* m_choice_scalar1;
-    wxBitmapComboBox* m_choice_scalar2;
-    wxBitmapComboBox* m_choice_vector;
-    wxCheckBox*       m_chk_weather_code;
+    wxBitmapComboBox* m_choice_scalar1   = nullptr;
+    wxBitmapComboBox* m_choice_scalar2   = nullptr;
+    wxBitmapComboBox* m_choice_vector    = nullptr;
+    wxCheckBox*       m_chk_weather_code = nullptr;
 
     // Page 3 - Export
-    wxRadioButton* m_radbtn_exp_prc_mode;
-    wxRadioButton* m_radbtn_exp_src_mode;
-    wxCheckBox*    m_chk_exp_name;
-    wxTextCtrl*    m_txt_exp_name;
-    wxCheckBox*    m_chk_exp_weather;
-    wxStaticText*  m_txt_exp_status;
-    wxStaticText*  m_txt_exp_tracks;
-    wxStaticText*  m_txt_exp_segments;
-    wxStaticText*  m_txt_exp_points;
-    wxStaticText*  m_txt_exp_time_start;
-    wxStaticText*  m_txt_exp_time_end;
-    wxStaticText*  m_txt_exp_weather_points;
-    wxButton*      m_btn_export;
+    wxRadioButton* m_radbtn_exp_prc_mode    = nullptr;
+    wxRadioButton* m_radbtn_exp_src_mode    = nullptr;
+    wxCheckBox*    m_chk_exp_name           = nullptr;
+    wxTextCtrl*    m_txt_exp_name           = nullptr;
+    wxCheckBox*    m_chk_exp_weather        = nullptr;
+    wxStaticText*  m_txt_exp_status         = nullptr;
+    wxStaticText*  m_txt_exp_tracks         = nullptr;
+    wxStaticText*  m_txt_exp_segments       = nullptr;
+    wxStaticText*  m_txt_exp_points         = nullptr;
+    wxStaticText*  m_txt_exp_time_start     = nullptr;
+    wxStaticText*  m_txt_exp_time_end       = nullptr;
+    wxStaticText*  m_txt_exp_weather_points = nullptr;
+    wxButton*      m_btn_export             = nullptr;
 
     // Page 4 - Settings
-    wxChoice*   m_choice_unit_preset;
-    wxChoice*   m_choice_temp_unit;
-    wxChoice*   m_choice_speed_unit;
-    wxChoice*   m_choice_dist_unit;
-    wxChoice*   m_choice_height_unit;
-    wxChoice*   m_choice_rain_unit;
-    wxChoice*   m_choice_snow_unit;
-    wxChoice*   m_choice_press_unit;
-    wxChoice*   m_choice_manual_utc_offset;
-    wxCheckBox* m_chk_auto_utc_offset;
-    wxCheckBox* m_chk_open_vis_after_fetch;
-    wxButton*   m_btn_info;
+    wxChoice*   m_choice_unit_preset       = nullptr;
+    wxChoice*   m_choice_temp_unit         = nullptr;
+    wxChoice*   m_choice_speed_unit        = nullptr;
+    wxChoice*   m_choice_dist_unit         = nullptr;
+    wxChoice*   m_choice_height_unit       = nullptr;
+    wxChoice*   m_choice_rain_unit         = nullptr;
+    wxChoice*   m_choice_snow_unit         = nullptr;
+    wxChoice*   m_choice_press_unit        = nullptr;
+    wxChoice*   m_choice_manual_utc_offset = nullptr;
+    wxCheckBox* m_chk_auto_utc_offset      = nullptr;
+    wxCheckBox* m_chk_open_vis_after_fetch = nullptr;
+    wxButton*   m_btn_info                 = nullptr;
 
     // clang-format on
 

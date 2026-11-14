@@ -69,7 +69,7 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, 
     SetForegroundColour(foreground);
 
     // set control fonts (base + base bold)
-    wxFont base_font = GetFont();
+    const wxFont base_font = GetFont();
     wxFont bold_font = base_font;
     bold_font.SetWeight(wxFONTWEIGHT_BOLD);
 
@@ -101,9 +101,7 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, 
     SetSizerAndFit(sizer);
 }
 
-MrPointTooltip::~MrPointTooltip()
-{
-}
+MrPointTooltip::~MrPointTooltip() = default;
 
 /* Sets header and content for tooltip */
 void MrPointTooltip::SetPoint(const Point& pt, const WeatherData* data, const VisParams& params)
@@ -140,7 +138,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params
 
     // add scalars to content
     for (const auto scalar : scalars) {
-        if (scalar == ScalarParam::None) continue;
+        if (scalar == ScalarParam::NONE) continue;
 
         if (params_changed) {
             m_labels[row_idx]->SetLabel(GetScalarLabel(scalar));
@@ -160,7 +158,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params
     }
 
     // add vector to content
-    if (params.vector != VectorParam::None) {
+    if (params.vector != VectorParam::NONE) {
 
         if (params_changed) {
             m_labels[row_idx]->SetLabel(GetVectorLabel(params.vector));

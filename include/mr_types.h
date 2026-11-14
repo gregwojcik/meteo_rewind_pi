@@ -129,22 +129,24 @@ struct WeatherRecord {
 /* **************************************** */
 
 // `FileOpMode` - file operation types
-enum class FileOpMode {
-    Parse,
-    Process,
-    Export
+enum class FileOpMode : std::uint8_t {
+    NONE = 0,
+    PARSE,
+    PROCESS,
+    EXPORT
 };
 
-
 // `ExportMode` - geometry source used for GPX export
-enum class ExportMode {
-    Source,
-    Processed
+enum class ExportMode : std::uint8_t {
+    NONE = 0,
+    SOURCE,
+    PROCESSED
 };
 
 // `FileError` - errors returned by GPX parser
-enum class FileError {
+enum class FileError : std::uint8_t {
     OK = 0,
+    ERR,
     ERR_FILE_NOT_FOUND,
     ERR_FILE_MALFORMED,
     ERR_TRACKS_NOT_FOUND,
@@ -202,7 +204,7 @@ struct FileTrack {
 struct FileEntry {
 
     // File identifiers
-    int         file_id;
+    int         file_id = 0;
     std::string file_path;
 
     // File parse result
@@ -233,7 +235,7 @@ struct ProcessOptions {
 struct ExportOptions {
 
     // Export source (source/processed track)
-    ExportMode mode;
+    ExportMode mode = ExportMode::NONE;
 
     std::vector<int> file_ids;
 
@@ -248,7 +250,7 @@ struct ExportOptions {
 struct FileRequest {
 
     // File operation mode (parse/process/export)
-    FileOpMode mode;
+    FileOpMode mode = FileOpMode::NONE;
 
     // Operation inputs
     ParseOptions   parse_opts;
@@ -265,8 +267,8 @@ struct FileRequest {
 struct FileResult {
 
     // operation outcome
-    FileOpMode mode;
-    FileError error;
+    FileOpMode mode = FileOpMode::NONE;
+    FileError error = FileError::ERR;
 
     // parse result
     FileEntry entry;
@@ -284,8 +286,9 @@ struct FileResult {
 /* **************************************** */
 
 // `FetchError` - errors returned by API fetcher
-enum class FetchError {
+enum class FetchError : std::uint8_t {
     OK = 0,
+    ERR,
     ERR_PARTIAL,
     ERR_ALL_FAILED,
     ERR_CONNECTION,
@@ -321,7 +324,7 @@ struct DataFetchStats {
 // `FetchResult` - result payload transferred from worker to main thread once at the end of fetch
 struct FetchResult {
 
-    FetchError error;
+    FetchError error = FetchError::ERR;
     DataFetchStats stats;
 };
 
@@ -331,34 +334,34 @@ struct FetchResult {
 /* **************************************** */
 
 // `ScalarParam` - visualization parameter for scalar data, should be used with `SCALAR_PARAMS` registry
-enum class ScalarParam {
-    None = 0,
-    Temperature,
-    WindSpeed,
-    WindGusts,
-    SeaLevelPressure,
-    CloudCover,
-    Rain,
-    Snowfall,
-    WaveHeight,
-    WavePeriod,
-    WindWaveHeight,
-    WindWavePeriod,
-    SwellWaveHeight,
-    SwellWavePeriod,
-    SeaSurfaceTemperature,
-    SeaLevelHeightMSL,
-    OceanCurrentVelocity,
+enum class ScalarParam : std::uint8_t {
+    NONE = 0,
+    TEMPERATURE,
+    WIND_SPEED,
+    WIND_GUSTS,
+    SEA_LEVEL_PRESSURE,
+    CLOUD_COVER,
+    RAIN,
+    SNOWFALL,
+    WAVE_HEIGHT,
+    WAVE_PERIOD,
+    WIND_WAVE_HEIGHT,
+    WIND_WAVE_PERIOD,
+    SWELL_WAVE_HEIGHT,
+    SWELL_WAVE_PERIOD,
+    SEA_SURFACE_TEMPERATURE,
+    SEA_LEVEL_HEIGHT_MSL,
+    OCEAN_CURRENT_VELOCITY,
 };
 
 // `VectorParam` - visualization parameter for vector data, should be used with `VECTOR_PARAMS` registry
-enum class VectorParam {
-    None = 0,
-    Wind,
-    Wave,
-    WindWave,
-    Swell,
-    OceanCurrent,
+enum class VectorParam : std::uint8_t {
+    NONE = 0,
+    WIND,
+    WAVE,
+    WIND_WAVE,
+    SWELL,
+    OCEAN_CURRENT,
 };
 
 // `VisColor` - RGBA color used by visualization renderers
@@ -439,45 +442,45 @@ struct VisParamDef {
 
 // `SCALAR_PARAMS` - registry for scalar visualization parameters
 inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
-    { ScalarParam::None,                  wxT("(None)")               },
-    { ScalarParam::Temperature,           wxT("Temperature (Air)")    },
-    { ScalarParam::SeaSurfaceTemperature, wxT("Temperature (Sea)")    },
-    { ScalarParam::WindSpeed,             wxT("Wind Speed")           },
-    { ScalarParam::WindGusts,             wxT("Wind Gusts")           },
-    { ScalarParam::SeaLevelPressure,      wxT("Pressure (Sea)")       },
-    { ScalarParam::CloudCover,            wxT("Cloud Cover")          },
-    { ScalarParam::Rain,                  wxT("Rain")                 },
-    { ScalarParam::Snowfall,              wxT("Snow")                 },
-    { ScalarParam::WaveHeight,            wxT("Wave Height (All)")    },
-    { ScalarParam::WavePeriod,            wxT("Wave Period (All)")    },
-    { ScalarParam::WindWaveHeight,        wxT("Wind Wave Height")     },
-    { ScalarParam::WindWavePeriod,        wxT("Wind Wave Period")     },
-    { ScalarParam::SwellWaveHeight,       wxT("Swell Wave Height")    },
-    { ScalarParam::SwellWavePeriod,       wxT("Swell Wave Period")    },
-    { ScalarParam::SeaLevelHeightMSL,     wxT("Sea Level (MSL)")      },
-    { ScalarParam::OceanCurrentVelocity,  wxT("Ocean Current (Vel.)") },
+    { ScalarParam::NONE,                    wxT("(None)")               },
+    { ScalarParam::TEMPERATURE,             wxT("Temperature (Air)")    },
+    { ScalarParam::SEA_SURFACE_TEMPERATURE, wxT("Temperature (Sea)")    },
+    { ScalarParam::WIND_SPEED,              wxT("Wind Speed")           },
+    { ScalarParam::WIND_GUSTS,              wxT("Wind Gusts")           },
+    { ScalarParam::SEA_LEVEL_PRESSURE,      wxT("Pressure (Sea)")       },
+    { ScalarParam::CLOUD_COVER,             wxT("Cloud Cover")          },
+    { ScalarParam::RAIN,                    wxT("Rain")                 },
+    { ScalarParam::SNOWFALL,                wxT("Snow")                 },
+    { ScalarParam::WAVE_HEIGHT,             wxT("Wave Height (All)")    },
+    { ScalarParam::WAVE_PERIOD,             wxT("Wave Period (All)")    },
+    { ScalarParam::WIND_WAVE_HEIGHT,        wxT("Wind Wave Height")     },
+    { ScalarParam::WIND_WAVE_PERIOD,        wxT("Wind Wave Period")     },
+    { ScalarParam::SWELL_WAVE_HEIGHT,       wxT("Swell Wave Height")    },
+    { ScalarParam::SWELL_WAVE_PERIOD,       wxT("Swell Wave Period")    },
+    { ScalarParam::SEA_LEVEL_HEIGHT_MSL,    wxT("Sea Level (MSL)")      },
+    { ScalarParam::OCEAN_CURRENT_VELOCITY,  wxT("Ocean Current (Vel.)") },
 };
 
 // `VECTOR_PARAMS` - registry for vector visualization parameters
 inline const VisParamDef<VectorParam> VECTOR_PARAMS[] = {
-    { VectorParam::None,         wxT("(None)")        },
-    { VectorParam::Wind,         wxT("Wind")          },
-    { VectorParam::Wave,         wxT("Waves (All)")   },
-    { VectorParam::WindWave,     wxT("Wind Wave")     },
-    { VectorParam::Swell,        wxT("Swell Wave")    },
-    { VectorParam::OceanCurrent, wxT("Ocean Current") },
+    { VectorParam::NONE,          wxT("(None)")        },
+    { VectorParam::WIND,          wxT("Wind")          },
+    { VectorParam::WAVE,          wxT("Waves (All)")   },
+    { VectorParam::WIND_WAVE,     wxT("Wind Wave")     },
+    { VectorParam::SWELL,         wxT("Swell Wave")    },
+    { VectorParam::OCEAN_CURRENT, wxT("Ocean Current") },
 };
 
 // `VisParams` - current visualization parameter selections
 struct VisParams {
-    ScalarParam scalar1      = ScalarParam::None;
-    ScalarParam scalar2      = ScalarParam::None;
-    VectorParam vector       = VectorParam::None;
+    ScalarParam scalar1      = ScalarParam::NONE;
+    ScalarParam scalar2      = ScalarParam::NONE;
+    VectorParam vector       = VectorParam::NONE;
     bool        weather_code = false;
 
-    size_t GetScalarCount() const { return (scalar1 != ScalarParam::None) + (scalar2 != ScalarParam::None); }
-    size_t GetVectorCount() const { return vector != VectorParam::None; }
-    size_t GetSymbolCount() const { return weather_code; }
+    size_t GetScalarCount() const { return static_cast<size_t>(scalar1 != ScalarParam::NONE) + static_cast<size_t>(scalar2 != ScalarParam::NONE); }
+    size_t GetVectorCount() const { return static_cast<size_t>(vector != VectorParam::NONE); }
+    size_t GetSymbolCount() const { return static_cast<size_t>(weather_code); }
 };
 
 #endif  // MR_TYPES_H

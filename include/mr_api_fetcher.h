@@ -2,6 +2,7 @@
 #define MR_API_FETCHER_H
 
 #include <atomic>
+#include <cstdint>
 #include <string>
 #include <thread>
 
@@ -45,7 +46,7 @@ public:
 
 private:
     // Internal enum for API endpoints
-    enum class ApiEndpoint;
+    enum class ApiEndpoint : std::uint8_t;
 
     // Internal state of one point processed by curl_multi
     struct FetchJob;
@@ -67,7 +68,7 @@ private:
     /* Lifecycle */
 
     // Worker thread - performs API calls, parses responses, fires events to the main thread
-    void WorkerThread(wxEvtHandler* owner, FetchRequest request);
+    void WorkerThread(wxEvtHandler* owner, const FetchRequest& request);
 
     // Fetches all points in request.points using curl_multi
     bool FetchWeather(wxEvtHandler* owner, const FetchRequest& request, DataFetchStats& out_stats);

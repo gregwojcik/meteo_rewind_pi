@@ -72,52 +72,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
       m_plugin(plugin),
       m_model(model),
       m_img_engine(img_engine),
-      m_settings(settings),
-      m_notebook(nullptr),
-      m_file_list(nullptr),
-      m_btn_add_file(nullptr),
-      m_btn_remove_file(nullptr),
-      m_chk_trim_start(nullptr),
-      m_chk_trim_end(nullptr),
-      m_date_trim_start(nullptr),
-      m_date_trim_end(nullptr),
-      m_time_trim_start(nullptr),
-      m_time_trim_end(nullptr),
-      m_btn_trim_reset(nullptr),
-      m_box_trim(nullptr),
-      m_txt_track_summary(nullptr),
-      m_bmp_weather_indctr(nullptr),
-      m_txt_weather_status(nullptr),
-      m_btn_fetch(nullptr),
-      m_choice_scalar1(nullptr),
-      m_choice_scalar2(nullptr),
-      m_choice_vector(nullptr),
-      m_chk_weather_code(nullptr),
-      m_radbtn_exp_prc_mode(nullptr),
-      m_radbtn_exp_src_mode(nullptr),
-      m_chk_exp_name(nullptr),
-      m_txt_exp_name(nullptr),
-      m_chk_exp_weather(nullptr),
-      m_txt_exp_status(nullptr),
-      m_txt_exp_tracks(nullptr),
-      m_txt_exp_segments(nullptr),
-      m_txt_exp_points(nullptr),
-      m_txt_exp_time_start(nullptr),
-      m_txt_exp_time_end(nullptr),
-      m_txt_exp_weather_points(nullptr),
-      m_btn_export(nullptr),
-      m_choice_unit_preset(nullptr),
-      m_choice_temp_unit(nullptr),
-      m_choice_speed_unit(nullptr),
-      m_choice_dist_unit(nullptr),
-      m_choice_height_unit(nullptr),
-      m_choice_rain_unit(nullptr),
-      m_choice_snow_unit(nullptr),
-      m_choice_press_unit(nullptr),
-      m_choice_manual_utc_offset(nullptr),
-      m_chk_auto_utc_offset(nullptr),
-      m_chk_open_vis_after_fetch(nullptr),
-      m_btn_info(nullptr)
+      m_settings(settings)
 {
     /* Icon */
     const wxBitmap* plugin_bitmap = m_plugin->GetPlugInBitmap();
@@ -640,9 +595,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 }
 
 /* Destructor */
-MrControlDialog::~MrControlDialog()
-{
-}
+MrControlDialog::~MrControlDialog() = default;
 
 
 /* Controller Callbacks */
@@ -650,7 +603,7 @@ MrControlDialog::~MrControlDialog()
 void MrControlDialog::OnFileListChanged()
 {
     // locks file list while rebuilding content to avoid flickering
-    wxWindowUpdateLocker update_lock(m_file_list);
+    const wxWindowUpdateLocker update_lock(m_file_list);
 
     // update controls that depend on file list content
     UpdateFileListContent();
@@ -668,7 +621,7 @@ void MrControlDialog::OnFileListChanged()
     ToggleExportSection();
 
     // show or hide Add button based on file count limit
-    m_btn_add_file->Show((int)m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
+    m_btn_add_file->Show(m_model.GetFiles().entries.size() < MAX_FILE_COUNT);
 
     // fit dialog height after updating all dependent controls
     FitDialogHeight();
@@ -677,23 +630,26 @@ void MrControlDialog::OnFileListChanged()
 void MrControlDialog::OnFileOpStarted(FileOpMode op_mode)
 {
     ToggleFileControls(false);
-    ToggleTrimControls((op_mode == FileOpMode::Process) && (HasCheckedFiles())); // keeps controls enabled while processing; trim can be changed mid-process, it will just trigger next on next tick
+    ToggleTrimControls((op_mode == FileOpMode::PROCESS) && (HasCheckedFiles())); // keeps controls enabled while processing; trim can be changed mid-process, it will just trigger next on next tick
     ToggleFetchButton(false);
     ToggleExportSection(false);
 
     // update button/summary labels to indicate op is in progress
     switch (op_mode) {
 
-        case FileOpMode::Parse:
+        case FileOpMode::PARSE:
             m_btn_add_file->SetLabel(wxT("Importing..."));
             break;
 
-        case FileOpMode::Process:
+        case FileOpMode::PROCESS:
             m_txt_track_summary->SetLabel(wxT("Updating track..."));
             break;
 
-        case FileOpMode::Export:
+        case FileOpMode::EXPORT:
             m_txt_exp_status->SetLabel(wxT("Exporting..."));
+            break;
+
+        default:
             break;
     }
 }
@@ -703,7 +659,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
     // based on file op mode, update labels and controls state
     switch (op_mode) {
 
-        case FileOpMode::Parse:
+        case FileOpMode::PARSE:
             m_btn_add_file->SetLabel(wxT("(+) Add File..."));
 
             if (error == FileError::OK) {
@@ -712,7 +668,7 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
             }
             break;
 
-        case FileOpMode::Process: {
+        case FileOpMode::PROCESS: {
             UpdateTimeDisplay();
             UpdateTrackSummary();
             UpdateWeatherStatus();
@@ -740,8 +696,11 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
             break;
         }
 
-        case FileOpMode::Export:
+        case FileOpMode::EXPORT:
             m_btn_export->SetLabel(wxT("Export Track to GPX..."));
+            break;
+
+        default:
             break;
     }
 
@@ -829,22 +788,22 @@ std::pair<std::time_t, std::time_t> MrControlDialog::GetTrimRange() const
 ExportMode MrControlDialog::GetSelectedExportMode() const
 {
     return m_radbtn_exp_prc_mode->GetValue()
-             ? ExportMode::Processed
-             : ExportMode::Source;
+             ? ExportMode::PROCESSED
+             : ExportMode::SOURCE;
 }
 
 /* UI Event Handlers */
 
-void MrControlDialog::OnClose(wxCloseEvent& event)
+void MrControlDialog::OnClose(wxCloseEvent& /*event*/)
 {
     Hide(); // keeps dialog state on next Show() call
 
-    if (m_plugin && m_plugin->m_btpDialog) {
+    if (m_plugin && m_plugin->m_dialog_shown) {
         m_plugin->ToggleToolbarIcon();
     }
 }
 
-void MrControlDialog::OnAddFile(wxCommandEvent& event)
+void MrControlDialog::OnAddFile(wxCommandEvent& /*event*/)
 {
     if (!m_plugin) return;
 
@@ -873,26 +832,26 @@ void MrControlDialog::OnAddFile(wxCommandEvent& event)
     if (error == FileError::OK) return;
 
     m_btn_add_file->SetLabel(import_label);
-    ShowFileOpError(FileOpMode::Parse, error);
+    ShowFileOpError(FileOpMode::PARSE, error);
 }
 
-void MrControlDialog::OnRemoveFile(wxCommandEvent& event)
+void MrControlDialog::OnRemoveFile(wxCommandEvent& /*event*/)
 {
     // get selected file index from file list
-    long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    const long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
     if (idx < 0) return;
 
     // get file id stored in item data
-    int file_id = m_file_list->GetItemData(idx);
+    const int file_id = static_cast<int>(m_file_list->GetItemData(idx));
 
     // request file removal from controller
     m_plugin->RemoveFile(file_id);
 }
 
-void MrControlDialog::OnFileSelectionChanged(wxListEvent& event)
+void MrControlDialog::OnFileSelectionChanged(wxListEvent& /*event*/)
 {
     // get selected file index from file list
-    long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    const long idx = m_file_list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
 
     // manage actions for selected file
     m_btn_remove_file->Enable(idx >= 0);
@@ -937,14 +896,16 @@ void MrControlDialog::OnTrimToggle(wxCommandEvent&)
     UpdateTrimRange();
     ToggleTrimControls(true); // enable pickers of checked boundaries
 
-    OnTrimChanged(wxDateEvent());
+    wxDateEvent evt;
+    OnTrimChanged(evt);
 }
 
 void MrControlDialog::OnTrimReset(wxCommandEvent&)
 {
     UpdateTrimRange(true);
 
-    OnTrimChanged(wxDateEvent());
+    wxDateEvent evt;
+    OnTrimChanged(evt);
 }
 
 /* Handles changes applied to time trim. Reads picker values and stores them in `m_trim_start/m_trim_end` as UTC timestamps. */
@@ -965,7 +926,7 @@ void MrControlDialog::OnTrimChanged(wxDateEvent&)
     ToggleExportSection();
 }
 
-void MrControlDialog::OnFetchWeather(wxCommandEvent& event)
+void MrControlDialog::OnFetchWeather(wxCommandEvent& /*event*/)
 {
     if (!m_plugin) return;
 
@@ -992,33 +953,33 @@ void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
                          : params.scalar1;
 
     // keepthe  scalar which was selected first
-    if ((selected != ScalarParam::None) && (selected == other)) {
+    if ((selected != ScalarParam::NONE) && (selected == other)) {
         choice->SetSelection(0);
     }
 
     OnVisSelectionChanged(event);
 }
 
-void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
+void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& /*event*/)
 {
     if (!m_plugin) return;
 
     VisParams params;
 
-    int sel1 = m_choice_scalar1->GetSelection();
+    const int sel1 = m_choice_scalar1->GetSelection();
     params.scalar1 = (sel1 != wxNOT_FOUND)
                        ? static_cast<ScalarParam>((intptr_t)m_choice_scalar1->GetClientData(sel1))
-                       : ScalarParam::None;
+                       : ScalarParam::NONE;
 
-    int sel2 = m_choice_scalar2->GetSelection();
+    const int sel2 = m_choice_scalar2->GetSelection();
     params.scalar2 = (sel2 != wxNOT_FOUND)
                        ? static_cast<ScalarParam>((intptr_t)m_choice_scalar2->GetClientData(sel2))
-                       : ScalarParam::None;
+                       : ScalarParam::NONE;
 
-    int sel_vec = m_choice_vector->GetSelection();
+    const int sel_vec = m_choice_vector->GetSelection();
     params.vector = (sel_vec != wxNOT_FOUND)
                       ? static_cast<VectorParam>((intptr_t)m_choice_vector->GetClientData(sel_vec))
-                      : VectorParam::None;
+                      : VectorParam::NONE;
 
     params.weather_code = m_chk_weather_code->GetValue();
 
@@ -1028,7 +989,7 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& event)
 void MrControlDialog::OnExportModeChanged(wxCommandEvent&)
 {
     // if "Source" mode selected, disable "Processed" mode options
-    if (GetSelectedExportMode() == ExportMode::Source) {
+    if (GetSelectedExportMode() == ExportMode::SOURCE) {
         m_chk_exp_name->SetValue(false);
         m_chk_exp_weather->SetValue(false);
     }
@@ -1047,7 +1008,7 @@ void MrControlDialog::OnExportNameToggle(wxCommandEvent&)
     ToggleExportSection();
 }
 
-void MrControlDialog::OnExportTracks(wxCommandEvent& event)
+void MrControlDialog::OnExportTracks(wxCommandEvent& /*event*/)
 {
     if (!m_plugin) return;
 
@@ -1073,29 +1034,32 @@ void MrControlDialog::OnExportTracks(wxCommandEvent& event)
         return;
     }
 
-    FileError error;
+    FileError error = FileError::ERR;
 
     switch (exp_mode) {
-        case ExportMode::Source:
+
+        case ExportMode::SOURCE:
             error = m_plugin->ExportTracks(dlg.GetPath(), exp_mode);
             break;
 
-        case ExportMode::Processed: {
+        case ExportMode::PROCESSED: {
             const wxString track_name = m_chk_exp_name->GetValue()
                                           ? m_txt_exp_name->GetValue()
-                                          : wxEmptyString;
+                                          : wxString();
             const bool add_weather = m_chk_exp_weather->GetValue();
 
-            error = m_plugin->ExportTracks(
-                dlg.GetPath(), exp_mode, track_name, add_weather);
+            error = m_plugin->ExportTracks(dlg.GetPath(), exp_mode, track_name, add_weather);
             break;
         }
+
+        default:
+            break;
     }
 
     if (error == FileError::OK) return;
 
     m_btn_export->SetLabel(export_label);
-    ShowFileOpError(FileOpMode::Export, error);
+    ShowFileOpError(FileOpMode::EXPORT, error);
 }
 
 /* Calls controler to update unit settings when a unit choice is changed. */
@@ -1136,13 +1100,13 @@ void MrControlDialog::OnUnitChanged(wxCommandEvent& event)
     UpdateSettingsSelection();
 }
 
-void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
+void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& /*event*/)
 {
     // read selected preset
     const UnitPreset preset = static_cast<UnitPreset>(m_choice_unit_preset->GetSelection());
 
     // if not "Custom", load preset, else keep current
-    if (preset != UnitPreset::Custom) {
+    if (preset != UnitPreset::CUSTOM) {
 
         MrSettings settings = m_settings;
         settings.SetUnitPreset(preset);
@@ -1153,7 +1117,7 @@ void MrControlDialog::OnUnitPresetChanged(wxCommandEvent& event)
     UpdateSettingsSelection();
 }
 
-void MrControlDialog::OnOpenVisAfterFetchChanged(wxCommandEvent& event)
+void MrControlDialog::OnOpenVisAfterFetchChanged(wxCommandEvent& /*event*/)
 {
     MrSettings settings = m_settings;
     settings.SetOpenVisAfterFetch(m_chk_open_vis_after_fetch->GetValue());
@@ -1187,7 +1151,7 @@ void MrControlDialog::OnAutoUtcOffsetToggle(wxCommandEvent&)
     UpdateSettingsSelection();
 }
 
-void MrControlDialog::OnInfo(wxCommandEvent& event)
+void MrControlDialog::OnInfo(wxCommandEvent& /*event*/)
 {
     wxMessageBox(
         wxT("TODO: Add plugin information..."),
@@ -1249,7 +1213,7 @@ void MrControlDialog::UpdateFileListContent()
     }
 
     // silence events while rebuilding list (prevents unnecesary OnFileCheckToggle calls)
-    wxEventBlocker event_blocker(m_file_list);
+    const wxEventBlocker event_blocker(m_file_list);
 
     // remove all previous items from file list
     m_file_list->DeleteAllItems();
@@ -1257,8 +1221,8 @@ void MrControlDialog::UpdateFileListContent()
     // rebuild list with current file entries from model; return their checked state
     for (const auto& entry : m_model.GetFiles().entries) {
 
-        wxFileName fn(wxString(entry.file_path.c_str()));
-        long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
+        const wxFileName fn(wxString(entry.file_path.c_str()));
+        const long idx = m_file_list->InsertItem(m_file_list->GetItemCount(), fn.GetFullName());
 
         // store file id for identification in events
         m_file_list->SetItemData(idx, entry.file_id);
@@ -1341,7 +1305,7 @@ void MrControlDialog::UpdateFileListHeight()
     const bool has_scroll_line = (columns_width > m_file_list->GetClientSize().GetWidth()) && (item_count >= rows_count);
 
     const int scroll_height = has_scroll_line ? wxSystemSettings::GetMetric(wxSYS_HSCROLL_Y, m_file_list) : 0;
-    const int list_height = row_rect.GetTop() + rows_count * row_rect.GetHeight();
+    const int list_height = row_rect.GetTop() + (rows_count * row_rect.GetHeight());
     const int border_height = m_file_list->GetWindowBorderSize().GetHeight();
 
     m_file_list->SetMinSize(wxSize(-1, list_height + border_height + scroll_height));
@@ -1452,7 +1416,7 @@ void MrControlDialog::UpdateTrackSummary()
     const std::time_t range_min = track.segments.front().points.front().timestamp;
     const std::time_t range_max = track.segments.back().points.back().timestamp;
     const long long total_minutes = static_cast<long long>(std::difftime(range_max, range_min)) / 60;
-    const long long days = total_minutes / (24 * 60);
+    const long long days = total_minutes / (24LL * 60);
     const long long hours = (total_minutes / 60) % 24;
     const long long minutes = total_minutes % 60;
 
@@ -1556,7 +1520,8 @@ void MrControlDialog::UpdateExportPreview()
 
     switch (GetSelectedExportMode()) {
 
-        case ExportMode::Source: {
+        case ExportMode::SOURCE: {
+
             if (!HasCheckedFiles()) {
                 status = wxT("No source files checked.");
                 break;
@@ -1602,7 +1567,8 @@ void MrControlDialog::UpdateExportPreview()
             break;
         }
 
-        case ExportMode::Processed: {
+        case ExportMode::PROCESSED: {
+
             if (!m_model.HasTrack()) {
                 status = wxT("No processed track available.");
                 break;
@@ -1610,7 +1576,7 @@ void MrControlDialog::UpdateExportPreview()
 
             const auto& track = m_model.GetTrack();
 
-            int segment_count = static_cast<int>(track.segments.size());
+            const int segment_count = static_cast<int>(track.segments.size());
             int point_count = 0;
             int weather_count = 0;
             std::time_t time_min = 0;
@@ -1648,6 +1614,9 @@ void MrControlDialog::UpdateExportPreview()
             time_end = wxString::Format(wxT("%s (%s)"), time_max_str, offset);
             break;
         }
+
+        default:
+            break;
     }
 
     // set final labels in export preview section
@@ -1677,8 +1646,8 @@ void MrControlDialog::UpdateSettingsSelection()
     const bool use_auto = m_settings.GetUseAutoUtcOffset();
 
     // select applied offset (manual or auto) in choice control; if not found, keep previous selection
-    const auto offsets_end = std::end(UTC_OFFSETS_MINS);
-    const auto offset_it = std::find(std::begin(UTC_OFFSETS_MINS), offsets_end, m_settings.GetUtcOffset());
+    const auto* const offsets_end = std::end(UTC_OFFSETS_MINS);
+    const auto* const offset_it = std::find(std::begin(UTC_OFFSETS_MINS), offsets_end, m_settings.GetUtcOffset());
     if (offset_it != offsets_end) m_choice_manual_utc_offset->SetSelection(static_cast<int>(offset_it - std::begin(UTC_OFFSETS_MINS)));
 
     m_choice_manual_utc_offset->Enable(!use_auto);
@@ -1755,18 +1724,21 @@ void MrControlDialog::ToggleExportSection(bool state)
 
     switch (GetSelectedExportMode()) {
 
-        case ExportMode::Processed:
+        case ExportMode::PROCESSED:
             m_chk_exp_name->Enable(track_current);
             m_txt_exp_name->Enable((track_current) && (m_chk_exp_name->GetValue()));
             m_chk_exp_weather->Enable((track_current) && (m_model.HasTrackWeather()));
             m_btn_export->Enable(track_current);
             break;
 
-        case ExportMode::Source:
+        case ExportMode::SOURCE:
             m_chk_exp_name->Enable(false);
             m_txt_exp_name->Enable(false);
             m_chk_exp_weather->Enable(false);
             m_btn_export->Enable(state && has_sources);
+            break;
+
+        default:
             break;
     }
 }
@@ -1791,18 +1763,13 @@ void MrControlDialog::BuildScalarChoices()
     const std::array<wxBitmapComboBox*, 2> choices = {m_choice_scalar1, m_choice_scalar2};
 
     // run and build list for both scalar choices
-    for (size_t i = 0; i < choices.size(); i++) {
-
-        wxBitmapComboBox* choice = choices[i];
+    for (auto* choice : choices) {
 
         choice->Clear();
 
         for (const auto& def : SCALAR_PARAMS) {
             // add to list, store id as client data
-            choice->Append(
-                def.label,
-                m_img_engine.GetParamIcon(def.id),
-                (void*)(intptr_t)def.id);
+            choice->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id); // NOLINT(performance-no-int-to-ptr)
         }
 
         choice->SetSelection(0);
@@ -1816,7 +1783,7 @@ void MrControlDialog::BuildVectorChoices()
 
     for (const auto& def : VECTOR_PARAMS) {
         // add to list, store id as client data
-        m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id);
+        m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id); // NOLINT(performance-no-int-to-ptr)
     }
 
     m_choice_vector->SetSelection(0);
@@ -1837,16 +1804,20 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
     wxString title = wxT("File Error");
 
     switch (op_mode) {
-        case FileOpMode::Parse:
+
+        case FileOpMode::PARSE:
             title = wxT("Import Error");
             break;
 
-        case FileOpMode::Process:
+        case FileOpMode::PROCESS:
             title = wxT("Process Error");
             break;
 
-        case FileOpMode::Export:
+        case FileOpMode::EXPORT:
             title = wxT("Export Error");
+            break;
+
+        default:
             break;
     }
 
@@ -1873,10 +1844,10 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
             break;
 
         case FileError::ERR_TRACKS_NOT_FOUND:
-            if (op_mode == FileOpMode::Parse) {
+            if (op_mode == FileOpMode::PARSE) {
                 err_msg = wxT("No usable track points were found. Check that the GPX contains a track points with lat, lon, and time.");
             }
-            else if (op_mode == FileOpMode::Export) {
+            else if (op_mode == FileOpMode::EXPORT) {
                 err_msg = wxT("No processed track is available to export. Process the checked files first.");
             }
             break;
@@ -1886,13 +1857,13 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
             break;
 
         case FileError::ERR_OUT_OF_MEMORY:
-            if (op_mode == FileOpMode::Parse) {
+            if (op_mode == FileOpMode::PARSE) {
                 err_msg = wxT("This GPX file is too large to import. Split it into smaller files or try different file.");
             }
-            else if (op_mode == FileOpMode::Process) {
+            else if (op_mode == FileOpMode::PROCESS) {
                 err_msg = wxT("There is not enough memory to process these tracks. Select fewer files or shorter time range.");
             }
-            else if (op_mode == FileOpMode::Export) {
+            else if (op_mode == FileOpMode::EXPORT) {
                 err_msg = wxT("There is not enough memory to export the GPX file. Select fewer files or shorter time range.");
             }
             break;
@@ -1903,6 +1874,7 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
             icon = wxICON_INFORMATION;
             break;
 
+        case FileError::ERR:
         case FileError::ERR_INTERNAL:
             err_msg = wxT("The operation could not be completed. Try again. If the problem continues, restart OpenCPN.");
             break;
@@ -1914,7 +1886,6 @@ void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)
 void MrControlDialog::ShowFetchError(FetchError error)
 {
     wxString msg;
-    wxString title = wxT("Fetch Error");
     int icon = wxICON_ERROR;
 
     switch (error) {
@@ -1936,6 +1907,7 @@ void MrControlDialog::ShowFetchError(FetchError error)
             icon = wxICON_INFORMATION;
             break;
 
+        case FetchError::ERR:
         case FetchError::ERR_INTERNAL:
             msg = wxT("An internal error occurred.\nYou can retry by clicking 'Get Missing Data'.");
             break;
@@ -1945,12 +1917,12 @@ void MrControlDialog::ShowFetchError(FetchError error)
             break;
     }
 
-    wxMessageBox(msg, title, wxOK | icon, this);
+    wxMessageBox(msg, wxT("Fetch Error"), wxOK | icon, this);
 }
 
 int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr second_id, wxIntPtr sort_data)
 {
-    const auto* dialog = reinterpret_cast<const MrControlDialog*>(sort_data);
+    const auto* dialog = reinterpret_cast<const MrControlDialog*>(sort_data); // NOLINT(performance-no-int-to-ptr)
     const auto& entries = dialog->m_model.GetFiles().entries;
 
     const FileEntry* first_ptr = nullptr;
@@ -1962,6 +1934,8 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
         if (entry.file_id == static_cast<int>(second_id)) second_ptr = &entry;
         if (first_ptr && second_ptr) break;
     }
+
+    if (!first_ptr || !second_ptr) return 0;
 
     const auto& first = *first_ptr;
     const auto& second = *second_ptr;
@@ -1978,19 +1952,22 @@ int wxCALLBACK MrControlDialog::CompareFileListItems(wxIntPtr first_id, wxIntPtr
         }
 
         case 1:
-            result = (first.stats.time_min > second.stats.time_min)
-                   - (first.stats.time_min < second.stats.time_min);
+            result = static_cast<int>(first.stats.time_min > second.stats.time_min)
+                   - static_cast<int>(first.stats.time_min < second.stats.time_min);
             break;
 
         case 2:
-            result = (first.stats.time_max > second.stats.time_max)
-                   - (first.stats.time_max < second.stats.time_max);
+            result = static_cast<int>(first.stats.time_max > second.stats.time_max)
+                   - static_cast<int>(first.stats.time_max < second.stats.time_max);
+            break;
+
+        default:
             break;
     }
 
     // handle equal values (smaller file id wins)
     if (result == 0) {
-        result = (first.file_id > second.file_id) - (first.file_id < second.file_id);
+        result = static_cast<int>(first.file_id > second.file_id) - static_cast<int>(first.file_id < second.file_id);
     }
 
     // return result based on sort type (asc/desc)

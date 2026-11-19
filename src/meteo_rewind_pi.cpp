@@ -378,7 +378,7 @@ void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
     RequestRefresh(m_parent_window);
 }
 
-/* Runs on process timer tick. Performs track processing if there is no onging file/fetch operation and process input has changed. */
+/* Runs on process timer tick. Performs track processing if there is no ongoing file/fetch operation and process input has changed. */
 void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
 {
     if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) return;

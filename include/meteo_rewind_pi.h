@@ -125,9 +125,13 @@ private:
     /* OpenCPN Integration */
     wxWindow* m_parent_window = nullptr; // OpenCPN chart canvas; target of refresh requests
 
-    wxBitmap m_plugin_icon; // plugin icon (visible in settings); created in constructor, returned by GetPlugInBitmap()
-    int m_meteo_rewind_button_id = 0;
     PI_ColorScheme m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB; // plugin color scheme: rgb/day/dusk/night
+
+    wxString m_install_data_dir; // plugin's install dir (holds data/); resolved once in constructor
+    wxString m_private_data_dir; // plugin's private data directory; settings.json is saved there
+    wxBitmap m_plugin_icon;      // plugin icon (visible in settings); created in constructor, returned by GetPlugInBitmap()
+
+    int m_meteo_rewind_button_id = 0;
 
     /* Chart State */
     PlugIn_ViewPort m_current_vp;  // current viewport; updated on each render call
@@ -140,11 +144,8 @@ private:
     double m_cursor_lon = 0.0;
 
     /* Settings & Model */
-    wxString m_private_data_dir; // plugin's private data directory; settings.json is saved there
-
     MrSettings m_settings; // plugin's current user settings; manages configurable parameters; saves and loads config to/from file
-
-    MrModel m_model; // plugin's main data model; contains track, files, and stats; exposes set/get methods for controller and view
+    MrModel m_model;       // plugin's main data model; contains track, files, and stats; exposes set/get methods for controller and view
 
     /* Workers */
     MrFileParser m_file_parser;

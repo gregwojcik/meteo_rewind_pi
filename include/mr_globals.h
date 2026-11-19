@@ -1,9 +1,7 @@
 #ifndef MR_GLOBALS_H
 #define MR_GLOBALS_H
 
-class tpicons;
-
-// Toolbar position passed to OpenCPN; -1 is the default position
+// Toolbar icon constants
 constexpr int TOOLBAR_PLUGIN_POSITION = -1;
 
 // Constants for timers

@@ -43,7 +43,6 @@
 #include "mr_control_dialog.h"
 #include "mr_file_parser.h"
 #include "mr_utils.h"
-#include "tpicons.h"
 #include "version.h"
 
 extern "C" DECL_EXP opencpn_plugin* create_pi(void* ppimgr)

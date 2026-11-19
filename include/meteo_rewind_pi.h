@@ -31,14 +31,10 @@
 #include "qopengl.h" // this gives us the qt runtime gles2.h
 #endif
 
-#include <cstdint>
-#include <vector>
-
 #include <wx/string.h>
 #include <wx/timer.h>
 
 #include "ocpn_plugin.h"
-#include "wxWTranslateCatalog.h"
 
 #include "mr_api_fetcher.h"
 #include "mr_control_dialog.h"

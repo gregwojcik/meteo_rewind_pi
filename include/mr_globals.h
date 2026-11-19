@@ -3,6 +3,7 @@
 
 // Toolbar icon constants
 constexpr int TOOLBAR_PLUGIN_POSITION = -1;
+constexpr int PLUGIN_ICON_SIZE = 32;
 
 // Constants for timers
 constexpr int ZOOM_TIMER_DELAY_MS = 150;

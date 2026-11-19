@@ -129,9 +129,9 @@ private:
     /* OpenCPN Integration */
     wxWindow* m_parent_window = nullptr; // OpenCPN chart canvas; target of refresh requests
 
-    tpicons* m_ptpicons;
+    wxBitmap m_plugin_icon; // plugin icon (visible in settings); created in constructor, returned by GetPlugInBitmap()
     int m_meteo_rewind_button_id = 0;
-    PI_ColorScheme m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
+    PI_ColorScheme m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB; // plugin color scheme: rgb/day/dusk/night
 
     /* Chart State */
     PlugIn_ViewPort m_current_vp;  // current viewport; updated on each render call

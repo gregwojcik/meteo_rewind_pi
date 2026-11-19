@@ -45,6 +45,35 @@
 #include "mr_utils.h"
 #include "version.h"
 
+namespace {
+
+/* Returns full path of plugin's icon (<PLUGIN DIR>/data/plugin/<filename>). */
+wxString GetPluginIconPath(const wxString& filename)
+{
+    wxFileName path(GetPluginDataDir("meteo_rewind_pi"), wxEmptyString);
+    path.AppendDir(wxS("data"));
+    path.AppendDir(wxS("plugin"));
+    path.SetFullName(filename);
+
+    return path.GetFullPath();
+}
+
+/* Returns path of toolbar icon for given color scheme and toggle state. */
+wxString GetToolbarIconPath(PI_ColorScheme cs, bool toggled)
+{
+    wxString scheme;
+    switch (cs) {
+        case PI_GLOBAL_COLOR_SCHEME_DUSK:  scheme = wxS("dusk"); break;
+        case PI_GLOBAL_COLOR_SCHEME_NIGHT: scheme = wxS("night"); break;
+        default:                           scheme = wxS("day"); break;
+    }
+
+    const wxString state = toggled ? wxS("toggled_") : wxS("");
+    return GetPluginIconPath(wxS("toolbar_") + state + scheme + wxS(".svg"));
+}
+
+} // namespace
+
 extern "C" DECL_EXP opencpn_plugin* create_pi(void* ppimgr)
 {
     return new meteo_rewind_pi(ppimgr);
@@ -72,7 +101,12 @@ meteo_rewind_pi::meteo_rewind_pi(void* ppimgr)
 
     m_private_data_dir = dir.GetPath(wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR);
 
-    m_ptpicons = new tpicons();
+    // plugin icon; on failure -> invalid bitmap, default OpenCPN's icon
+    const wxString icon_path = GetPluginIconPath(wxS("panel.svg"));
+    m_plugin_icon = GetBitmapFromSVGFile(icon_path, PLUGIN_ICON_SIZE, PLUGIN_ICON_SIZE);
+    if (!m_plugin_icon.IsOk()) {
+        wxLogMessage("MeteoRewind: [IMG] ERROR: Failed to load plugin icon '%s'", icon_path.c_str());
+    }
 }
 
 meteo_rewind_pi::~meteo_rewind_pi()
@@ -95,7 +129,6 @@ int meteo_rewind_pi::Init()
     m_dialog_shown = false;
     m_cursor_lat = 0.0;
     m_cursor_lon = 0.0;
-    m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
     m_viewport_valid = false;
 
     m_parent_window = GetOCPNCanvasWindow();
@@ -129,24 +162,15 @@ int meteo_rewind_pi::Init()
     // start cyclic process timer
     m_process_timer.Start(PROCESS_TIMER_INTERVAL_MS);
 
-#ifdef PLUGIN_USE_SVG
+    // insert toolbar button
     m_meteo_rewind_button_id = InsertPlugInToolSVG(
         _("MeteoRewind"),
-        m_ptpicons->m_s_meteo_rewind_grey_pi,
-        m_ptpicons->m_s_meteo_rewind_pi,
-        m_ptpicons->m_s_meteo_rewind_toggled_pi,
+        GetToolbarIconPath(m_color_scheme, false),
+        GetToolbarIconPath(m_color_scheme, false),
+        GetToolbarIconPath(m_color_scheme, true),
         wxITEM_CHECK,
         _("MeteoRewind"), wxS(""), nullptr,
         TOOLBAR_PLUGIN_POSITION, 0, this);
-#else
-    m_meteo_rewind_button_id = InsertPlugInTool(
-        _("MeteoRewind"),
-        &m_ptpicons->m_bm_meteo_rewind_grey_pi,
-        &m_ptpicons->m_bm_meteo_rewind_pi,
-        wxITEM_CHECK,
-        _("MeteoRewind"), wxS(""), NULL,
-        TOOLBAR_PLUGIN_POSITION, 0, this);
-#endif
 
     // clang-format off
     return (
@@ -263,7 +287,6 @@ void meteo_rewind_pi::OnToolbarToolDownCallback(int id)
 
 void meteo_rewind_pi::OnToolbarToolUpCallback(int /*id*/)
 {
-    m_ptpicons->SetScaleFactor();
 }
 
 void meteo_rewind_pi::SetPluginMessage(wxString& message_id, wxString& message_body)
@@ -331,7 +354,7 @@ void meteo_rewind_pi::SetCursorLatLon(double lat, double lon)
 
 wxBitmap* meteo_rewind_pi::GetPlugInBitmap()
 {
-    return &m_ptpicons->m_bm_meteo_rewind_pi;
+    return &m_plugin_icon;
 }
 
 void meteo_rewind_pi::ToggleToolbarIcon()
@@ -403,6 +426,13 @@ bool meteo_rewind_pi::SetSettings(const MrSettings& settings)
 void meteo_rewind_pi::SetColorScheme(PI_ColorScheme cs)
 {
     m_color_scheme = cs;
+
+    // sync toolbar icon with current color scheme
+    SetToolbarToolBitmapsSVG(m_meteo_rewind_button_id,
+        GetToolbarIconPath(cs, false),
+        GetToolbarIconPath(cs, false),
+        GetToolbarIconPath(cs, true));
+
     RequestRefresh(m_parent_window);
 }
 

@@ -1,13 +1,9 @@
 #ifndef MR_GLOBALS_H
 #define MR_GLOBALS_H
 
-class tpicons;
-
-// Toolbar position passed to OpenCPN; -1 is the default position
+// Toolbar icon constants
 constexpr int TOOLBAR_PLUGIN_POSITION = -1;
-
-// Needed for ocpndc.cpp to compile. Normally would be in glChartCanvas.cpp
-extern float g_GLMinSymbolLineWidth;
+constexpr int PLUGIN_ICON_SIZE = 32;
 
 // Constants for timers
 constexpr int ZOOM_TIMER_DELAY_MS = 150;

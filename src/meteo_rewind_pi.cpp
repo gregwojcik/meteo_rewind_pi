@@ -33,23 +33,9 @@
 #include <memory>
 #include <new>
 
-#include <wx/aui/aui.h>
-#include <wx/dir.h>
 #include <wx/event.h>
-#include <wx/filefn.h>
 #include <wx/filename.h>
-#include <wx/stdpaths.h>
-#include <wx/thread.h>
 #include <wx/timer.h>
-
-#ifdef __OCPN__ANDROID__
-#include "qopengl.h"
-#else
-#ifdef _WIN32
-#include <windows.h>
-#endif
-#include <GL/gl.h>
-#endif
 
 #include "wxWTranslateCatalog.h"
 
@@ -57,30 +43,36 @@
 #include "mr_control_dialog.h"
 #include "mr_file_parser.h"
 #include "mr_utils.h"
-#include "tpicons.h"
 #include "version.h"
 
-#ifndef DECL_EXP
-#ifdef __WXMSW__
-#define DECL_EXP __declspec(dllexport)
-#else
-#define DECL_EXP
-#endif
-#endif
+namespace {
 
-#if !defined(NAN)
-static const long long lNaN = 0xfff8000000000000;
-#define NAN (*(double*)&lNaN)
-#endif
+/* Returns full path of plugin's icon (<PLUGIN DIR>/data/plugin/<filename>). */
+wxString GetPluginIconPath(const wxString& plugin_dir, const wxString& filename)
+{
+    wxFileName path(plugin_dir, wxEmptyString);
+    path.AppendDir(wxS("data"));
+    path.AppendDir(wxS("plugin"));
+    path.SetFullName(filename);
 
-meteo_rewind_pi* g_meteo_rewind_pi;
-wxString* g_PrivateDataDir;
-wxString* g_pData;
-wxString* g_SData_Locn;
-void* g_ppimgr;
+    return path.GetFullPath();
+}
 
-float g_GLMinSymbolLineWidth;
+/* Returns path of toolbar icon for given color scheme and toggle state. */
+wxString GetToolbarIconPath(const wxString& plugin_dir, PI_ColorScheme cs, bool toggled)
+{
+    wxString scheme;
+    switch (cs) {
+        case PI_GLOBAL_COLOR_SCHEME_DUSK:  scheme = wxS("dusk"); break;
+        case PI_GLOBAL_COLOR_SCHEME_NIGHT: scheme = wxS("night"); break;
+        default:                           scheme = wxS("day"); break;
+    }
 
+    const wxString state = toggled ? wxS("toggled_") : wxS("");
+    return GetPluginIconPath(plugin_dir, wxS("toolbar_") + state + scheme + wxS(".svg"));
+}
+
+} // namespace
 
 extern "C" DECL_EXP opencpn_plugin* create_pi(void* ppimgr)
 {
@@ -101,32 +93,21 @@ extern "C" DECL_EXP void destroy_pi(opencpn_plugin* p)
 meteo_rewind_pi::meteo_rewind_pi(void* ppimgr)
     : opencpn_plugin_118(ppimgr)
 {
-    g_ppimgr = ppimgr;
-    g_meteo_rewind_pi = this;
+    // plugin data directories; private holds settings.json; install holds data/ (icons)
+    wxFileName dir = wxFileName::DirName(*GetpPrivateApplicationDataLocation());
+    dir.AppendDir(wxS("plugins"));
+    dir.AppendDir(wxS("meteo_rewind_pi"));
+    if (!dir.DirExists()) dir.Mkdir(wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
 
-    wxString* l_pDir = new wxString(*GetpPrivateApplicationDataLocation());
-    appendOSDirSlash(l_pDir);
-    l_pDir->Append(_T("plugins"));
-    appendOSDirSlash(l_pDir);
-    if (!wxDir::Exists(*l_pDir))
-        wxMkdir(*l_pDir);
-    l_pDir->Append(_T("meteo_rewind_pi"));
-    appendOSDirSlash(l_pDir);
-    if (!wxDir::Exists(*l_pDir))
-        wxMkdir(*l_pDir);
+    m_private_data_dir = dir.GetPath(wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR);
+    m_install_data_dir = GetPluginDataDir("meteo_rewind_pi");
 
-    g_PrivateDataDir = new wxString;
-    g_PrivateDataDir->Append(*l_pDir);
-
-    g_pData = new wxString(*l_pDir);
-    g_pData->append(wxS("data"));
-    appendOSDirSlash(g_pData);
-    if (!wxDir::Exists(*g_pData))
-        wxMkdir(*g_pData);
-
-    m_ptpicons = new tpicons();
-
-    delete l_pDir;
+    // plugin icon; on failure -> invalid bitmap, default OpenCPN's icon
+    const wxString icon_path = GetPluginIconPath(m_install_data_dir, wxS("panel.svg"));
+    m_plugin_icon = GetBitmapFromSVGFile(icon_path, PLUGIN_ICON_SIZE, PLUGIN_ICON_SIZE);
+    if (!m_plugin_icon.IsOk()) {
+        wxLogMessage("MeteoRewind: [IMG] ERROR: Failed to load plugin icon '%s'", icon_path.c_str());
+    }
 }
 
 meteo_rewind_pi::~meteo_rewind_pi()
@@ -142,12 +123,6 @@ meteo_rewind_pi::~meteo_rewind_pi()
 
     delete m_worker_handler;
     m_worker_handler = nullptr;
-
-    delete g_PrivateDataDir;
-    g_PrivateDataDir = nullptr;
-
-    delete g_pData;
-    g_pData = nullptr;
 }
 
 int meteo_rewind_pi::Init()
@@ -155,18 +130,16 @@ int meteo_rewind_pi::Init()
     m_dialog_shown = false;
     m_cursor_lat = 0.0;
     m_cursor_lon = 0.0;
-    m_color_scheme = PI_GLOBAL_COLOR_SCHEME_RGB;
     m_viewport_valid = false;
 
     m_parent_window = GetOCPNCanvasWindow();
-    eventsEnabled = true;
 
     AddLocaleCatalog(PLUGIN_CATALOG_NAME);
 
     LoadConfig();
 
     // initialize image engine
-    m_img_engine.Init(GetPluginDataDir("meteo_rewind_pi"));
+    m_img_engine.Init(m_install_data_dir);
 
     // create worker handler and bind its events
     m_worker_handler = new wxEvtHandler();
@@ -190,24 +163,15 @@ int meteo_rewind_pi::Init()
     // start cyclic process timer
     m_process_timer.Start(PROCESS_TIMER_INTERVAL_MS);
 
-#ifdef PLUGIN_USE_SVG
+    // insert toolbar button
     m_meteo_rewind_button_id = InsertPlugInToolSVG(
         _("MeteoRewind"),
-        m_ptpicons->m_s_meteo_rewind_grey_pi,
-        m_ptpicons->m_s_meteo_rewind_pi,
-        m_ptpicons->m_s_meteo_rewind_toggled_pi,
+        GetToolbarIconPath(m_install_data_dir, m_color_scheme, false),
+        GetToolbarIconPath(m_install_data_dir, m_color_scheme, false),
+        GetToolbarIconPath(m_install_data_dir, m_color_scheme, true),
         wxITEM_CHECK,
         _("MeteoRewind"), wxS(""), nullptr,
         TOOLBAR_PLUGIN_POSITION, 0, this);
-#else
-    m_meteo_rewind_button_id = InsertPlugInTool(
-        _("MeteoRewind"),
-        &m_ptpicons->m_bm_meteo_rewind_grey_pi,
-        &m_ptpicons->m_bm_meteo_rewind_pi,
-        wxITEM_CHECK,
-        _("MeteoRewind"), wxS(""), NULL,
-        TOOLBAR_PLUGIN_POSITION, 0, this);
-#endif
 
     // clang-format off
     return (
@@ -291,7 +255,7 @@ int meteo_rewind_pi::GetPlugInVersionPost()
 
 wxString meteo_rewind_pi::GetCommonName()
 {
-    return _T(PLUGIN_COMMON_NAME);
+    return wxS(PLUGIN_COMMON_NAME);
 }
 
 wxString meteo_rewind_pi::GetShortDescription()
@@ -324,7 +288,6 @@ void meteo_rewind_pi::OnToolbarToolDownCallback(int id)
 
 void meteo_rewind_pi::OnToolbarToolUpCallback(int /*id*/)
 {
-    m_ptpicons->SetScaleFactor();
 }
 
 void meteo_rewind_pi::SetPluginMessage(wxString& message_id, wxString& message_body)
@@ -392,18 +355,7 @@ void meteo_rewind_pi::SetCursorLatLon(double lat, double lon)
 
 wxBitmap* meteo_rewind_pi::GetPlugInBitmap()
 {
-    return &m_ptpicons->m_bm_meteo_rewind_pi;
-}
-
-void meteo_rewind_pi::appendOSDirSlash(wxString* path)
-{
-    wxChar const sep = wxFileName::GetPathSeparator();
-    if (path->Last() != sep)
-        path->Append(sep);
-}
-
-void meteo_rewind_pi::SetToolbarTool()
-{
+    return &m_plugin_icon;
 }
 
 void meteo_rewind_pi::ToggleToolbarIcon()
@@ -426,7 +378,7 @@ void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
     RequestRefresh(m_parent_window);
 }
 
-/* Runs on process timer tick. Performs track processing if there is no onging file/fetch operation and process input has changed. */
+/* Runs on process timer tick. Performs track processing if there is no ongoing file/fetch operation and process input has changed. */
 void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
 {
     if ((m_file_parser.IsWorking()) || (m_api_fetcher.IsFetching())) return;
@@ -453,12 +405,12 @@ void meteo_rewind_pi::OnProcessTimer(wxTimerEvent&)
 
 void meteo_rewind_pi::SaveConfig()
 {
-    m_settings.SaveSettings(*g_PrivateDataDir);
+    m_settings.SaveSettings(m_private_data_dir);
 }
 
 void meteo_rewind_pi::LoadConfig()
 {
-    m_settings.LoadSettings(*g_PrivateDataDir);
+    m_settings.LoadSettings(m_private_data_dir);
 }
 
 bool meteo_rewind_pi::SetSettings(const MrSettings& settings)
@@ -475,6 +427,13 @@ bool meteo_rewind_pi::SetSettings(const MrSettings& settings)
 void meteo_rewind_pi::SetColorScheme(PI_ColorScheme cs)
 {
     m_color_scheme = cs;
+
+    // sync toolbar icon with current color scheme
+    SetToolbarToolBitmapsSVG(m_meteo_rewind_button_id,
+        GetToolbarIconPath(m_install_data_dir, cs, false),
+        GetToolbarIconPath(m_install_data_dir, cs, false),
+        GetToolbarIconPath(m_install_data_dir, cs, true));
+
     RequestRefresh(m_parent_window);
 }
 

@@ -143,7 +143,6 @@ include("PluginConfigure")
 # ================================================================================= #
 
 set(SRCS
-	src/tpicons.cpp
 	src/meteo_rewind_pi.cpp
 	src/mr_utils.cpp
 	src/mr_units.cpp
@@ -161,7 +160,6 @@ set(SRCS
 
 set(HDRS
 	include/meteo_rewind_pi.h
-	include/tpicons.h
 	include/mr_utils.h
 	include/mr_units.h
 	include/mr_settings.h
@@ -176,9 +174,6 @@ set(HDRS
 	include/mr_img_engine.h
 	include/mr_vis_engine.h
 )
-
-# enable SVG support
-add_definitions(-DPLUGIN_USE_SVG)
 
 # Android support disabled for now; kept for future use
 # if (QT_ANDROID)

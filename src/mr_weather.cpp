@@ -1,6 +1,5 @@
 #include <cstdint>
 #include <functional>
-#include <utility>
 
 #include "mr_types.h"
 

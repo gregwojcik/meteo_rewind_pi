@@ -164,7 +164,7 @@ int meteo_rewind_pi::Init()
     m_process_timer.Start(PROCESS_TIMER_INTERVAL_MS);
 
     // insert toolbar button
-    m_meteo_rewind_button_id = InsertPlugInToolSVG(
+    m_toolbar_tool_id = InsertPlugInToolSVG(
         _("MeteoRewind"),
         GetToolbarIconPath(m_install_data_dir, m_color_scheme, false),
         GetToolbarIconPath(m_install_data_dir, m_color_scheme, false),
@@ -279,7 +279,7 @@ void meteo_rewind_pi::ShowPreferencesDialog(wxWindow* parent)
 
 void meteo_rewind_pi::OnToolbarToolCallback(int /*id*/)
 {
-    ToggleToolbarIcon();
+    ShowDialog(!m_dialog_shown);
 }
 
 void meteo_rewind_pi::OnToolbarToolDownCallback(int id)
@@ -358,18 +358,13 @@ wxBitmap* meteo_rewind_pi::GetPlugInBitmap()
     return &m_plugin_icon;
 }
 
-void meteo_rewind_pi::ToggleToolbarIcon()
+/* Shows or hides control dialog. Single place that changes dialog visibility; keeps toolbar tool state in sync. */
+void meteo_rewind_pi::ShowDialog(bool show)
 {
-    if (m_dialog_shown) {
-        m_dialog_shown = false;
-        SetToolbarItemState(m_meteo_rewind_button_id, false);
-        m_control_dialog->Hide();
-        return;
-    }
+    SetToolbarItemState(m_toolbar_tool_id, show);
 
-    m_dialog_shown = true;
-    SetToolbarItemState(m_meteo_rewind_button_id, true);
-    m_control_dialog->Show();
+    m_control_dialog->Show(show);
+    m_dialog_shown = show;
 }
 
 void meteo_rewind_pi::OnZoomTimer(wxTimerEvent&)
@@ -429,7 +424,7 @@ void meteo_rewind_pi::SetColorScheme(PI_ColorScheme cs)
     m_color_scheme = cs;
 
     // sync toolbar icon with current color scheme
-    SetToolbarToolBitmapsSVG(m_meteo_rewind_button_id,
+    SetToolbarToolBitmapsSVG(m_toolbar_tool_id,
         GetToolbarIconPath(m_install_data_dir, cs, false),
         GetToolbarIconPath(m_install_data_dir, cs, false),
         GetToolbarIconPath(m_install_data_dir, cs, true));

@@ -796,11 +796,7 @@ ExportMode MrControlDialog::GetSelectedExportMode() const
 
 void MrControlDialog::OnClose(wxCloseEvent& /*event*/)
 {
-    Hide(); // keeps dialog state on next Show() call
-
-    if (m_plugin && m_plugin->IsDialogShown()) {
-        m_plugin->ToggleToolbarIcon();
-    }
+    if (m_plugin) m_plugin->ShowDialog(false); // hide instead of destroy (keeps dialog state)
 }
 
 void MrControlDialog::OnAddFile(wxCommandEvent& /*event*/)

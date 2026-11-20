@@ -210,11 +210,11 @@ bool meteo_rewind_pi::DeInit()
     m_worker_handler = nullptr;
 
     // delete point tooltip
-    m_point_tooltip->Destroy();
+    delete m_point_tooltip;
     m_point_tooltip = nullptr;
 
     // delete control dialog
-    m_control_dialog->Destroy();
+    delete m_control_dialog;
     m_control_dialog = nullptr;
 
     // save plugin's current config for next session

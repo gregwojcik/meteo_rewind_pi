@@ -230,7 +230,7 @@ void MrImgEngine::PrepareParamIcons()
             file_path.GetFullPath(),
             wxSize(PARAM_ICON_SIZE, PARAM_ICON_SIZE));
         if (!icon.IsOk()) {
-            wxLogError(wxT("MeteoRewind [IMG] ERROR: cannot load parameter icon %s"), file_path.GetFullPath());
+            wxLogMessage("MeteoRewind: [IMG] ERROR: Failed to load parameter icon '%s'", file_path.GetFullPath());
         }
 
         return icon;
@@ -357,14 +357,14 @@ unsigned int MrImgEngine::CreateGLTextureFromSVG(const wxString& file_path, int 
     // rasterize SVG from file
     const wxBitmap bitmap = GetBitmapFromSVGFile(file_path, size, size);
     if (!bitmap.IsOk()) {
-        wxLogError(wxT("Meteo Rewind: cannot load SVG texture %s"), file_path);
+        wxLogMessage("MeteoRewind: [IMG] ERROR: Failed to load SVG texture '%s'", file_path);
         return 0;
     }
 
     // check image transparency
     const wxImage img = bitmap.ConvertToImage();
     if ((!img.IsOk()) || (!img.HasAlpha())) {
-        wxLogError(wxT("Meteo Rewind: SVG texture has no transparency %s"), file_path);
+        wxLogMessage("MeteoRewind: [IMG] ERROR: SVG texture has no transparency '%s'", file_path);
         return 0;
     }
 
@@ -490,7 +490,7 @@ void MrImgEngine::CreateDCBitmaps(const char* const files[], size_t file_count, 
 
         const wxBitmap bitmap = GetBitmapFromSVGFile(file_path.GetFullPath(), bitmap_size, bitmap_size);
         if (!bitmap.IsOk()) {
-            wxLogError(wxT("MeteoRewind [VIS] ERROR: cannot load SVG bitmap %s"), file_path.GetFullPath());
+            wxLogMessage("MeteoRewind: [IMG] ERROR: Failed to load SVG bitmap '%s'", file_path.GetFullPath());
             bitmaps.clear();
             return;
         }

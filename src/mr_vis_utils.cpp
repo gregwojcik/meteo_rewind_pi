@@ -11,6 +11,11 @@
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+#include <GL/gl.h>
+
 namespace {
 
 /* **************************************** */
@@ -263,16 +268,19 @@ VisColor GetScalarColor(ScalarParam param, double value)
     std::size_t steps = 0;
     const VisGradient* gradient = GetScalarGradient(param, steps);
 
-    if (!gradient) return {255, 255, 255, 255};
+    if (!gradient) return COLOR_WHITE;
 
     return InterpolateGradient(gradient, steps, value);
 }
 
-VisColor GetFetchProgressColor(bool has_weather)
+wxColour SetWxColour(const VisColor& color)
 {
-    return has_weather
-             ? VisColor{0, 255, 0, 255}
-             : VisColor{255, 0, 0, 255};
+    return {color.r, color.g, color.b, color.a};
+}
+
+void SetGLColor(const VisColor& color)
+{
+    glColor4ub(color.r, color.g, color.b, color.a);
 }
 
 

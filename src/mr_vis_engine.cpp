@@ -102,9 +102,9 @@ void DrawTrackMarkersGL(const Track& track, const VisData& vis_data, GLfloat tra
     const GLfloat center_size = track_width + static_cast<GLfloat>(VIS_MARKER_CENTER_WIDTH);
     const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_MARKER_BORDER_WIDTH * 2);
 
-    const auto draw_marker_point = [](const VisPoint& pt, GLfloat size, GLubyte color) {
+    const auto draw_marker_point = [](const VisPoint& pt, GLfloat size, const VisColor& color) {
         glPointSize(size);
-        glColor4ub(color, color, color, 255);
+        SetGLColor(color);
 
         glBegin(GL_POINTS);
         glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
@@ -113,13 +113,13 @@ void DrawTrackMarkersGL(const Track& track, const VisData& vis_data, GLfloat tra
 
     // draw start marker (circle)
     glEnable(GL_POINT_SMOOTH);
-    draw_marker_point(first_pt, border_size, 0);
-    draw_marker_point(first_pt, center_size, 255);
+    draw_marker_point(first_pt, border_size, COLOR_BLACK);
+    draw_marker_point(first_pt, center_size, COLOR_WHITE);
 
     // draw end marker (square)
     glDisable(GL_POINT_SMOOTH);
-    draw_marker_point(last_pt, border_size, 0);
-    draw_marker_point(last_pt, center_size, 255);
+    draw_marker_point(last_pt, border_size, COLOR_BLACK);
+    draw_marker_point(last_pt, center_size, COLOR_WHITE);
 
     glEnable(GL_POINT_SMOOTH);
 }
@@ -136,21 +136,21 @@ void DrawTrackMarkersDC(wxDC& dc, const Track& track, const VisData& vis_data, i
     const int border_size = center_size + (VIS_MARKER_BORDER_WIDTH * 2);
 
     // draw start marker (circle)
-    dc.SetPen(wxPen(wxColour(0, 0, 0), 1));
-    dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
+    dc.SetPen(wxPen(SetWxColour(COLOR_BLACK), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
     dc.DrawCircle(first_px, border_size / 2);
 
-    dc.SetPen(wxPen(wxColour(255, 255, 255), 1));
-    dc.SetBrush(wxBrush(wxColour(255, 255, 255)));
+    dc.SetPen(wxPen(SetWxColour(COLOR_WHITE), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_WHITE)));
     dc.DrawCircle(first_px, center_size / 2);
 
     // draw end marker (square)
-    dc.SetPen(wxPen(wxColour(0, 0, 0), 1));
-    dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
+    dc.SetPen(wxPen(SetWxColour(COLOR_BLACK), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
     dc.DrawRectangle(last_px.x - (border_size / 2), last_px.y - (border_size / 2), border_size, border_size);
 
-    dc.SetPen(wxPen(wxColour(255, 255, 255), 1));
-    dc.SetBrush(wxBrush(wxColour(255, 255, 255)));
+    dc.SetPen(wxPen(SetWxColour(COLOR_WHITE), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_WHITE)));
     dc.DrawRectangle(last_px.x - (center_size / 2), last_px.y - (center_size / 2), center_size, center_size);
 }
 
@@ -511,7 +511,7 @@ void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, 
         const size_t sampled_end = sampled_pos;
 
         for (auto& pt : vis.points) {
-            pt.scalar_colors = {VisColor{255, 255, 255, 255}, VisColor{255, 255, 255, 255}};
+            pt.scalar_colors = {COLOR_WHITE, COLOR_WHITE};
         }
 
         for (auto& ranges : vis.scalar_ranges) {
@@ -829,32 +829,38 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
 
 void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, float gl_vis_width) const
 {
-    /* Track segments */
-    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& vis_pts = m_vis_data.segments[segment_idx].points;
+    glLineWidth(gl_vis_width);
+    glPointSize(gl_vis_width);
 
-        // no scalars: base track -> fetch progress points
-        glLineWidth(gl_vis_width);
-        glColor4ub(64, 64, 64, 255);
+    // no scalars: base track -> fetch progress points
+    SetGLColor(COLOR_BASE);
 
+    /* Track Base */
+    for (const auto& seg : m_vis_data.segments) {
+
+        // draw track lines (base shape)
         glBegin(GL_LINE_STRIP);
-
-        for (const auto& pt : vis_pts) {
+        for (const auto& pt : seg.points) {
             glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
         }
+        glEnd();
 
+        // draw track points (rounded ends)
+        glBegin(GL_POINTS);
+        for (const auto& pt : seg.points) {
+            glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+        }
         glEnd();
     }
 
-    glPointSize(gl_vis_width);
+    /* Progress Points */
     glBegin(GL_POINTS);
-
     for (const auto& index : track.sampled_points) {
         const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
         const auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
-        const auto col = GetFetchProgressColor(weather.Find(pt) != nullptr);
+        const bool has_weather = (weather.Find(pt) != nullptr);
 
-        glColor4ub(col.r, col.g, col.b, col.a);
+        SetGLColor(has_weather ? COLOR_GREEN : COLOR_RED);
         glVertex2f(static_cast<GLfloat>(vis_pt.x), static_cast<GLfloat>(vis_pt.y));
     }
 
@@ -863,30 +869,34 @@ void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, f
 
 void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather, int vis_width) const
 {
-    /* Track segments */
-    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& vis_pts = m_vis_data.segments[segment_idx].points;
+    // no scalars: base track -> fetch progress points
+    dc.SetPen(CreateVisPen(SetWxColour(COLOR_BASE), vis_width));
 
-        // no scalar selected = draw fetch progress points
-        dc.SetPen(CreateVisPen(wxColour(64, 64, 64, 255), vis_width));
+    /* Track Base */
+    for (const auto& seg : m_vis_data.segments) {
+        const auto& pts = seg.points;
 
-        for (size_t i = 0; i + 1 < vis_pts.size(); i++) {
-            const auto& vis_p0 = vis_pts[i];
-            const auto& vis_p1 = vis_pts[i + 1];
-            const wxPoint p0(static_cast<int>(std::lround(vis_p0.x)), static_cast<int>(std::lround(vis_p0.y)));
-            const wxPoint p1(static_cast<int>(std::lround(vis_p1.x)), static_cast<int>(std::lround(vis_p1.y)));
+        for (size_t i = 0; i + 1 < pts.size(); i++) {
+            const wxPoint p0(static_cast<int>(std::lround(pts[i].x)), static_cast<int>(std::lround(pts[i].y)));
+            const wxPoint p1(static_cast<int>(std::lround(pts[i + 1].x)), static_cast<int>(std::lround(pts[i + 1].y)));
             dc.DrawLine(p0, p1);
         }
     }
 
+    /* Progress Points */
+    // create pens and brushes for progress points
+    const wxPen pen_g(SetWxColour(COLOR_GREEN), 1);
+    const wxPen pen_r(SetWxColour(COLOR_RED), 1);
+    const wxBrush brush_g(SetWxColour(COLOR_GREEN));
+    const wxBrush brush_r(SetWxColour(COLOR_RED));
+
     for (const auto& index : track.sampled_points) {
         const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
         const auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
-        const auto col = GetFetchProgressColor(weather.Find(pt) != nullptr);
-        const wxColour wx_col(col.r, col.g, col.b, col.a);
+        const bool has_weather = (weather.Find(pt) != nullptr);
 
-        dc.SetPen(wxPen(wx_col, 1));
-        dc.SetBrush(wxBrush(wx_col));
+        dc.SetPen(has_weather ? pen_g : pen_r);
+        dc.SetBrush(has_weather ? brush_g : brush_r);
 
         dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), vis_width / 2);
     }
@@ -902,9 +912,9 @@ void MrVisEngine::RenderHoveredPointGL(float obj_scale) const
     const GLfloat center_size = static_cast<GLfloat>(VIS_HOVER_CENTER_WIDTH * obj_scale);
     const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_HOVER_BORDER_WIDTH * 2 * obj_scale);
 
-    const auto draw_point = [&](GLfloat size, GLubyte red, GLubyte green, GLubyte blue) {
+    const auto draw_point = [&](GLfloat size, const VisColor& color) {
         glPointSize(size);
-        glColor4ub(red, green, blue, 255);
+        SetGLColor(color);
 
         glBegin(GL_POINTS);
         glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
@@ -912,8 +922,8 @@ void MrVisEngine::RenderHoveredPointGL(float obj_scale) const
     };
 
     glEnable(GL_POINT_SMOOTH);
-    draw_point(border_size, 255, 255, 255);
-    draw_point(center_size, 255, 0, 0);
+    draw_point(border_size, COLOR_WHITE);
+    draw_point(center_size, COLOR_RED);
 }
 
 /* Renders the hovered track point above the track in the device context. */
@@ -928,12 +938,12 @@ void MrVisEngine::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
     const int center_radius = static_cast<int>(std::lround((VIS_HOVER_CENTER_WIDTH * obj_scale) / 2.0));
     const int border_radius = center_radius + static_cast<int>(std::lround(VIS_HOVER_BORDER_WIDTH * obj_scale));
 
-    dc.SetPen(wxPen(wxColour(255, 255, 255), 1));
-    dc.SetBrush(wxBrush(wxColour(255, 255, 255)));
+    dc.SetPen(wxPen(SetWxColour(COLOR_WHITE), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_WHITE)));
     dc.DrawCircle(position, border_radius);
 
-    dc.SetPen(wxPen(wxColour(255, 0, 0), 1));
-    dc.SetBrush(wxBrush(wxColour(255, 0, 0)));
+    dc.SetPen(wxPen(SetWxColour(COLOR_RED), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_RED)));
     dc.DrawCircle(position, center_radius);
 }
 
@@ -951,7 +961,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
 
                 if (use_colors) {
                     const auto& col = pt.scalar_colors[scalar_idx];
-                    glColor4ub(col.r, col.g, col.b, col.a);
+                    SetGLColor(col);
                 }
 
                 const GLfloat offset = (scalar_idx == 0) ? scalar_offset : -scalar_offset;
@@ -966,7 +976,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         const auto draw_center_line = [&]() {
             glLineWidth(static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH));
             glPointSize(static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH));
-            glColor4ub(255, 255, 255, 255);
+            SetGLColor(COLOR_WHITE);
 
             glBegin(GL_LINE_STRIP);
             for (const auto& pt : vis.points) {
@@ -984,7 +994,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         const auto draw_underlay = [&]() {
             glLineWidth(gl_und_width);
             glPointSize(gl_und_width);
-            glColor4ub(255, 255, 255, 255);
+            SetGLColor(COLOR_WHITE);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
@@ -1045,7 +1055,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
         };
 
         const auto draw_center_line = [&]() {
-            dc.SetPen(CreateVisPen(wxColour(255, 255, 255), VIS_LINE_CENTER_WIDTH));
+            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), VIS_LINE_CENTER_WIDTH));
 
             for (size_t i = 0; i + 1 < vis.points.size(); i++) {
                 const auto& p0 = vis.points[i];
@@ -1060,7 +1070,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
         };
 
         const auto draw_underlay = [&]() {
-            dc.SetPen(CreateVisPen(wxColour(255, 255, 255), vis_width + VIS_LINE_UNDERLAY_WIDTH));
+            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), vis_width + VIS_LINE_UNDERLAY_WIDTH));
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
@@ -1093,7 +1103,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
                         const wxPoint offset_p0 = get_offset_pt(p0, scalar_idx);
                         const wxPoint offset_p1 = get_offset_pt(p1, scalar_idx);
 
-                        dc.SetPen(CreateVisPen(wxColour(col.r, col.g, col.b, col.a), vis_width));
+                        dc.SetPen(CreateVisPen(SetWxColour(col), vis_width));
                         dc.DrawLine(offset_p0, offset_p1);
                     }
                 }
@@ -1136,7 +1146,7 @@ void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned 
     }
 
     glEnable(GL_TEXTURE_2D);
-    glColor4ub(0, 0, 0, 255);
+    SetGLColor(COLOR_BLACK);
 
     // draw textures for each selected track point
     for (const auto& segment : m_vis_data.segments) {
@@ -1170,7 +1180,7 @@ void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_wi
 {
     if (param == VectorParam::NONE) return;
 
-    glColor4ub(0, 0, 0, 255);
+    SetGLColor(COLOR_BLACK);
     glBegin(GL_TRIANGLES);
 
     for (const auto& segment : m_vis_data.segments) {
@@ -1245,8 +1255,8 @@ void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double tra
 {
     if (param == VectorParam::NONE) return;
 
-    dc.SetPen(wxPen(wxColour(0, 0, 0)));
-    dc.SetBrush(wxBrush(wxColour(0, 0, 0)));
+    dc.SetPen(wxPen(SetWxColour(COLOR_BLACK)));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
 
     for (const auto& segment : m_vis_data.segments) {
         for (const auto& pt : segment.points) {
@@ -1270,7 +1280,7 @@ void MrVisEngine::RenderSymbolGL(const std::vector<unsigned int>& textures, doub
     if (textures.empty()) return;
 
     glEnable(GL_TEXTURE_2D);
-    glColor4ub(0, 0, 0, 255);
+    SetGLColor(COLOR_BLACK);
 
     for (const auto& segment : m_vis_data.segments) {
         for (const auto& pt : segment.points) {
@@ -1318,7 +1328,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
 
     m_gl_font.Build(font);
 
-    wxColour text_col(0, 0, 0);
+    wxColour text_col = SetWxColour(COLOR_BLACK);
     m_gl_font.SetColor(text_col);
 
     int font_height = 0;
@@ -1338,7 +1348,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
     // draw text with TexFontPI (alternative to wxDC for OpenGL)
     const auto draw_text = [&](const wxString& text, int x, int y) {
         glEnable(GL_TEXTURE_2D);
-        glColor4ub(0, 0, 0, 255);
+        SetGLColor(COLOR_BLACK);
         m_gl_font.RenderString(text, x, y);
         glDisable(GL_TEXTURE_2D);
     };
@@ -1359,7 +1369,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
 
         // fallback when no data is available for selected scalar; draws white rect with "NO DATA" label
         if (!std::isfinite(track_min_vals[scalar_idx])) {
-            glColor4ub(255, 255, 255, 255);
+            SetGLColor(COLOR_WHITE);
             glBegin(GL_QUAD_STRIP);
             glVertex2i(entry_x, bar_y);
             glVertex2i(entry_x, bar_y + bar_height);
@@ -1388,7 +1398,7 @@ void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<Sca
             const double frac = static_cast<double>(x) / static_cast<double>(bar_width);
             const VisColor col = GetScalarColor(scalar, InterpolateLinear(range_min, range_max, frac));
 
-            glColor4ub(col.r, col.g, col.b, col.a);
+            SetGLColor(col);
             glVertex2i(entry_x + x, bar_y);
             glVertex2i(entry_x + x, bar_y + bar_height);
         }
@@ -1417,7 +1427,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
     font.SetPixelSize(wxSize(0, static_cast<int>(std::lround(VIS_LEGEND_FONT_HEIGHT * gui_scale))));
 
     dc.SetFont(font);
-    dc.SetTextForeground(wxColour(0, 0, 0));
+    dc.SetTextForeground(SetWxColour(COLOR_BLACK));
 
     wxCoord font_height = 0;
     dc.GetTextExtent(wxT("Ag"), nullptr, &font_height);
@@ -1449,8 +1459,8 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
 
         // fallback when no data is available for selected scalar; draws white rect with "NO DATA" label
         if (!std::isfinite(track_min_vals[scalar_idx])) {
-            dc.SetPen(wxPen(wxColour(255, 255, 255), 1));
-            dc.SetBrush(wxBrush(wxColour(255, 255, 255)));
+            dc.SetPen(wxPen(SetWxColour(COLOR_WHITE), 1));
+            dc.SetBrush(wxBrush(SetWxColour(COLOR_WHITE)));
             dc.DrawRectangle(entry_x, bar_y, bar_width, bar_height);
 
             const wxString no_data_label = wxT("NO DATA");
@@ -1471,7 +1481,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
             const double frac = static_cast<double>(x) / static_cast<double>(bar_width - 1);
             const VisColor col = GetScalarColor(scalar, InterpolateLinear(range_min, range_max, frac));
 
-            dc.SetPen(wxPen(wxColour(col.r, col.g, col.b, col.a), 1));
+            dc.SetPen(wxPen(SetWxColour(col), 1));
             dc.DrawLine(entry_x + x, bar_y, entry_x + x, bar_y + bar_height - 1);
         }
 

@@ -1,13 +1,23 @@
 #ifndef MR_VIS_UTILS_H
 #define MR_VIS_UTILS_H
 
+#include <wx/colour.h>
+
 #include "mr_types.h"
 
 class MrSettings;
 
 /* Colors */
+constexpr VisColor COLOR_BASE = {64, 64, 64, 255};
+constexpr VisColor COLOR_WHITE = {255, 255, 255, 255};
+constexpr VisColor COLOR_BLACK = {0, 0, 0, 255};
+constexpr VisColor COLOR_GREEN = {0, 255, 0, 255};
+constexpr VisColor COLOR_RED = {255, 0, 0, 255};
+
 VisColor GetScalarColor(ScalarParam param, double value);
-VisColor GetFetchProgressColor(bool has_weather);
+
+wxColour SetWxColour(const VisColor& color);
+void SetGLColor(const VisColor& color);
 
 /* Values */
 bool TryGetScalarValue(const WeatherData& data, ScalarParam param, double& out_val);

@@ -46,16 +46,8 @@
      d="m 21,11.188788 -1.920857,-0.03957 C 17.843822,11.123768 17.120358,9.7777898 17.060929,8.4765045 16.863857,5.8772877 16.36583,3.8721556 14.49,4 c -2.139387,0.1458067 -2.5,3.582 -2.5,8 0,4.418 -0.5,8 -2.5,8 -2,0 -2.452,-2.547 -2.749,-6 -0.1,-1.147 -0.867,-2 -1.763,-2 h -2"
      id="path2"
      sodipodi:nodetypes="cscssscsc" />
-  <text
-     xml:space="preserve"
-     style="font-size:8.49314px;writing-mode:lr-tb;direction:ltr;fill:currentColor;stroke:currentColor;stroke-width:1.13386;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0"
-     x="15.848041"
-     y="18.288645"
-     id="text5"
-     transform="scale(0.8993329,1.1119353)"><tspan
-       sodipodi:role="line"
-       id="tspan5"
-       x="15.848041"
-       y="18.288645"
-       style="stroke-width:1.13386;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0">W</tspan></text>
+  <path
+     d="M 15,14 16.5,20.5 18,16.5 19.5,20.5 21,14"
+     stroke-width="1.5"
+     id="letter" />
 </svg>

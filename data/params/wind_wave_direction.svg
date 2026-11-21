@@ -53,18 +53,10 @@
      d="m 3,12 c 3,-2 6,-2 9,0"
      id="path4"
      sodipodi:nodetypes="cc" />
-  <text
-     xml:space="preserve"
-     style="font-size:8.49314px;writing-mode:lr-tb;direction:ltr;fill:currentColor;stroke:currentColor;stroke-width:1.13386;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0"
-     x="15.815956"
-     y="16.127798"
-     id="text5"
-     transform="scale(0.8993329,1.1119353)"><tspan
-       sodipodi:role="line"
-       id="tspan5"
-       x="15.815956"
-       y="16.127798"
-       style="stroke-width:1.13386;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0">W</tspan></text>
+  <path
+     d="M 15,14 16.5,20.5 18,16.5 19.5,20.5 21,14"
+     stroke-width="1.5"
+     id="letter" />
   <path
      style="fill:currentColor;fill-opacity:1;stroke:currentColor;stroke-width:2;stroke-dasharray:none;stroke-opacity:1"
      d="M 20.999974,7 15.999677,4.5 h 0.02717"

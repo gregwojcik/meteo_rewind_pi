@@ -301,7 +301,8 @@ bool meteo_rewind_pi::KeyboardEventHook(wxKeyEvent& /*event*/)
 
 bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
 {
-    if ((event.Leaving()) || (event.Dragging())) {
+    // hide tooltip when cursor leaves canvas, is dragging, or is over different canvas (!= 0)
+    if ((event.Leaving()) || (event.Dragging()) || (GetCanvasIndexUnderMouse() != 0)) {
         m_point_tooltip->Hide();
         if (m_vis_engine.SetHoveredPoint(std::nullopt)) RequestRefresh(m_parent_window);
         return false;
@@ -482,26 +483,42 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
     m_gui_scale = gui_scale;
 }
 
-bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* /*pcontext*/, PlugIn_ViewPort* vp, int /*canvas_index*/, int priority)
+bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* /*pcontext*/, PlugIn_ViewPort* vp, int canvas_index, int priority)
 {
 
-    // check if rendering is safe and on correct layer
-    if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;
-    if (priority != OVERLAY_LEGACY) return false;
+    // skip rendering if:
+    if (!m_dialog_shown                 // dialog is not shown, or
+        || !m_model.HasTrack()          // model has no track, or
+        || !vp                          // viewport is null, or
+        || !vp->bValid                  // viewport is invalid, or
+        || (priority != OVERLAY_LEGACY) // priority is not legacy, or
+        || (canvas_index != 0))         // canvas index is not 0 (main canvas)
+    {
+        return false;
+    }
 
     SetCurrentViewPort(*vp);
+
     m_vis_engine.RenderTrackGL(*vp, m_obj_scale, m_gui_scale);
 
     return true;
 }
 
-bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int /*canvas_index*/, int priority)
+bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvas_index, int priority)
 {
-    // check if rendering is safe and on correct layer
-    if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;
-    if (priority != OVERLAY_LEGACY) return false;
+    // skip rendering if:
+    if (!m_dialog_shown                 // dialog is not shown, or
+        || !m_model.HasTrack()          // model has no track, or
+        || !vp                          // viewport is null, or
+        || !vp->bValid                  // viewport is invalid, or
+        || (priority != OVERLAY_LEGACY) // priority is not legacy, or
+        || (canvas_index != 0))         // canvas index is not 0 (main canvas)
+    {
+        return false;
+    }
 
     SetCurrentViewPort(*vp);
+
     m_vis_engine.RenderTrackDC(dc, *vp, m_obj_scale, m_gui_scale);
 
     return true;

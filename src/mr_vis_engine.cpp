@@ -464,16 +464,22 @@ bool MrVisEngine::SetHoveredPoint(const std::optional<PointIndex>& point)
    - `const Track& track`
    - `const Weather& weather`
    - `const VisParams& params`
+   - `bool is_progress`
    - `float obj_scale`
 
  Requests preparation of invalidated data required by the current visualization mode.
 */
-void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, float obj_scale)
+void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale)
 {
+    // viewport needed for all rendering (progress, params)
+    if (!m_is_viewport_valid) PrepareViewportData(vp, track, params);
+
+    if (is_progress) return;
+
+    // data for params rendering
     if (!m_is_scalar_valid) PrepareScalarData(track, weather, params);
     if (!m_is_vector_valid) PrepareVectorData(track, weather, params);
     if (!m_is_symbol_valid) PrepareSymbolData(track, weather, params);
-    if (!m_is_viewport_valid) PrepareViewportData(vp, track, params);
     if (!m_is_selection_valid) PrepareSelection(params, vp.chart_scale, obj_scale);
 }
 
@@ -1503,7 +1509,7 @@ void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std:
 /*              Main Renderers              */
 /* **************************************** */
 
-void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale)
+void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale, bool is_fetching)
 {
     const auto& track = m_model.GetTrack();
     const auto& weather = m_model.GetWeather();
@@ -1512,13 +1518,17 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
     /* Vis Mode */
+    const bool is_progress = (is_fetching) || (!m_model.HasTrackWeather());
     const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
-    const size_t scalar_count = params.GetScalarCount();
-    const size_t vector_count = params.GetVectorCount();
-    const size_t symbol_count = params.GetSymbolCount();
+
+    // scalar/vector/symbol counts; zero in progress mode
+    const size_t scalar_count = (is_progress) ? 0 : params.GetScalarCount();
+    const size_t vector_count = (is_progress) ? 0 : params.GetVectorCount();
+    const size_t symbol_count = (is_progress) ? 0 : params.GetSymbolCount();
 
     /* Data Preparation */
-    UpdateVisData(vp, track, weather, params, obj_scale);
+    UpdateVisData(vp, track, weather, params, is_progress, obj_scale);
+
     if (((vector_count > 0) || (symbol_count > 0)) && (!m_img_engine.AreTexturesValid())) {
         const int img_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
         m_img_engine.PrepareTextures(img_size);
@@ -1580,20 +1590,24 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     glPopAttrib();
 }
 
-void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale)
+void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale, bool is_fetching)
 {
     const auto& track = m_model.GetTrack();
     const auto& weather = m_model.GetWeather();
     const auto& params = m_model.GetVisParams();
 
     /* Vis Mode */
+    const bool is_progress = (is_fetching) || (!m_model.HasTrackWeather());
     const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
-    const size_t scalar_count = params.GetScalarCount();
-    const size_t vector_count = params.GetVectorCount();
-    const size_t symbol_count = params.GetSymbolCount();
+
+    // scalar/vector/symbol counts; zero in progress mode
+    const size_t scalar_count = (is_progress) ? 0 : params.GetScalarCount();
+    const size_t vector_count = (is_progress) ? 0 : params.GetVectorCount();
+    const size_t symbol_count = (is_progress) ? 0 : params.GetSymbolCount();
 
     /* Data Preparation */
-    UpdateVisData(vp, track, weather, params, obj_scale);
+    UpdateVisData(vp, track, weather, params, is_progress, obj_scale);
+
     if (((vector_count > 0) || (symbol_count > 0)) && (!m_img_engine.AreBitmapsValid())) {
         const int img_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
         m_img_engine.PrepareBitmaps(img_size);

@@ -499,7 +499,7 @@ bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* /*pcontext*/, Plug
 
     SetCurrentViewPort(*vp);
 
-    m_vis_engine.RenderTrackGL(*vp, m_obj_scale, m_gui_scale);
+    m_vis_engine.RenderTrackGL(*vp, m_obj_scale, m_gui_scale, m_api_fetcher.IsFetching());
 
     return true;
 }
@@ -519,7 +519,7 @@ bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, in
 
     SetCurrentViewPort(*vp);
 
-    m_vis_engine.RenderTrackDC(dc, *vp, m_obj_scale, m_gui_scale);
+    m_vis_engine.RenderTrackDC(dc, *vp, m_obj_scale, m_gui_scale, m_api_fetcher.IsFetching());
 
     return true;
 }

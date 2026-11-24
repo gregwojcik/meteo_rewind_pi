@@ -679,7 +679,6 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
             // empty or failed processing clears the old result, not the input snapshot
             if (!m_model.HasTrack()) {
                 m_btn_fetch->SetLabel(wxT("Get Weather Data"));
-                ResetVisSelections();
                 ToggleVisSection(false);
                 break;
             }
@@ -716,8 +715,6 @@ void MrControlDialog::OnFileOpCompleted(FileOpMode op_mode, FileError error)
 
 void MrControlDialog::OnFetchStarted()
 {
-    ResetVisSelections();
-
     ToggleFileControls(false);
     ToggleTrimControls(false);
     ToggleVisSection(false);
@@ -1783,16 +1780,6 @@ void MrControlDialog::BuildVectorChoices()
     }
 
     m_choice_vector->SetSelection(0);
-}
-
-void MrControlDialog::ResetVisSelections()
-{
-    m_choice_scalar1->SetSelection(0);
-    m_choice_scalar2->SetSelection(0);
-    m_choice_vector->SetSelection(0);
-    m_chk_weather_code->SetValue(false);
-
-    if (m_plugin) m_plugin->UpdateVis(VisParams());
 }
 
 void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)

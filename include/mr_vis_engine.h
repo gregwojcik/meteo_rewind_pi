@@ -47,7 +47,7 @@ private:
     /* **************************************** */
     /*             Data Preparation             */
     /* **************************************** */
-    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, float obj_scale);
+    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale);
 
     void PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params);
     void PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params);
@@ -83,8 +83,8 @@ public:
     /* **************************************** */
     /*              Main Renderers              */
     /* **************************************** */
-    void RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale);
-    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale);
+    void RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale, bool is_fetching);
+    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale, bool is_fetching);
 
 private:
     // Plugin data model used by the main renderers

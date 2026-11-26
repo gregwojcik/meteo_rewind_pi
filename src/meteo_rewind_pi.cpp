@@ -335,7 +335,7 @@ bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
     else {
         if (hover_changed) {
             const auto& index = hovered_point.value();
-            const auto& point = track.segments[index.segment_idx].points[index.point_idx];
+            const auto& point = index.GetPoint(track);
             const WeatherData* data = m_model.GetWeather().Find(point);
             m_point_tooltip->SetPoint(point, data, params);
         }

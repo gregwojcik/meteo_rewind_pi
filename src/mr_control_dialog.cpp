@@ -1446,7 +1446,7 @@ void MrControlDialog::UpdateWeatherStatus()
 
         // check how many sampled points has data in model
         for (const auto& index : track.sampled_points) {
-            const auto& point = track.segments[index.segment_idx].points[index.point_idx];
+            const auto& point = index.GetPoint(track);
             if (weather.Find(point)) fetched++;
         }
 

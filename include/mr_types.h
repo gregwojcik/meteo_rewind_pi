@@ -45,6 +45,12 @@ struct PointIndex {
     {
         return (segment_idx == other.segment_idx) && (point_idx == other.point_idx);
     }
+
+    template <typename T>
+    const auto& GetPoint(const T& data) const
+    {
+        return data.segments[segment_idx].points[point_idx];
+    }
 };
 
 // `TrackSegment` - an ordered collection of Points forming a continuous path

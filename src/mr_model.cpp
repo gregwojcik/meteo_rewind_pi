@@ -81,7 +81,7 @@ bool MrModel::StoreWeatherBatch(const std::vector<WeatherRecord>& records)
 bool MrModel::HasTrackWeather() const
 {
     for (const auto& index : m_track.sampled_points) {
-        const auto& pt = m_track.segments[index.segment_idx].points[index.point_idx];
+        const auto& pt = index.GetPoint(m_track);
         if (m_weather.Find(pt)) return true;
     }
 
@@ -91,7 +91,7 @@ bool MrModel::HasTrackWeather() const
 bool MrModel::HasMissingTrackWeather() const
 {
     for (const auto& index : m_track.sampled_points) {
-        const auto& pt = m_track.segments[index.segment_idx].points[index.point_idx];
+        const auto& pt = index.GetPoint(m_track);
         if (!m_weather.Find(pt)) return true;
     }
 
@@ -104,7 +104,7 @@ std::vector<Point> MrModel::GetMissingWeatherPoints() const
     points.reserve(m_track.sampled_points.size());
 
     for (const auto& index : m_track.sampled_points) {
-        const auto& pt = m_track.segments[index.segment_idx].points[index.point_idx];
+        const auto& pt = index.GetPoint(m_track);
 
         // if already has weather -> skip
         if (m_weather.Find(pt)) continue;

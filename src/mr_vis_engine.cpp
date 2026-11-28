@@ -709,12 +709,6 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
     const bool use_vector = params.GetVectorCount() == 1;
     const bool use_symbol = params.GetSymbolCount() == 1;
 
-    // if no vector or symbols selected, skip rebuilding data
-    if ((!use_vector) && (!use_symbol)) {
-        m_is_selection_valid = true;
-        return;
-    }
-
     const double spacing = VIS_SELECTION_SPACING * obj_scale;
     const double overlap = VIS_SELECTION_OVERLAP * obj_scale;
 

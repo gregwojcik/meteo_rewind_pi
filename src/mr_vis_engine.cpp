@@ -38,8 +38,7 @@ namespace {
 /* **************************************** */
 
 // track rendering
-constexpr int GL_VIS_LINE_WIDTH = 12;
-constexpr int DC_VIS_LINE_WIDTH = 8;
+constexpr int VIS_LINE_WIDTH = 6;
 constexpr int VIS_LINE_UNDERLAY_WIDTH = 4;
 constexpr int VIS_LINE_CENTER_WIDTH = 2;
 
@@ -280,7 +279,7 @@ void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
     // get max inner width; this is for the track line only
     const GLfloat max_inner_width = max_width - VIS_LINE_UNDERLAY_WIDTH;
 
-    vis_width = static_cast<GLfloat>(GL_VIS_LINE_WIDTH);
+    vis_width = static_cast<GLfloat>(VIS_LINE_WIDTH);
     und_width = vis_width + VIS_LINE_UNDERLAY_WIDTH;
 
     // set vis and underlay widths to the supported max if exceeded
@@ -1602,7 +1601,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
     }
 
     /* Rendering Setup */
-    constexpr int vis_width = DC_VIS_LINE_WIDTH;
+    constexpr int vis_width = VIS_LINE_WIDTH;
 
     double scalar_offset = 0.0;
 

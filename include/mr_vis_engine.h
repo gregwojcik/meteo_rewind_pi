@@ -28,9 +28,7 @@ public:
     void ResetVisData();
 
     void InvalidateWeather();
-    void InvalidateScalar();
-    void InvalidateVector();
-    void InvalidateSymbol();
+    void InvalidateParams(const VisParams& prev, const VisParams& curr);
     void InvalidateViewport();
     void InvalidateSelection();
 
@@ -106,11 +104,11 @@ private:
     std::optional<PointIndex> m_hovered_point;
 
     // Flag triggers for data preparation; each flag indicates which part of vis data is outdated
-    bool m_is_scalar_valid = false;
-    bool m_is_vector_valid = false;
-    bool m_is_symbol_valid = false;
-    bool m_is_viewport_valid = false;
-    bool m_is_selection_valid = false;
+    bool m_is_scalar_valid = false;    // scalar params, weather
+    bool m_is_vector_valid = false;    // vector param, weather
+    bool m_is_symbol_valid = false;    // weather code, weather
+    bool m_is_viewport_valid = false;  // viewport, need for normals
+    bool m_is_selection_valid = false; // vector, symbol, chart scale, object scale, zoom end
 
     // OpenGL font renderer for legend
     TexFontPI m_gl_font;

@@ -357,19 +357,21 @@ void MrVisEngine::InvalidateWeather()
     m_is_selection_valid = false;
 }
 
-void MrVisEngine::InvalidateScalar()
+void MrVisEngine::InvalidateParams(const VisParams& prev, const VisParams& curr)
 {
-    m_is_scalar_valid = false;
-}
+    const bool scalar_changed = ((prev.scalar1 != curr.scalar1) || (prev.scalar2 != curr.scalar2));
+    const bool vector_changed = prev.vector != curr.vector;
+    const bool symbol_changed = prev.weather_code != curr.weather_code;
 
-void MrVisEngine::InvalidateVector()
-{
-    m_is_vector_valid = false;
-}
+    if (scalar_changed) m_is_scalar_valid = false;
+    if (vector_changed) m_is_vector_valid = false;
+    if (symbol_changed) m_is_symbol_valid = false;
 
-void MrVisEngine::InvalidateSymbol()
-{
-    m_is_symbol_valid = false;
+    // vector and symbol require selection update as they are drawn on selected points only
+    if ((vector_changed) || (symbol_changed)) m_is_selection_valid = false;
+
+    // viewport requires update when need for normals flips
+    if (NeedsNormals(prev) != NeedsNormals(curr)) m_is_viewport_valid = false;
 }
 
 void MrVisEngine::InvalidateViewport()
@@ -654,10 +656,6 @@ void MrVisEngine::PrepareSymbolData(const Track& track, const Weather& weather, 
 */
 void MrVisEngine::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params)
 {
-    const bool needs_normals = (params.GetScalarCount() == 2)
-                            || (params.GetVectorCount() == 1)
-                            || (params.GetSymbolCount() == 1);
-
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
         auto& vis_pts = m_vis_data.segments[segment_idx].points;
@@ -675,7 +673,7 @@ void MrVisEngine::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, c
             vis_pts[i].normal_y = 0.0f;
         }
 
-        if (!needs_normals) continue;
+        if (!NeedsNormals(params)) continue;
 
         // calculate normals for shifted scalar lines, vectors and symbols
         for (size_t i = 0; i < vis_pts.size(); i++) {

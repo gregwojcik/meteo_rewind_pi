@@ -559,6 +559,16 @@ double GetVectorDrawDirection(VectorParam param, double direction)
     }
 }
 
+/* Returns if current params need track normals:
+
+   - Two scalars drawn on both sides
+   - A vector or symbols drawn beside the track
+*/
+bool NeedsNormals(const VisParams& params)
+{
+    return (params.GetScalarCount() == 2) || (params.GetVectorCount() == 1) || (params.GetSymbolCount() == 1);
+}
+
 /* Chart Scale */
 
 /* Returns current scale level for vector and symbol deduplication.

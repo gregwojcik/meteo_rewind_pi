@@ -764,34 +764,9 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
 {
     const VisParams prev = m_model.GetVisParams();
 
-    const bool prev_needs_normals = (prev.GetScalarCount() == 2)
-                                 || (prev.GetVectorCount() == 1)
-                                 || (prev.GetSymbolCount() == 1);
-
-    const bool curr_needs_normals = (params.GetScalarCount() == 2)
-                                 || (params.GetVectorCount() == 1)
-                                 || (params.GetSymbolCount() == 1);
-
-    // recalculate scalar data if either scalar param was changed
-    if ((prev.scalar1 != params.scalar1) || (prev.scalar2 != params.scalar2)) {
-        m_vis_engine.InvalidateScalar();
-    }
-
-    const bool vector_changed = prev.vector != params.vector;
-    const bool symbol_changed = prev.weather_code != params.weather_code;
-
-    if (vector_changed) m_vis_engine.InvalidateVector();
-    if (symbol_changed) m_vis_engine.InvalidateSymbol();
-
-    // both data types use one sequence of deduplicated points
-    if ((vector_changed) || (symbol_changed)) m_vis_engine.InvalidateSelection();
-
-    // recalculate viewport data if the need for normals changed
-    if (prev_needs_normals != curr_needs_normals) {
-        m_vis_engine.InvalidateViewport();
-    }
-
+    // update model, then request vis rebuild of affected data (params change)
     m_model.SetVisParams(params);
+    m_vis_engine.InvalidateParams(prev, params);
 
     RequestRefresh(m_parent_window);
 }

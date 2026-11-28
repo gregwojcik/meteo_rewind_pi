@@ -36,6 +36,8 @@ wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings);
 double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx, size_t last_idx, size_t point_idx);
 double GetVectorDrawDirection(VectorParam param, double direction);
 
+bool NeedsNormals(const VisParams& params);
+
 /* Chart Scale */
 size_t GetChartScaleLevel(float chart_scale);
 

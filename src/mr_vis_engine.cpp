@@ -215,6 +215,40 @@ void DrawTextureGL(unsigned int texture, const std::array<wxPoint2DDouble, 4>& c
     glEnd();
 }
 
+/* Returns the left-side unit (1px) normal of the track at `curr` point.
+
+Takes:
+    - `prev`, `curr`, `next` - 3 neighboring vis points with screen coordinates
+
+Returns:
+    - unit normal pointing to the left side of the track or (0, 0) when no direction can be determined
+*/
+wxPoint2DDouble GetTrackNormal(const VisPoint& prev, const VisPoint& curr, const VisPoint& next)
+{
+    double dir_x = 0.0;
+    double dir_y = 0.0;
+
+    // add unit direction of an edge; zero-length edges are skipped
+    const auto add_direction = [&](const VisPoint& p0, const VisPoint& p1) {
+        const double diff_x = static_cast<double>(p1.x) - p0.x;
+        const double diff_y = static_cast<double>(p1.y) - p0.y;
+        const double len = std::hypot(diff_x, diff_y);
+
+        if (len == 0.0) return;
+
+        dir_x += diff_x / len;
+        dir_y += diff_y / len;
+    };
+
+    add_direction(prev, curr);
+    add_direction(curr, next);
+
+    const double len = std::hypot(dir_x, dir_y);
+    if (len == 0.0) return {0.0, 0.0};
+
+    return {dir_y / len, -dir_x / len};
+}
+
 /* **************************************** */
 /*              Render Setup                */
 /* **************************************** */
@@ -372,8 +406,8 @@ std::optional<PointIndex> MrVisEngine::HitTestPoint(const wxPoint& cursor, doubl
     // check and find nearest sampled point within the hit radius
     for (const auto& sample : m_vis_data.samples) {
         const auto& pt = sample.index.GetPoint(m_vis_data);
-        const double diff_x = pt.x - cursor.x;
-        const double diff_y = pt.y - cursor.y;
+        const double diff_x = static_cast<double>(pt.x) - cursor.x;
+        const double diff_y = static_cast<double>(pt.y) - cursor.y;
         const double distance_sq = (diff_x * diff_x) + (diff_y * diff_y);
 
         if (distance_sq > hit_radius_sq) continue;
@@ -635,39 +669,25 @@ void MrVisEngine::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, c
             GetDoubleCanvasPixLL(&vp, &pt, pts[i].lat, pts[i].lon);
 
             // init vis point with screen coords and default vals
-            vis_pts[i].x = pt.m_x;
-            vis_pts[i].y = pt.m_y;
-            vis_pts[i].normal_x = 0.0;
-            vis_pts[i].normal_y = 0.0;
+            vis_pts[i].x = static_cast<float>(pt.m_x);
+            vis_pts[i].y = static_cast<float>(pt.m_y);
+            vis_pts[i].normal_x = 0.0f;
+            vis_pts[i].normal_y = 0.0f;
         }
 
         if (!needs_normals) continue;
 
         // calculate normals for shifted scalar lines, vectors and symbols
         for (size_t i = 0; i < vis_pts.size(); i++) {
-            double dir_x = 0.0;
-            double dir_y = 0.0;
 
-            const auto add_direction = [&](const VisPoint& p0, const VisPoint& p1) {
-                const double diff_x = p1.x - p0.x;
-                const double diff_y = p1.y - p0.y;
-                const double len = std::hypot(diff_x, diff_y);
+            // get prev/next of curr; handle track edges by duping points
+            const size_t prev_idx = (i > 0) ? (i - 1) : i;
+            const size_t next_idx = ((i + 1) < vis_pts.size()) ? (i + 1) : i;
 
-                if (len == 0.0) return;
-
-                dir_x += diff_x / len;
-                dir_y += diff_y / len;
-            };
-
-            if (i > 0) add_direction(vis_pts[i - 1], vis_pts[i]);
-            if (i + 1 < vis_pts.size()) add_direction(vis_pts[i], vis_pts[i + 1]);
-
-            const double len = std::hypot(dir_x, dir_y);
-            if (len == 0.0) continue;
-
-            // screen Y grows downwards; positive normal points to the left side of the track
-            vis_pts[i].normal_x = dir_y / len;
-            vis_pts[i].normal_y = -dir_x / len;
+            // get normal and save it in vis point
+            const wxPoint2DDouble normal = GetTrackNormal(vis_pts[prev_idx], vis_pts[i], vis_pts[next_idx]);
+            vis_pts[i].normal_x = static_cast<float>(normal.m_x);
+            vis_pts[i].normal_y = static_cast<float>(normal.m_y);
         }
     }
 
@@ -726,7 +746,7 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
         // filter direct overlaps between all selected points
         bool overlaps = false;
         for (const auto* shown_pt : shown_pts) {
-            const double distance = std::hypot(pt.x - shown_pt->x, pt.y - shown_pt->y);
+            const double distance = std::hypot(static_cast<double>(pt.x) - shown_pt->x, static_cast<double>(pt.y) - shown_pt->y);
             if (distance >= overlap) continue;
 
             overlaps = true;
@@ -770,14 +790,14 @@ void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, f
         // draw track lines (base shape)
         glBegin(GL_LINE_STRIP);
         for (const auto& pt : seg.points) {
-            glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+            glVertex2f(pt.x, pt.y);
         }
         glEnd();
 
         // draw track points (rounded ends)
         glBegin(GL_POINTS);
         for (const auto& pt : seg.points) {
-            glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+            glVertex2f(pt.x, pt.y);
         }
         glEnd();
     }
@@ -790,7 +810,7 @@ void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, f
         const bool has_weather = (weather.Find(pt) != nullptr);
 
         SetGLColor(has_weather ? COLOR_GREEN : COLOR_RED);
-        glVertex2f(static_cast<GLfloat>(vis_pt.x), static_cast<GLfloat>(vis_pt.y));
+        glVertex2f(vis_pt.x, vis_pt.y);
     }
 
     glEnd();
@@ -845,7 +865,7 @@ void MrVisEngine::RenderHoveredPointGL(float obj_scale) const
         SetGLColor(color);
 
         glBegin(GL_POINTS);
-        glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+        glVertex2f(pt.x, pt.y);
         glEnd();
     };
 
@@ -888,7 +908,7 @@ void MrVisEngine::DrawTrackMarkersGL(const Track& track, float track_width) cons
         SetGLColor(color);
 
         glBegin(GL_POINTS);
-        glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+        glVertex2f(pt.x, pt.y);
         glEnd();
     };
 
@@ -953,9 +973,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
                 }
 
                 const GLfloat offset = (scalar_idx == 0) ? scalar_offset : -scalar_offset;
-                glVertex2f(
-                    static_cast<GLfloat>(pt.x + (pt.normal_x * offset)),
-                    static_cast<GLfloat>(pt.y + (pt.normal_y * offset)));
+                glVertex2f(pt.x + (pt.normal_x * offset), pt.y + (pt.normal_y * offset));
             }
 
             glEnd();
@@ -968,13 +986,13 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
 
             glBegin(GL_LINE_STRIP);
             for (const auto& pt : vis.points) {
-                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+                glVertex2f(pt.x, pt.y);
             }
             glEnd();
 
             glBegin(GL_POINTS);
             for (const auto& pt : vis.points) {
-                glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+                glVertex2f(pt.x, pt.y);
             }
             glEnd();
         };

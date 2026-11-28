@@ -388,10 +388,10 @@ struct VisGradient {
 struct VisPoint {
 
     // viewport data; updated on viewport change
-    double x = 0.0;
-    double y = 0.0;
-    double normal_x = 0.0;
-    double normal_y = 0.0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float normal_x = 0.0f;
+    float normal_y = 0.0f;
 
     // scalar data; updated on scalar param selection or weather change
     std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };

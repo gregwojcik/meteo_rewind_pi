@@ -10,6 +10,7 @@
 #include <wx/font.h>
 #include <wx/geometry.h>
 #include <wx/graphics.h>
+#include <wx/log.h>
 #include <wx/pen.h>
 #include <wx/settings.h>
 #include <wx/string.h>
@@ -286,6 +287,8 @@ void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
     vis_width = std::min(vis_width, max_inner_width);
     vis_width = std::max(vis_width, 1.0f);
     und_width = std::min(und_width, max_width);
+
+    // // wxLogMessage("GL primitives size: line_range[1] %f, point_range[1] %f, max_width %f, vis_width %f, und_width %f", line_range[1], point_range[1], max_width, vis_width, und_width);
 }
 
 wxPen CreateVisPen(const wxColour& color, int width)

@@ -93,67 +93,6 @@ std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
     return {first, last};
 }
 
-void DrawTrackMarkersGL(const Track& track, const VisData& vis_data, GLfloat track_width)
-{
-    const auto marker_idxs = GetTrackMarkerIndices(track);
-    const auto& first_pt = vis_data.segments[marker_idxs[0].segment_idx].points[marker_idxs[0].point_idx];
-    const auto& last_pt = vis_data.segments[marker_idxs[1].segment_idx].points[marker_idxs[1].point_idx];
-
-    const GLfloat center_size = track_width + static_cast<GLfloat>(VIS_MARKER_CENTER_WIDTH);
-    const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_MARKER_BORDER_WIDTH * 2);
-
-    const auto draw_marker_point = [](const VisPoint& pt, GLfloat size, const VisColor& color) {
-        glPointSize(size);
-        SetGLColor(color);
-
-        glBegin(GL_POINTS);
-        glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
-        glEnd();
-    };
-
-    // draw start marker (circle)
-    glEnable(GL_POINT_SMOOTH);
-    draw_marker_point(first_pt, border_size, COLOR_BLACK);
-    draw_marker_point(first_pt, center_size, COLOR_WHITE);
-
-    // draw end marker (square)
-    glDisable(GL_POINT_SMOOTH);
-    draw_marker_point(last_pt, border_size, COLOR_BLACK);
-    draw_marker_point(last_pt, center_size, COLOR_WHITE);
-
-    glEnable(GL_POINT_SMOOTH);
-}
-
-void DrawTrackMarkersDC(wxDC& dc, const Track& track, const VisData& vis_data, int track_width)
-{
-    const auto marker_idxs = GetTrackMarkerIndices(track);
-    const auto& first_pt = vis_data.segments[marker_idxs[0].segment_idx].points[marker_idxs[0].point_idx];
-    const auto& last_pt = vis_data.segments[marker_idxs[1].segment_idx].points[marker_idxs[1].point_idx];
-    const wxPoint first_px(static_cast<int>(std::lround(first_pt.x)), static_cast<int>(std::lround(first_pt.y)));
-    const wxPoint last_px(static_cast<int>(std::lround(last_pt.x)), static_cast<int>(std::lround(last_pt.y)));
-
-    const int center_size = track_width + VIS_MARKER_CENTER_WIDTH;
-    const int border_size = center_size + (VIS_MARKER_BORDER_WIDTH * 2);
-
-    // draw start marker (circle)
-    dc.SetPen(wxPen(SetWxColour(COLOR_BLACK), 1));
-    dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
-    dc.DrawCircle(first_px, border_size / 2);
-
-    dc.SetPen(wxPen(SetWxColour(COLOR_WHITE), 1));
-    dc.SetBrush(wxBrush(SetWxColour(COLOR_WHITE)));
-    dc.DrawCircle(first_px, center_size / 2);
-
-    // draw end marker (square)
-    dc.SetPen(wxPen(SetWxColour(COLOR_BLACK), 1));
-    dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
-    dc.DrawRectangle(last_px.x - (border_size / 2), last_px.y - (border_size / 2), border_size, border_size);
-
-    dc.SetPen(wxPen(SetWxColour(COLOR_WHITE), 1));
-    dc.SetBrush(wxBrush(SetWxColour(COLOR_WHITE)));
-    dc.DrawRectangle(last_px.x - (center_size / 2), last_px.y - (center_size / 2), center_size, center_size);
-}
-
 
 /* **************************************** */
 /*            Geometry & Textures           */
@@ -163,16 +102,16 @@ void DrawTrackMarkersDC(wxDC& dc, const Track& track, const VisData& vis_data, i
 
 Takes:
     - `pt` - visualization point with screen coordinates and normal vector
-    - `param` - vector param
+    - `dir` - arrow draw direction (in °)
     - `track_half_width` - half of the track line width in pixels
     - `scale` - chart object scale factor for arrow size
 
 Returns:
     - array of 3 points for the arrow tip and two base corners
 */
-std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, VectorParam param, double track_half_width, double scale)
+std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, double dir, double track_half_width, double scale)
 {
-    const double angle = GetVectorDrawDirection(param, pt.vector_dir) * DEG_TO_RAD;
+    const double angle = dir * DEG_TO_RAD;
     const double dir_x = std::sin(angle);
     const double dir_y = -std::cos(angle);
 
@@ -352,18 +291,21 @@ void MrVisEngine::ResetData()
 {
     const auto& track = m_model.GetTrack();
 
+    // reset data
     m_vis_data = VisData();
-    m_vis_data.segments.resize(track.segments.size());
-    m_vis_data.sampled_points = track.sampled_points;
-
     m_hovered_point.reset();
 
-    // prepare new data based on track
+    // prepare new segments based on track.segments
+    m_vis_data.segments.resize(track.segments.size());
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-
-        // resize points for each segment
         const auto& pts = track.segments[segment_idx].points;
         m_vis_data.segments[segment_idx].points.resize(pts.size());
+    }
+
+    // prepare new samples based on track.sampled_points
+    m_vis_data.samples.resize(track.sampled_points.size());
+    for (size_t sample_idx = 0; sample_idx < track.sampled_points.size(); sample_idx++) {
+        m_vis_data.samples[sample_idx].index = track.sampled_points[sample_idx];
     }
 
     m_is_scalar_valid = false;
@@ -428,8 +370,8 @@ std::optional<PointIndex> MrVisEngine::HitTestPoint(const wxPoint& cursor, doubl
     double nearest_distance_sq = hit_radius_sq;
 
     // check and find nearest sampled point within the hit radius
-    for (const auto& index : m_vis_data.sampled_points) {
-        const auto& pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+    for (const auto& sample : m_vis_data.samples) {
+        const auto& pt = sample.index.GetPoint(m_vis_data);
         const double diff_x = pt.x - cursor.x;
         const double diff_y = pt.y - cursor.y;
         const double distance_sq = (diff_x * diff_x) + (diff_y * diff_y);
@@ -437,7 +379,7 @@ std::optional<PointIndex> MrVisEngine::HitTestPoint(const wxPoint& cursor, doubl
         if (distance_sq > hit_radius_sq) continue;
         if ((nearest.has_value()) && (distance_sq >= nearest_distance_sq)) continue;
 
-        nearest = index;
+        nearest = sample.index;
         nearest_distance_sq = distance_sq;
     }
 
@@ -452,6 +394,7 @@ bool MrVisEngine::SetHoveredPoint(const std::optional<PointIndex>& point)
     m_hovered_point = point;
     return true;
 }
+
 
 /* **************************************** */
 /*             Data Preparation             */
@@ -604,47 +547,37 @@ void MrVisEngine::PrepareScalarData(const Track& track, const Weather& weather, 
    - `const VisParams& params`
 
  Updates:
-   - `vector_val`, `vector_dir`, `vector_icon_idx` for each track point
+   - `vector_dir`, `vector_icon_idx` for each sample
 */
 void MrVisEngine::PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params)
 {
     const bool use_vector = params.GetVectorCount() == 1;
     const double nan = std::numeric_limits<double>::quiet_NaN();
 
-    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        auto& vis_pts = m_vis_data.segments[segment_idx].points;
+    for (auto& sample : m_vis_data.samples) {
+        sample.vector_dir = nan;
+        sample.vector_icon_idx = -1;
 
-        for (auto& vis_pt : vis_pts) {
-            vis_pt.vector_val = nan;
-            vis_pt.vector_dir = nan;
-            vis_pt.vector_icon_idx = -1;
-        }
-    }
+        if (!use_vector) continue;
 
-    if (use_vector) {
-        for (const auto& index : track.sampled_points) {
-            const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
-            auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
-            const WeatherData* data = weather.Find(pt);
+        const auto& pt = sample.index.GetPoint(track);
+        const WeatherData* data = weather.Find(pt);
 
-            if ((!data) || (!TryGetVectorValue(*data, params.vector, vis_pt.vector_val, vis_pt.vector_dir))) {
-                vis_pt.vector_val = nan;
-                vis_pt.vector_dir = nan;
-                continue;
-            }
+        double val = 0.0;
+        double dir = 0.0;
 
-            if (!MrImgEngine::TryGetVectorIconIndex(params.vector, vis_pt.vector_val, vis_pt.vector_icon_idx)) {
-                vis_pt.vector_val = nan;
-                vis_pt.vector_dir = nan;
-            }
-        }
+        // try get vector val & dir, then get icon idx and save to sample
+        if ((!data) || (!TryGetVectorValue(*data, params.vector, val, dir))) continue;
+        if (!MrImgEngine::TryGetVectorIconIndex(params.vector, val, sample.vector_icon_idx)) continue;
+
+        sample.vector_dir = dir;
     }
 
     // mark vector data as valid
     m_is_vector_valid = true;
 }
 
-/* Prepares symbol data for rendering.
+/* Prepares symbol data for rendering (for now only weather code).
 
  Takes:
    - `const Track& track`
@@ -652,29 +585,22 @@ void MrVisEngine::PrepareVectorData(const Track& track, const Weather& weather, 
    - `const VisParams& params`
 
  Updates:
-   - `symbol_icon_idx` for each track point
+   - `symbol_icon_idx` for each sample
 */
 void MrVisEngine::PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params)
 {
     const bool use_weather_code = params.GetSymbolCount() == 1;
 
-    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-        auto& vis_pts = m_vis_data.segments[segment_idx].points;
+    for (auto& sample : m_vis_data.samples) {
+        sample.symbol_icon_idx = -1;
 
-        for (auto& vis_pt : vis_pts) {
-            vis_pt.symbol_icon_idx = -1;
-        }
-    }
+        if (!use_weather_code) continue;
 
-    if (use_weather_code) {
-        for (const auto& index : track.sampled_points) {
-            const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
-            const WeatherData* data = weather.Find(pt);
-            if (!data) continue;
+        const auto& pt = sample.index.GetPoint(track);
+        const WeatherData* data = weather.Find(pt);
+        if (!data) continue;
 
-            auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
-            MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, data->is_day, vis_pt.symbol_icon_idx);
-        }
+        MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, data->is_day, sample.symbol_icon_idx);
     }
 
     // mark symbol data as valid
@@ -749,14 +675,14 @@ void MrVisEngine::PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, c
     m_is_viewport_valid = true;
 }
 
-/* Selects points used for vector and symbol rendering.
+/* Selects points used for vector and symbol rendering. Checks for minimum spacing and filters overlaps.
 
  Takes:
    - `float chart_scale`
    - `float obj_scale`
 
  Updates:
-   - `is_selected` for each track point
+   - `is_selected` for each sample
 */
 void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, float obj_scale)
 {
@@ -782,52 +708,49 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
 
     std::vector<const VisPoint*> shown_pts;
 
-    // reset and select points as one sequence; spacing naturally handles segment boundaries
-    for (auto& segment : m_vis_data.segments) {
-        for (auto& pt : segment.points) {
+    // reset and select samples as one sequence; spacing naturally handles segment boundaries
+    for (auto& sample : m_vis_data.samples) {
 
-            // reset previously selected points
-            pt.is_selected = false;
+        // reset previously selected samples
+        sample.is_selected = false;
 
-            if (hide_selection) continue;
+        if (hide_selection) continue;
 
-            const bool has_vector_data = (use_vector)
-                                      && (pt.vector_icon_idx >= 0)
-                                      && (std::isfinite(pt.vector_dir));
+        const bool has_vector_data = (use_vector) && (sample.vector_icon_idx >= 0);
+        const bool has_symbol_data = (use_symbol) && (sample.symbol_icon_idx >= 0);
 
-            const bool has_symbol_data = (use_symbol)
-                                      && (pt.symbol_icon_idx >= 0);
+        if ((!has_vector_data) && (!has_symbol_data)) continue; // skip if no data (icons)
 
-            if ((!has_vector_data) && (!has_symbol_data)) continue;
+        const auto& pt = sample.index.GetPoint(m_vis_data);
 
-            // filter direct overlaps between all selected points
-            bool overlaps = false;
-            for (const auto* shown_pt : shown_pts) {
-                const double distance = std::hypot(pt.x - shown_pt->x, pt.y - shown_pt->y);
-                if (distance >= overlap) continue;
+        // filter direct overlaps between all selected points
+        bool overlaps = false;
+        for (const auto* shown_pt : shown_pts) {
+            const double distance = std::hypot(pt.x - shown_pt->x, pt.y - shown_pt->y);
+            if (distance >= overlap) continue;
 
-                overlaps = true;
-                break;
-            }
-            if (overlaps) continue;
-
-            // checks for minimum spacing between selected points to avoid densification
-            if ((filter_spacing) && (has_prev_selected)) {
-                const double distance = std::hypot(pt.x - prev_x, pt.y - prev_y);
-                if (distance < spacing) continue;
-            }
-
-            shown_pts.push_back(&pt);
-
-            pt.is_selected = true;
-            has_prev_selected = true;
-            prev_x = pt.x;
-            prev_y = pt.y;
+            overlaps = true;
+            break;
         }
+        if (overlaps) continue;
+
+        // checks for minimum spacing between selected points to avoid densification
+        if ((filter_spacing) && (has_prev_selected)) {
+            const double distance = std::hypot(pt.x - prev_x, pt.y - prev_y);
+            if (distance < spacing) continue;
+        }
+
+        shown_pts.push_back(&pt);
+
+        sample.is_selected = true;
+        has_prev_selected = true;
+        prev_x = pt.x;
+        prev_y = pt.y;
     }
 
     m_is_selection_valid = true;
 }
+
 
 /* **************************************** */
 /*                Rendering                 */
@@ -861,9 +784,9 @@ void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, f
 
     /* Progress Points */
     glBegin(GL_POINTS);
-    for (const auto& index : track.sampled_points) {
-        const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
-        const auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+    for (const auto& sample : m_vis_data.samples) {
+        const auto& pt = sample.index.GetPoint(track);
+        const auto& vis_pt = sample.index.GetPoint(m_vis_data);
         const bool has_weather = (weather.Find(pt) != nullptr);
 
         SetGLColor(has_weather ? COLOR_GREEN : COLOR_RED);
@@ -896,9 +819,9 @@ void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& 
     const wxBrush brush_g(SetWxColour(COLOR_GREEN));
     const wxBrush brush_r(SetWxColour(COLOR_RED));
 
-    for (const auto& index : track.sampled_points) {
-        const auto& pt = track.segments[index.segment_idx].points[index.point_idx];
-        const auto& vis_pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+    for (const auto& sample : m_vis_data.samples) {
+        const auto& pt = sample.index.GetPoint(track);
+        const auto& vis_pt = sample.index.GetPoint(m_vis_data);
         const bool has_weather = (weather.Find(pt) != nullptr);
 
         dc.SetPen(has_weather ? pen_g : pen_r);
@@ -913,8 +836,7 @@ void MrVisEngine::RenderHoveredPointGL(float obj_scale) const
 {
     if (!m_hovered_point.has_value()) return;
 
-    const auto& index = m_hovered_point.value();
-    const auto& pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+    const auto& pt = m_hovered_point.value().GetPoint(m_vis_data);
     const GLfloat center_size = static_cast<GLfloat>(VIS_HOVER_CENTER_WIDTH * obj_scale);
     const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_HOVER_BORDER_WIDTH * 2 * obj_scale);
 
@@ -937,8 +859,7 @@ void MrVisEngine::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
 {
     if (!m_hovered_point.has_value()) return;
 
-    const auto& index = m_hovered_point.value();
-    const auto& pt = m_vis_data.segments[index.segment_idx].points[index.point_idx];
+    const auto& pt = m_hovered_point.value().GetPoint(m_vis_data);
     const wxPoint position(static_cast<int>(std::lround(pt.x)), static_cast<int>(std::lround(pt.y)));
 
     const int center_radius = static_cast<int>(std::lround((VIS_HOVER_CENTER_WIDTH * obj_scale) / 2.0));
@@ -951,6 +872,67 @@ void MrVisEngine::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
     dc.SetPen(wxPen(SetWxColour(COLOR_RED), 1));
     dc.SetBrush(wxBrush(SetWxColour(COLOR_RED)));
     dc.DrawCircle(position, center_radius);
+}
+
+void MrVisEngine::DrawTrackMarkersGL(const Track& track, float track_width) const
+{
+    const auto marker_idxs = GetTrackMarkerIndices(track);
+    const auto& first_pt = marker_idxs[0].GetPoint(m_vis_data);
+    const auto& last_pt = marker_idxs[1].GetPoint(m_vis_data);
+
+    const GLfloat center_size = track_width + static_cast<GLfloat>(VIS_MARKER_CENTER_WIDTH);
+    const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_MARKER_BORDER_WIDTH * 2);
+
+    const auto draw_marker_point = [](const VisPoint& pt, GLfloat size, const VisColor& color) {
+        glPointSize(size);
+        SetGLColor(color);
+
+        glBegin(GL_POINTS);
+        glVertex2f(static_cast<GLfloat>(pt.x), static_cast<GLfloat>(pt.y));
+        glEnd();
+    };
+
+    // draw start marker (circle)
+    glEnable(GL_POINT_SMOOTH);
+    draw_marker_point(first_pt, border_size, COLOR_BLACK);
+    draw_marker_point(first_pt, center_size, COLOR_WHITE);
+
+    // draw end marker (square)
+    glDisable(GL_POINT_SMOOTH);
+    draw_marker_point(last_pt, border_size, COLOR_BLACK);
+    draw_marker_point(last_pt, center_size, COLOR_WHITE);
+
+    glEnable(GL_POINT_SMOOTH);
+}
+
+void MrVisEngine::DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_width) const
+{
+    const auto marker_idxs = GetTrackMarkerIndices(track);
+    const auto& first_pt = marker_idxs[0].GetPoint(m_vis_data);
+    const auto& last_pt = marker_idxs[1].GetPoint(m_vis_data);
+    const wxPoint first_px(static_cast<int>(std::lround(first_pt.x)), static_cast<int>(std::lround(first_pt.y)));
+    const wxPoint last_px(static_cast<int>(std::lround(last_pt.x)), static_cast<int>(std::lround(last_pt.y)));
+
+    const int center_size = track_width + VIS_MARKER_CENTER_WIDTH;
+    const int border_size = center_size + (VIS_MARKER_BORDER_WIDTH * 2);
+
+    // draw start marker (circle)
+    dc.SetPen(wxPen(SetWxColour(COLOR_BLACK), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
+    dc.DrawCircle(first_px, border_size / 2);
+
+    dc.SetPen(wxPen(SetWxColour(COLOR_WHITE), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_WHITE)));
+    dc.DrawCircle(first_px, center_size / 2);
+
+    // draw end marker (square)
+    dc.SetPen(wxPen(SetWxColour(COLOR_BLACK), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
+    dc.DrawRectangle(last_px.x - (border_size / 2), last_px.y - (border_size / 2), border_size, border_size);
+
+    dc.SetPen(wxPen(SetWxColour(COLOR_WHITE), 1));
+    dc.SetBrush(wxBrush(SetWxColour(COLOR_WHITE)));
+    dc.DrawRectangle(last_px.x - (center_size / 2), last_px.y - (center_size / 2), center_size, center_size);
 }
 
 void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const
@@ -1142,7 +1124,7 @@ Takes:
 
  Uses vector arrow textures when available; otherwise uses the triangle fallback.
 */
-void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale)
+void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale) const
 {
     if (param == VectorParam::NONE) return;
 
@@ -1154,20 +1136,18 @@ void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned 
     glEnable(GL_TEXTURE_2D);
     SetGLColor(COLOR_BLACK);
 
-    // draw textures for each selected track point
-    for (const auto& segment : m_vis_data.segments) {
-        for (const auto& pt : segment.points) {
-            if (!pt.is_selected) continue;
-            if ((pt.vector_icon_idx < 0) || (!std::isfinite(pt.vector_dir))) continue;
+    // draw textures for each selected sample
+    for (const auto& sample : m_vis_data.samples) {
+        if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
-            const size_t arrow_idx = static_cast<size_t>(pt.vector_icon_idx);
-            if (arrow_idx >= textures.size()) continue;
+        const size_t arrow_idx = static_cast<size_t>(sample.vector_icon_idx);
+        if (arrow_idx >= textures.size()) continue;
 
-            const double direction = GetVectorDrawDirection(param, pt.vector_dir);
-            const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, direction, 1.0, obj_scale);
+        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const double dir = GetVectorDrawDirection(param, sample.vector_dir);
+        const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, dir, 1.0, obj_scale);
 
-            DrawTextureGL(textures[arrow_idx], corners);
-        }
+        DrawTextureGL(textures[arrow_idx], corners);
     }
 
     glDisable(GL_TEXTURE_2D);
@@ -1182,22 +1162,22 @@ void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned 
 
  Draws vector arrows for each selected track point with valid vector data.
 */
-void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale)
+void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale) const
 {
     if (param == VectorParam::NONE) return;
 
     SetGLColor(COLOR_BLACK);
     glBegin(GL_TRIANGLES);
 
-    for (const auto& segment : m_vis_data.segments) {
-        for (const auto& pt : segment.points) {
-            if (!pt.is_selected) continue;
-            if ((pt.vector_icon_idx < 0) || (!std::isfinite(pt.vector_dir))) continue;
+    for (const auto& sample : m_vis_data.samples) {
+        if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
-            const auto arrow = GetArrowCorners(pt, param, track_half_width, obj_scale);
-            for (const auto& arrow_pt : arrow) {
-                glVertex2f(static_cast<GLfloat>(arrow_pt.m_x), static_cast<GLfloat>(arrow_pt.m_y));
-            }
+        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const double dir = GetVectorDrawDirection(param, sample.vector_dir);
+        const auto arrow = GetArrowCorners(pt, dir, track_half_width, obj_scale);
+
+        for (const auto& arrow_pt : arrow) {
+            glVertex2f(static_cast<GLfloat>(arrow_pt.m_x), static_cast<GLfloat>(arrow_pt.m_y));
         }
     }
 
@@ -1221,29 +1201,27 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
         return;
     }
 
-    // draw bitmaps for each selected track point
-    for (const auto& segment : m_vis_data.segments) {
-        for (const auto& pt : segment.points) {
-            if (!pt.is_selected) continue;
-            if ((pt.vector_icon_idx < 0) || (!std::isfinite(pt.vector_dir))) continue;
+    // draw bitmaps for each selected sample
+    for (const auto& sample : m_vis_data.samples) {
+        if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
-            const size_t arrow_idx = static_cast<size_t>(pt.vector_icon_idx);
-            if (arrow_idx >= bitmaps.size()) continue;
+        const size_t arrow_idx = static_cast<size_t>(sample.vector_icon_idx);
+        if (arrow_idx >= bitmaps.size()) continue;
 
-            const auto& bitmap = bitmaps[arrow_idx];
-            if (!bitmap.IsOk()) continue;
+        const auto& bitmap = bitmaps[arrow_idx];
+        if (!bitmap.IsOk()) continue;
 
-            const double direction = GetVectorDrawDirection(param, pt.vector_dir);
-            const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, direction, 1.0, obj_scale);
-            const double center_x = (corners[0].m_x + corners[2].m_x) / 2.0;
-            const double center_y = (corners[0].m_y + corners[2].m_y) / 2.0;
+        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const double dir = GetVectorDrawDirection(param, sample.vector_dir);
+        const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, dir, 1.0, obj_scale);
+        const double center_x = (corners[0].m_x + corners[2].m_x) / 2.0;
+        const double center_y = (corners[0].m_y + corners[2].m_y) / 2.0;
 
-            graphics->PushState();
-            graphics->Translate(center_x, center_y);
-            graphics->Rotate(direction * DEG_TO_RAD);
-            graphics->DrawBitmap(bitmap, -bitmap.GetWidth() / 2.0, -bitmap.GetHeight() / 2.0, bitmap.GetWidth(), bitmap.GetHeight());
-            graphics->PopState();
-        }
+        graphics->PushState();
+        graphics->Translate(center_x, center_y);
+        graphics->Rotate(dir * DEG_TO_RAD);
+        graphics->DrawBitmap(bitmap, -bitmap.GetWidth() / 2.0, -bitmap.GetHeight() / 2.0, bitmap.GetWidth(), bitmap.GetHeight());
+        graphics->PopState();
     }
 }
 
@@ -1264,19 +1242,18 @@ void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double tra
     dc.SetPen(wxPen(SetWxColour(COLOR_BLACK)));
     dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
 
-    for (const auto& segment : m_vis_data.segments) {
-        for (const auto& pt : segment.points) {
-            if (!pt.is_selected) continue;
-            if ((pt.vector_icon_idx < 0) || (!std::isfinite(pt.vector_dir))) continue;
+    for (const auto& sample : m_vis_data.samples) {
+        if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
-            const auto arrow = GetArrowCorners(pt, param, track_half_width, obj_scale);
-            const wxPoint draw_pts[] = {
-                wxPoint(static_cast<int>(std::lround(arrow[0].m_x)), static_cast<int>(std::lround(arrow[0].m_y))),
-                wxPoint(static_cast<int>(std::lround(arrow[1].m_x)), static_cast<int>(std::lround(arrow[1].m_y))),
-                wxPoint(static_cast<int>(std::lround(arrow[2].m_x)), static_cast<int>(std::lround(arrow[2].m_y)))};
+        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const double dir = GetVectorDrawDirection(param, sample.vector_dir);
+        const auto arrow = GetArrowCorners(pt, dir, track_half_width, obj_scale);
+        const wxPoint draw_pts[] = {
+            wxPoint(static_cast<int>(std::lround(arrow[0].m_x)), static_cast<int>(std::lround(arrow[0].m_y))),
+            wxPoint(static_cast<int>(std::lround(arrow[1].m_x)), static_cast<int>(std::lround(arrow[1].m_y))),
+            wxPoint(static_cast<int>(std::lround(arrow[2].m_x)), static_cast<int>(std::lround(arrow[2].m_y)))};
 
-            dc.DrawPolygon(3, draw_pts);
-        }
+        dc.DrawPolygon(3, draw_pts);
     }
 }
 
@@ -1288,16 +1265,15 @@ void MrVisEngine::RenderSymbolGL(const std::vector<unsigned int>& textures, doub
     glEnable(GL_TEXTURE_2D);
     SetGLColor(COLOR_BLACK);
 
-    for (const auto& segment : m_vis_data.segments) {
-        for (const auto& pt : segment.points) {
-            if ((!pt.is_selected) || (pt.symbol_icon_idx < 0)) continue;
+    for (const auto& sample : m_vis_data.samples) {
+        if ((!sample.is_selected) || (sample.symbol_icon_idx < 0)) continue;
 
-            const size_t icon_idx = static_cast<size_t>(pt.symbol_icon_idx);
-            if (icon_idx >= textures.size()) continue;
+        const size_t icon_idx = static_cast<size_t>(sample.symbol_icon_idx);
+        if (icon_idx >= textures.size()) continue;
 
-            const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, 0.0, normal_sign, obj_scale);
-            DrawTextureGL(textures[icon_idx], corners);
-        }
+        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, 0.0, normal_sign, obj_scale);
+        DrawTextureGL(textures[icon_idx], corners);
     }
 
     glDisable(GL_TEXTURE_2D);
@@ -1306,20 +1282,19 @@ void MrVisEngine::RenderSymbolGL(const std::vector<unsigned int>& textures, doub
 /* Renders weather code bitmaps in device context. */
 void MrVisEngine::RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps, double track_half_width, double normal_sign, float obj_scale) const
 {
-    for (const auto& segment : m_vis_data.segments) {
-        for (const auto& pt : segment.points) {
-            if ((!pt.is_selected) || (pt.symbol_icon_idx < 0)) continue;
+    for (const auto& sample : m_vis_data.samples) {
+        if ((!sample.is_selected) || (sample.symbol_icon_idx < 0)) continue;
 
-            const size_t icon_idx = static_cast<size_t>(pt.symbol_icon_idx);
-            if (icon_idx >= bitmaps.size()) continue;
+        const size_t icon_idx = static_cast<size_t>(sample.symbol_icon_idx);
+        if (icon_idx >= bitmaps.size()) continue;
 
-            const auto& bitmap = bitmaps[icon_idx];
-            if (!bitmap.IsOk()) continue;
+        const auto& bitmap = bitmaps[icon_idx];
+        if (!bitmap.IsOk()) continue;
 
-            const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, 0.0, normal_sign, obj_scale);
+        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, 0.0, normal_sign, obj_scale);
 
-            dc.DrawBitmap(bitmap, static_cast<int>(std::lround(corners[0].m_x)), static_cast<int>(std::lround(corners[0].m_y)), true);
-        }
+        dc.DrawBitmap(bitmap, static_cast<int>(std::lround(corners[0].m_x)), static_cast<int>(std::lround(corners[0].m_y)), true);
     }
 }
 
@@ -1561,7 +1536,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
 
     /* Rendering */
 
-    DrawTrackMarkersGL(track, m_vis_data, track_marker_width);
+    DrawTrackMarkersGL(track, track_marker_width);
 
     if (scalar_count == 0) {
         RenderProgressGL(track, weather, gl_vis_width);
@@ -1634,7 +1609,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
 
     /* Rendering */
 
-    DrawTrackMarkersDC(dc, track, m_vis_data, track_marker_width);
+    DrawTrackMarkersDC(dc, track, track_marker_width);
 
     if (scalar_count == 0) {
         RenderProgressDC(dc, track, weather, vis_width);

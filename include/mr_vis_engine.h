@@ -64,11 +64,14 @@ private:
     void RenderHoveredPointGL(float obj_scale) const;
     void RenderHoveredPointDC(wxDC& dc, float obj_scale) const;
 
+    void DrawTrackMarkersGL(const Track& track, float track_width) const;
+    void DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_width) const;
+
     void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const;
     void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const;
 
-    void RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale);
-    void RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale);
+    void RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale) const;
+    void RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale) const;
     void RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, float obj_scale) const;
     void RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const;
 

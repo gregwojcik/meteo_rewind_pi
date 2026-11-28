@@ -387,25 +387,30 @@ struct VisGradient {
 // `VisPoint` - visualization data for a single track point
 struct VisPoint {
 
-    // viewport data; updated after viewport change
+    // viewport data; updated on viewport change
     double x = 0.0;
     double y = 0.0;
     double normal_x = 0.0;
     double normal_y = 0.0;
 
-    // scalar data; updated after scalar selection or track change
+    // scalar data; updated on scalar param selection or weather change
     std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+};
 
-    // vector data; updated after vector selection or track change
-    double vector_val = std::numeric_limits<double>::quiet_NaN();
-    double vector_dir = std::numeric_limits<double>::quiet_NaN();
-    int vector_icon_idx = -1;
+// `VisSample` - vector and symbol data for a single sampled point; follows `Track::sampled_points`
+struct VisSample {
 
-    // symbol data; updated after symbol selection or track change
-    int symbol_icon_idx = -1;
+    PointIndex index;
 
-    // point selection after spacing and overlap filtering
-    bool is_selected = false;
+    // vector data; updated on vector param selection or weather change
+    double vector_dir      = std::numeric_limits<double>::quiet_NaN();
+    int    vector_icon_idx = -1;
+
+    // symbol data; updated on symbol param selection or weather change
+    int    symbol_icon_idx = -1;
+
+    // selection status for rendering; updated on selection change (spacing and overlap detection)
+    bool   is_selected = false;
 };
 
 // `VisRange` - continuous range of points with given scalar data availability
@@ -431,8 +436,8 @@ struct VisData {
     // ordered list of segments for rendering
     std::vector<VisSegment> segments;
 
-    // sampled track point indices used for hit testing
-    std::vector<PointIndex> sampled_points;
+    // sampled points with vector and symbol data; used for icons, progress points and hit testing
+    std::vector<VisSample> samples;
 
     // min/max values for current scalar params
     std::array<double, 2> scalar_min_vals = { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };

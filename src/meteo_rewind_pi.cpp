@@ -724,7 +724,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
                 case FileOpMode::PROCESS:
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
-                    m_vis_engine.ResetData(); // new track resets all vis data
+                    m_vis_engine.ResetVisData(); // new track resets all vis data
                     break;
 
                 case FileOpMode::EXPORT:
@@ -741,7 +741,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     // invalidate track and vis data if processing failed; necessary to clear outdated track from model and vis data
     if ((result->mode == FileOpMode::PROCESS) && (error != FileError::OK)) {
         m_model.InvalidateTrack();
-        m_vis_engine.ResetData();
+        m_vis_engine.ResetVisData();
     }
 
     if (result->mode == FileOpMode::PROCESS) {

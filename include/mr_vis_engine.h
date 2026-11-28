@@ -25,7 +25,7 @@ public:
     /* **************************************** */
     /*              Data Lifecycle              */
     /* **************************************** */
-    void ResetData();
+    void ResetVisData();
 
     void InvalidateWeather();
     void InvalidateScalar();

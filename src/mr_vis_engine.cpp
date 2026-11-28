@@ -321,7 +321,7 @@ MrVisEngine::~MrVisEngine() = default;
    - `m_hovered_point` to nullopt
    - all visualization data flags to false
 */
-void MrVisEngine::ResetData()
+void MrVisEngine::ResetVisData()
 {
     const auto& track = m_model.GetTrack();
 

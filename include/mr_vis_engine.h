@@ -32,8 +32,6 @@ public:
     void InvalidateViewport();
     void InvalidateSelection();
 
-    bool ScaleLevelChanged(float prev_scale, float curr_scale) const;
-
 private:
 
     void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale);

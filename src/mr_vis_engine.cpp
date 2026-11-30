@@ -350,11 +350,6 @@ void MrVisEngine::InvalidateSelection()
     m_is_selection_valid = false;
 }
 
-bool MrVisEngine::ScaleLevelChanged(float prev_scale, float curr_scale) const
-{
-    return GetChartScaleLevel(prev_scale) != GetChartScaleLevel(curr_scale);
-}
-
 /* Updates visualization data for rendering.
 
  Takes:

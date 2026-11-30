@@ -1006,8 +1006,8 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         };
 
         const auto draw_underlay = [&]() {
-            glLineWidth(VIS_LINE_WIDTH + VIS_LINE_UNDERLAY_WIDTH);
-            glPointSize(VIS_LINE_WIDTH + VIS_LINE_UNDERLAY_WIDTH);
+            glLineWidth(static_cast<GLfloat>(VIS_LINE_UNDERLAY_WIDTH));
+            glPointSize(static_cast<GLfloat>(VIS_LINE_UNDERLAY_WIDTH));
             SetGLColor(COLOR_WHITE);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
@@ -1023,8 +1023,8 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         };
 
         const auto draw_gradient = [&]() {
-            glLineWidth(VIS_LINE_WIDTH);
-            glPointSize(VIS_LINE_WIDTH);
+            glLineWidth(static_cast<GLfloat>(VIS_LINE_WIDTH));
+            glPointSize(static_cast<GLfloat>(VIS_LINE_WIDTH));
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;

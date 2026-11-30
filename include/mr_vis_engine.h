@@ -56,8 +56,8 @@ private:
     /* **************************************** */
     /*                Rendering                 */
     /* **************************************** */
-    void RenderProgressGL(const Track& track, const Weather& weather, float gl_vis_width) const;
-    void RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather, int vis_width) const;
+    void RenderProgressGL(const Track& track, const Weather& weather) const;
+    void RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather) const;
 
     void RenderHoveredPointGL(float obj_scale) const;
     void RenderHoveredPointDC(wxDC& dc, float obj_scale) const;
@@ -65,8 +65,8 @@ private:
     void DrawTrackMarkersGL(const Track& track, float track_width) const;
     void DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_width) const;
 
-    void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const;
-    void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const;
+    void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset) const;
+    void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset) const;
 
     void RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale) const;
     void RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale) const;

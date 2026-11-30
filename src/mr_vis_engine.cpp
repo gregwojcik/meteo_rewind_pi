@@ -72,23 +72,16 @@ constexpr int VIS_FALLBACK_ARROW_WIDTH = 24;
 /*             Track Marker Vis             */
 /* **************************************** */
 
+/* Returns indicies for the start and finish markers.
+   Track is sorted by time on processing so those points are first in seg 0 and last in seg N.
+   */
 std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
 {
-    PointIndex first = {0, 0};
-    PointIndex last = {0, track.segments[0].points.size() - 1};
+    // segments are sorted by time; start is first point of first segment, end is last point of last segment
+    const size_t last_seg_idx = track.segments.size() - 1;
 
-    // compare only sorted segment endpoints to find the global time range
-    for (size_t segment_idx = 1; segment_idx < track.segments.size(); segment_idx++) {
-        const auto& segment = track.segments[segment_idx];
-
-        if (segment.points.front().timestamp < track.segments[first.segment_idx].points.front().timestamp) {
-            first = {segment_idx, 0};
-        }
-
-        if (segment.points.back().timestamp > track.segments[last.segment_idx].points.back().timestamp) {
-            last = {segment_idx, segment.points.size() - 1};
-        }
-    }
+    const PointIndex first = {0, 0};
+    const PointIndex last = {last_seg_idx, track.segments[last_seg_idx].points.size() - 1};
 
     return {first, last};
 }
@@ -253,42 +246,62 @@ wxPoint2DDouble GetTrackNormal(const VisPoint& prev, const VisPoint& curr, const
 /*              Render Setup                */
 /* **************************************** */
 
-void GetGLVisWidths(GLfloat& vis_width, GLfloat& und_width)
+// GL line width clamp; disabled while line + underlay (10 px) fit common driver limits; restore or replace when GL track drawing changes (line strip limit)
+// /* Returns GL track line width; clamped so line with underlay fits the driver's max smooth line and point width. */
+// GLfloat GetGLVisWidth()
+// {
+//     GLfloat line_range[2] = {1.0, 1.0};
+//     GLfloat point_range[2] = {1.0, 1.0};
+//
+//     // get the maximum supported line and point widths from OpenGL
+//     glGetFloatv(GL_SMOOTH_LINE_WIDTH_RANGE, line_range);
+//     if (glGetError() != GL_NO_ERROR) {
+//         glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, line_range);
+//     }
+//
+//     glGetFloatv(GL_SMOOTH_POINT_SIZE_RANGE, point_range);
+//     if (glGetError() != GL_NO_ERROR) {
+//         glGetFloatv(GL_ALIASED_POINT_SIZE_RANGE, point_range);
+//     }
+//
+//     // get max widths for line and point
+//     const GLfloat max_line_width = (line_range[1] >= 1.0f) ? line_range[1] : 1.0f;
+//     const GLfloat max_point_size = (point_range[1] >= 1.0f) ? point_range[1] : 1.0f;
+//
+//     // get max width; this is for track line + underlay
+//     const GLfloat max_width = (max_line_width < max_point_size) ? max_line_width : max_point_size;
+//
+//     // get max inner width; this is for the track line only
+//     const GLfloat max_inner_width = max_width - VIS_LINE_UNDERLAY_WIDTH;
+//
+//     // set line width to the supported max if exceeded; underlay is always line + underlay width
+//     GLfloat vis_width = static_cast<GLfloat>(VIS_LINE_WIDTH);
+//     vis_width = std::min(vis_width, max_inner_width);
+//     vis_width = std::max(vis_width, 1.0f);
+//
+//     // wxLogMessage("GL primitives size: line_range[1] %f, point_range[1] %f, max_width %f, vis_width %f, und_width %f", line_range[1], point_range[1], max_width, vis_width, vis_width + VIS_LINE_UNDERLAY_WIDTH);
+//
+//     return vis_width;
+// }
+
+/* Returns offset of each scalar line from track center for two scalar mode. */
+double GetScalarOffset(size_t scalar_count)
 {
-    GLfloat line_range[2] = {1.0, 1.0};
-    GLfloat point_range[2] = {1.0, 1.0};
+    if (scalar_count != 2) return 0.0;
 
-    // get the maximum supported line and point widths from OpenGL
-    glGetFloatv(GL_SMOOTH_LINE_WIDTH_RANGE, line_range);
-    if (glGetError() != GL_NO_ERROR) {
-        glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, line_range);
-    }
-
-    glGetFloatv(GL_SMOOTH_POINT_SIZE_RANGE, point_range);
-    if (glGetError() != GL_NO_ERROR) {
-        glGetFloatv(GL_ALIASED_POINT_SIZE_RANGE, point_range);
-    }
-
-    // get max widths for line and point
-    const GLfloat max_line_width = (line_range[1] >= 1.0f) ? line_range[1] : 1.0f;
-    const GLfloat max_point_size = (point_range[1] >= 1.0f) ? point_range[1] : 1.0f;
-
-    // get max width; this is for track line + underlay
-    const GLfloat max_width = (max_line_width < max_point_size) ? max_line_width : max_point_size;
-
-    // get max inner width; this is for the track line only
-    const GLfloat max_inner_width = max_width - VIS_LINE_UNDERLAY_WIDTH;
-
-    vis_width = static_cast<GLfloat>(VIS_LINE_WIDTH);
-    und_width = vis_width + VIS_LINE_UNDERLAY_WIDTH;
-
-    // set vis and underlay widths to the supported max if exceeded
-    vis_width = std::min(vis_width, max_inner_width);
-    vis_width = std::max(vis_width, 1.0f);
-    und_width = std::min(und_width, max_width);
-
-    // // wxLogMessage("GL primitives size: line_range[1] %f, point_range[1] %f, max_width %f, vis_width %f, und_width %f", line_range[1], point_range[1], max_width, vis_width, und_width);
+    return (VIS_LINE_WIDTH + VIS_LINE_CENTER_WIDTH) / 2.0;
 }
+
+/* Returns width of drawn track for scalars. */
+double GetTrackWidth(size_t scalar_count)
+{
+    // no scalars: single line
+    if (scalar_count == 0) return VIS_LINE_WIDTH;
+
+    // scalars: lines on underlays, shifted by scalar offset when two scalar mode
+    return (GetScalarOffset(scalar_count) * 2.0) + VIS_LINE_WIDTH + VIS_LINE_UNDERLAY_WIDTH;
+}
+
 
 wxPen CreateVisPen(const wxColour& color, int width)
 {
@@ -770,10 +783,10 @@ void MrVisEngine::PrepareSelection(const VisParams& params, float chart_scale, f
 /*                Rendering                 */
 /* **************************************** */
 
-void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, float gl_vis_width) const
+void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather) const
 {
-    glLineWidth(gl_vis_width);
-    glPointSize(gl_vis_width);
+    glLineWidth(static_cast<GLfloat>(VIS_LINE_WIDTH));
+    glPointSize(static_cast<GLfloat>(VIS_LINE_WIDTH));
 
     // no scalars: base track -> fetch progress points
     SetGLColor(COLOR_BASE);
@@ -810,10 +823,10 @@ void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather, f
     glEnd();
 }
 
-void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather, int vis_width) const
+void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather) const
 {
     // no scalars: base track -> fetch progress points
-    dc.SetPen(CreateVisPen(SetWxColour(COLOR_BASE), vis_width));
+    dc.SetPen(CreateVisPen(SetWxColour(COLOR_BASE), VIS_LINE_WIDTH));
 
     /* Track Base */
     for (const auto& seg : m_vis_data.segments) {
@@ -841,7 +854,7 @@ void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& 
         dc.SetPen(has_weather ? pen_g : pen_r);
         dc.SetBrush(has_weather ? brush_g : brush_r);
 
-        dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), vis_width / 2);
+        dc.DrawCircle(wxPoint(static_cast<int>(std::lround(vis_pt.x)), static_cast<int>(std::lround(vis_pt.y))), VIS_LINE_WIDTH / 2);
     }
 }
 
@@ -949,7 +962,7 @@ void MrVisEngine::DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_wid
     dc.DrawRectangle(last_px.x - (center_size / 2), last_px.y - (center_size / 2), center_size, center_size);
 }
 
-void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const
+void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset) const
 {
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
@@ -992,8 +1005,8 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         };
 
         const auto draw_underlay = [&]() {
-            glLineWidth(gl_und_width);
-            glPointSize(gl_und_width);
+            glLineWidth(VIS_LINE_WIDTH + VIS_LINE_UNDERLAY_WIDTH);
+            glPointSize(VIS_LINE_WIDTH + VIS_LINE_UNDERLAY_WIDTH);
             SetGLColor(COLOR_WHITE);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
@@ -1009,8 +1022,8 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         };
 
         const auto draw_gradient = [&]() {
-            glLineWidth(gl_vis_width);
-            glPointSize(gl_vis_width);
+            glLineWidth(VIS_LINE_WIDTH);
+            glPointSize(VIS_LINE_WIDTH);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
@@ -1040,7 +1053,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
     }
 }
 
-void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const
+void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset) const
 {
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
@@ -1070,7 +1083,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
         };
 
         const auto draw_underlay = [&]() {
-            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), vis_width + VIS_LINE_UNDERLAY_WIDTH));
+            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), VIS_LINE_WIDTH + VIS_LINE_UNDERLAY_WIDTH));
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
@@ -1103,7 +1116,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
                         const wxPoint offset_p0 = get_offset_pt(p0, scalar_idx);
                         const wxPoint offset_p1 = get_offset_pt(p1, scalar_idx);
 
-                        dc.SetPen(CreateVisPen(SetWxColour(col), vis_width));
+                        dc.SetPen(CreateVisPen(SetWxColour(col), VIS_LINE_WIDTH));
                         dc.DrawLine(offset_p0, offset_p1);
                     }
                 }
@@ -1528,33 +1541,20 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     glEnable(GL_POINT_SMOOTH);
 
     /* Rendering Setup */
-    GLfloat gl_vis_width = 1.0;
-    GLfloat gl_und_width = 1.0;
-    GetGLVisWidths(gl_vis_width, gl_und_width);
-
-    GLfloat scalar_offset = 0.0;
-
-    // get symbol offset based on full rendered track width
-    double track_half_width = (scalar_count > 0) ? (gl_und_width / 2.0) : (gl_vis_width / 2.0);
-
-    // draw track endpoints below all layers
-    GLfloat track_marker_width = gl_vis_width;
-
-    if (scalar_count == 2) {
-        scalar_offset = (gl_vis_width + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH)) / 2.0f;
-        track_half_width = scalar_offset + (gl_und_width / 2.0);
-        track_marker_width = (gl_vis_width * 2.0f) + static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH);
-    }
+    const double track_width = GetTrackWidth(scalar_count);
+    const double track_half_width = track_width / 2.0;
+    const double scalar_offset = GetScalarOffset(scalar_count);
 
     /* Rendering */
 
-    DrawTrackMarkersGL(track, track_marker_width);
+    // draw track endpoints below all layers
+    DrawTrackMarkersGL(track, static_cast<GLfloat>(track_width));
 
     if (scalar_count == 0) {
-        RenderProgressGL(track, weather, gl_vis_width);
+        RenderProgressGL(track, weather);
     }
     else {
-        RenderScalarsGL(scalars, scalar_count, scalar_offset, gl_vis_width, gl_und_width);
+        RenderScalarsGL(scalars, scalar_count, static_cast<GLfloat>(scalar_offset));
     }
 
     RenderHoveredPointGL(obj_scale);
@@ -1601,33 +1601,20 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
     }
 
     /* Rendering Setup */
-    constexpr int vis_width = VIS_LINE_WIDTH;
-
-    double scalar_offset = 0.0;
-
-    // get symbol offset based on full rendered track width
-    double track_half_width = (scalar_count > 0)
-                                ? (static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0)
-                                : (static_cast<double>(vis_width) / 2.0);
-
-    // draw track endpoints below all layers
-    int track_marker_width = vis_width;
-
-    if (scalar_count == 2) {
-        scalar_offset = static_cast<double>(vis_width + VIS_LINE_CENTER_WIDTH) / 2.0;
-        track_half_width = scalar_offset + (static_cast<double>(vis_width + VIS_LINE_UNDERLAY_WIDTH) / 2.0);
-        track_marker_width = (vis_width * 2) + VIS_LINE_CENTER_WIDTH;
-    }
+    const double track_width = GetTrackWidth(scalar_count);
+    const double track_half_width = track_width / 2.0;
+    const double scalar_offset = GetScalarOffset(scalar_count);
 
     /* Rendering */
 
-    DrawTrackMarkersDC(dc, track, track_marker_width);
+    // draw track endpoints below all layers
+    DrawTrackMarkersDC(dc, track, static_cast<int>(track_width));
 
     if (scalar_count == 0) {
-        RenderProgressDC(dc, track, weather, vis_width);
+        RenderProgressDC(dc, track, weather);
     }
     else {
-        RenderScalarsDC(dc, scalars, scalar_count, scalar_offset, vis_width);
+        RenderScalarsDC(dc, scalars, scalar_count, scalar_offset);
     }
 
     RenderHoveredPointDC(dc, obj_scale);

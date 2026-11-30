@@ -34,6 +34,12 @@ public:
 
     bool ScaleLevelChanged(float prev_scale, float curr_scale) const;
 
+private:
+
+    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale);
+
+public:
+
     /* **************************************** */
     /*               Interaction                */
     /* **************************************** */
@@ -41,17 +47,6 @@ public:
     bool SetHoveredPoint(const std::optional<PointIndex>& point);
 
 private:
-
-    /* **************************************** */
-    /*             Data Preparation             */
-    /* **************************************** */
-    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale);
-
-    void PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params);
-    void PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params);
-    void PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params);
-    void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-    void PrepareSelection(const VisParams& params, float chart_scale, float obj_scale);
 
     /* **************************************** */
     /*                Rendering                 */

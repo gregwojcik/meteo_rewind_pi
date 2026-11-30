@@ -126,7 +126,7 @@ std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, double dir, d
 
     const double half_length = (VIS_FALLBACK_ARROW_LENGTH * scale) / 2.0;
     const double half_width = (VIS_FALLBACK_ARROW_WIDTH * scale) / 2.0;
-    const double offset = track_half_width + half_length + (3 * scale);
+    const double offset = track_half_width + half_length + (VIS_ICON_GAP * scale);
 
     const double center_x = pt.x + (normal_x * offset);
     const double center_y = pt.y + (normal_y * offset);

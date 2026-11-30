@@ -39,7 +39,8 @@ namespace {
 
 // track rendering
 constexpr int VIS_LINE_WIDTH = 6;
-constexpr int VIS_LINE_UNDERLAY_WIDTH = 4;
+constexpr int VIS_LINE_BORDER_WIDTH = 2;
+constexpr int VIS_LINE_UNDERLAY_WIDTH = VIS_LINE_WIDTH + (VIS_LINE_BORDER_WIDTH * 2);
 constexpr int VIS_LINE_CENTER_WIDTH = 2;
 
 // start / end markers rendering
@@ -272,14 +273,14 @@ wxPoint2DDouble GetTrackNormal(const VisPoint& prev, const VisPoint& curr, const
 //     const GLfloat max_width = (max_line_width < max_point_size) ? max_line_width : max_point_size;
 //
 //     // get max inner width; this is for the track line only
-//     const GLfloat max_inner_width = max_width - VIS_LINE_UNDERLAY_WIDTH;
+//     const GLfloat max_inner_width = max_width - (VIS_LINE_BORDER_WIDTH * 2);
 //
 //     // set line width to the supported max if exceeded; underlay is always line + underlay width
 //     GLfloat vis_width = static_cast<GLfloat>(VIS_LINE_WIDTH);
 //     vis_width = std::min(vis_width, max_inner_width);
 //     vis_width = std::max(vis_width, 1.0f);
 //
-//     // wxLogMessage("GL primitives size: line_range[1] %f, point_range[1] %f, max_width %f, vis_width %f, und_width %f", line_range[1], point_range[1], max_width, vis_width, vis_width + VIS_LINE_UNDERLAY_WIDTH);
+//     // wxLogMessage("GL primitives size: line_range[1] %f, point_range[1] %f, max_width %f, vis_width %f, und_width %f", line_range[1], point_range[1], max_width, vis_width, vis_width + (VIS_LINE_BORDER_WIDTH * 2));
 //
 //     return vis_width;
 // }
@@ -299,7 +300,7 @@ double GetTrackWidth(size_t scalar_count)
     if (scalar_count == 0) return VIS_LINE_WIDTH;
 
     // scalars: lines on underlays, shifted by scalar offset when two scalar mode
-    return (GetScalarOffset(scalar_count) * 2.0) + VIS_LINE_WIDTH + VIS_LINE_UNDERLAY_WIDTH;
+    return (GetScalarOffset(scalar_count) * 2.0) + VIS_LINE_UNDERLAY_WIDTH;
 }
 
 
@@ -1083,7 +1084,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
         };
 
         const auto draw_underlay = [&]() {
-            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), VIS_LINE_WIDTH + VIS_LINE_UNDERLAY_WIDTH));
+            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), VIS_LINE_UNDERLAY_WIDTH));
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;

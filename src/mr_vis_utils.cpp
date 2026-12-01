@@ -288,7 +288,7 @@ void SetGLColor(const VisColor& color)
 
 
 /* **************************************** */
-/*                  Values                  */
+/*             Values & Labels              */
 /* **************************************** */
 
 bool TryGetScalarValue(const WeatherData& data, ScalarParam param, double& out_val)
@@ -467,23 +467,6 @@ wxString GetVectorLabel(VectorParam param)
     return wxEmptyString;
 }
 
-wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings)
-{
-    switch (param) {
-        case VectorParam::WIND:
-        case VectorParam::OCEAN_CURRENT:
-            return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
-
-        case VectorParam::WAVE:
-        case VectorParam::WIND_WAVE:
-        case VectorParam::SWELL:
-            return GetUnitLabel(settings.GetHeightUnit(), HEIGHT_UNITS);
-
-        default:
-            return wxEmptyString;
-    }
-}
-
 wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
 {
     switch (param) {
@@ -524,90 +507,45 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
     }
 }
 
-
-/* **************************************** */
-/*                 Helpers                  */
-/* **************************************** */
-
-double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx, size_t last_idx, size_t point_idx)
-{
-    // calculate time-based interpolation fraction between two relevant weather samples
-    const double first_to_last_timespan = std::difftime(points[last_idx].timestamp, points[first_idx].timestamp);
-    const double first_to_point_timespan = std::difftime(points[point_idx].timestamp, points[first_idx].timestamp);
-
-    return first_to_point_timespan / first_to_last_timespan;
-}
-
-/* Returns vector direction to draw on screen.
-   API returns wind/wave as 'from' direction, and sea current as 'to' direction.
-
-Takes:
-    - `param` - vector param
-    - `direction` - vector direction from weather data
-
-Returns:
-    - vector direction; range <0, 360)
-*/
-double GetVectorDrawDirection(VectorParam param, double direction)
+wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings)
 {
     switch (param) {
         case VectorParam::WIND:
+        case VectorParam::OCEAN_CURRENT:
+            return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
+
         case VectorParam::WAVE:
         case VectorParam::WIND_WAVE:
         case VectorParam::SWELL:
-            return NormalizeDirection(direction + 180.0);
+            return GetUnitLabel(settings.GetHeightUnit(), HEIGHT_UNITS);
 
         default:
-            return NormalizeDirection(direction);
+            return wxEmptyString;
     }
 }
 
-/* Returns if current params need track normals:
-
-   - Two scalars drawn on both sides
-   - A vector or symbols drawn beside the track
-*/
-bool NeedsNormals(const VisParams& params)
+// Takes scalar param, its index and total count; returns legend title for this scalar
+wxString GetLegendTitle(ScalarParam param, size_t scalar_idx, size_t scalar_count, const MrSettings& settings)
 {
-    return (params.GetScalarCount() == 2) || (params.GetVectorCount() == 1) || (params.GetSymbolCount() == 1);
+    const wxString label = GetScalarLabel(param);
+    const wxString unit = GetScalarUnitLabel(param, settings);
+    const wxString side = (scalar_idx == 0) ? wxT("Left") : wxT("Right");
+
+    if (scalar_count == 2) return wxString::Format(wxT("%s - %s [%s]"), side, label, unit);
+
+    return wxString::Format(wxT("%s [%s]"), label, unit);
 }
 
-/* Returns current scale level for vector and symbol deduplication.
-
-Takes:
-    - `chart_scale` - current chart scale from viewport
-
-Returns:
-    - 0: hide symbols
-    - 1: apply regular screen spacing
-    - 2: show all symbols; filter overlaps
-*/
-size_t GetChartScaleLevel(float chart_scale)
+// Takes scalar value, returns its label for legend (formats, removes trailing zeroes)
+wxString GetLegendLabel(double value)
 {
-    if (chart_scale > 20000000.0f) return 0;
-    if (chart_scale > 400000.0f) return 1;
-
-    return 2;
+    return wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
 }
 
 
 /* **************************************** */
 /*                 Geometry                 */
 /* **************************************** */
-
-/* Returns indicies for the start and finish markers.
-   Track is sorted by time on processing so those points are first in seg 0 and last in seg N.
-   */
-std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
-{
-    // segments are sorted by time; start is first point of first segment, end is last point of last segment
-    const size_t last_seg_idx = track.segments.size() - 1;
-
-    const PointIndex first = {0, 0};
-    const PointIndex last = {last_seg_idx, track.segments[last_seg_idx].points.size() - 1};
-
-    return {first, last};
-}
 
 /* Returns the points for rendering a vector fallback arrow on screen.
 
@@ -703,25 +641,82 @@ std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double trac
     return rotated;
 }
 
+/* Returns vector direction to draw on screen.
+   API returns wind/wave as 'from' direction, and sea current as 'to' direction.
 
-/* **************************************** */
-/*                  Legend                  */
-/* **************************************** */
+Takes:
+    - `param` - vector param
+    - `direction` - vector direction from weather data
 
-// Takes scalar param, its index and total count; returns legend title for this scalar
-wxString GetLegendTitle(ScalarParam param, size_t scalar_idx, size_t scalar_count, const MrSettings& settings)
+Returns:
+    - vector direction; range <0, 360)
+*/
+double GetVectorDrawDirection(VectorParam param, double direction)
 {
-    const wxString label = GetScalarLabel(param);
-    const wxString unit = GetScalarUnitLabel(param, settings);
-    const wxString side = (scalar_idx == 0) ? wxT("Left") : wxT("Right");
+    switch (param) {
+        case VectorParam::WIND:
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
+            return NormalizeDirection(direction + 180.0);
 
-    if (scalar_count == 2) return wxString::Format(wxT("%s - %s [%s]"), side, label, unit);
-
-    return wxString::Format(wxT("%s [%s]"), label, unit);
+        default:
+            return NormalizeDirection(direction);
+    }
 }
 
-// Takes scalar value, returns its label for legeng (formats, removes trailing zeroes)
-wxString GetLegendLabel(double value)
+
+/* **************************************** */
+/*                 Helpers                  */
+/* **************************************** */
+
+double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx, size_t last_idx, size_t point_idx)
 {
-    return wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
+    // calculate time-based interpolation fraction between two relevant weather samples
+    const double first_to_last_timespan = std::difftime(points[last_idx].timestamp, points[first_idx].timestamp);
+    const double first_to_point_timespan = std::difftime(points[point_idx].timestamp, points[first_idx].timestamp);
+
+    return first_to_point_timespan / first_to_last_timespan;
+}
+
+/* Returns indicies for the start and finish markers.
+   Track is sorted by time on processing so those points are first in seg 0 and last in seg N.
+   */
+std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
+{
+    // segments are sorted by time; start is first point of first segment, end is last point of last segment
+    const size_t last_seg_idx = track.segments.size() - 1;
+
+    const PointIndex first = {0, 0};
+    const PointIndex last = {last_seg_idx, track.segments[last_seg_idx].points.size() - 1};
+
+    return {first, last};
+}
+
+/* Returns current scale level for vector and symbol deduplication.
+
+Takes:
+    - `chart_scale` - current chart scale from viewport
+
+Returns:
+    - 0: hide symbols
+    - 1: apply regular screen spacing
+    - 2: show all symbols; filter overlaps
+*/
+size_t GetChartScaleLevel(float chart_scale)
+{
+    if (chart_scale > 20000000.0f) return 0;
+    if (chart_scale > 400000.0f) return 1;
+
+    return 2;
+}
+
+/* Returns if current params need track normals:
+
+   - Two scalars drawn on both sides
+   - A vector or symbols drawn beside the track
+*/
+bool NeedsNormals(const VisParams& params)
+{
+    return (params.GetScalarCount() == 2) || (params.GetVectorCount() == 1) || (params.GetSymbolCount() == 1);
 }

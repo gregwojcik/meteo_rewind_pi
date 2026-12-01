@@ -156,6 +156,8 @@ set(SRCS
 	src/mr_img_engine.cpp
 	src/mr_vis_data.cpp
 	src/mr_vis_engine.cpp
+	src/mr_vis_render_dc.cpp
+	src/mr_vis_render_gl.cpp
 	src/mr_vis_utils.cpp
 )
 

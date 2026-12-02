@@ -216,19 +216,19 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
 }
 
 /* Renders vector bitmaps in device context; falls back to triangles when unavailable. */
-void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, float obj_scale) const
+void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, double rotation, float obj_scale) const
 {
     if (param == VectorParam::NONE) return;
 
     if (bitmaps.empty()) {
-        RenderVectorFallbackDC(dc, param, track_half_width, obj_scale);
+        RenderVectorFallbackDC(dc, param, track_half_width, rotation, obj_scale);
         return;
     }
 
     // create graphics context from dc for bitmap rotation
     const std::unique_ptr<wxGraphicsContext> graphics(wxGraphicsContext::CreateFromUnknownDC(dc));
     if (!graphics) {
-        RenderVectorFallbackDC(dc, param, track_half_width, obj_scale);
+        RenderVectorFallbackDC(dc, param, track_half_width, rotation, obj_scale);
         return;
     }
 
@@ -243,7 +243,7 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
         if (!bitmap.IsOk()) continue;
 
         const auto& pt = sample.index.GetPoint(m_vis_data);
-        const double dir = GetVectorDrawDirection(param, sample.vector_dir);
+        const double dir = GetVectorDrawDirection(param, sample.vector_dir, rotation);
         const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, dir, 1.0, obj_scale);
         const double center_x = (corners[0].m_x + corners[2].m_x) / 2.0;
         const double center_y = (corners[0].m_y + corners[2].m_y) / 2.0;
@@ -266,7 +266,7 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
 
  Draws vector arrows for each selected track point with valid vector data.
 */
-void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const
+void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, double rotation, float obj_scale) const
 {
     if (param == VectorParam::NONE) return;
 
@@ -277,7 +277,7 @@ void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double tra
         if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
         const auto& pt = sample.index.GetPoint(m_vis_data);
-        const double dir = GetVectorDrawDirection(param, sample.vector_dir);
+        const double dir = GetVectorDrawDirection(param, sample.vector_dir, rotation);
         const auto arrow = GetArrowCorners(pt, dir, track_half_width, obj_scale);
         const wxPoint draw_pts[] = {
             wxPoint(static_cast<int>(std::lround(arrow[0].m_x)), static_cast<int>(std::lround(arrow[0].m_y))),

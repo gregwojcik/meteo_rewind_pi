@@ -9,6 +9,7 @@
 #include "mr_types.h"
 
 class MrSettings;
+class PlugIn_ViewPort;
 
 /* **************************************** */
 /*               Render Sizes               */
@@ -83,7 +84,8 @@ wxString GetLegendLabel(double value);
 std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, double dir, double track_half_width, double scale);
 std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double track_half_width, double icon_size, double direction, double normal_sign, double scale);
 
-double GetVectorDrawDirection(VectorParam param, double direction);
+double GetVectorDrawDirection(VectorParam param, double direction, double rotation);
+double GetViewportRotation(const PlugIn_ViewPort& vp);
 
 
 /* **************************************** */

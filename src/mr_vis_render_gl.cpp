@@ -297,12 +297,12 @@ Takes:
 
  Uses vector arrow textures when available; otherwise uses the triangle fallback.
 */
-void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale) const
+void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, double rotation, float obj_scale) const
 {
     if (param == VectorParam::NONE) return;
 
     if (textures.empty()) {
-        RenderVectorFallbackGL(param, track_half_width, obj_scale);
+        RenderVectorFallbackGL(param, track_half_width, rotation, obj_scale);
         return;
     }
 
@@ -317,7 +317,7 @@ void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned 
         if (arrow_idx >= textures.size()) continue;
 
         const auto& pt = sample.index.GetPoint(m_vis_data);
-        const double dir = GetVectorDrawDirection(param, sample.vector_dir);
+        const double dir = GetVectorDrawDirection(param, sample.vector_dir, rotation);
         const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, dir, 1.0, obj_scale);
 
         DrawTextureGL(textures[arrow_idx], corners);
@@ -335,7 +335,7 @@ void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned 
 
  Draws vector arrows for each selected track point with valid vector data.
 */
-void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale) const
+void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_width, double rotation, float obj_scale) const
 {
     if (param == VectorParam::NONE) return;
 
@@ -346,7 +346,7 @@ void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_wi
         if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
         const auto& pt = sample.index.GetPoint(m_vis_data);
-        const double dir = GetVectorDrawDirection(param, sample.vector_dir);
+        const double dir = GetVectorDrawDirection(param, sample.vector_dir, rotation);
         const auto arrow = GetArrowCorners(pt, dir, track_half_width, obj_scale);
 
         for (const auto& arrow_pt : arrow) {

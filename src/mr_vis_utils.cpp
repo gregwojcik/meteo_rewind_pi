@@ -8,6 +8,8 @@
 #include <wx/geometry.h>
 #include <wx/numformatter.h>
 
+#include "ocpn_plugin.h"
+
 #include "mr_globals.h"
 #include "mr_settings.h"
 #include "mr_units.h"
@@ -644,25 +646,32 @@ std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double trac
 /* Returns vector direction to draw on screen.
    API returns wind/wave as 'from' direction, and sea current as 'to' direction.
 
-Takes:
+    Takes:
     - `param` - vector param
     - `direction` - vector direction from weather data
+    - `rotation` - viewport rotation (in °)
 
-Returns:
+    Returns:
     - vector direction; range <0, 360)
 */
-double GetVectorDrawDirection(VectorParam param, double direction)
+double GetVectorDrawDirection(VectorParam param, double direction, double rotation)
 {
     switch (param) {
         case VectorParam::WIND:
         case VectorParam::WAVE:
         case VectorParam::WIND_WAVE:
         case VectorParam::SWELL:
-            return NormalizeDirection(direction + 180.0);
+            return NormalizeDirection(direction + 180.0 + rotation);
 
         default:
-            return NormalizeDirection(direction);
+            return NormalizeDirection(direction + rotation);
     }
+}
+
+/* Returns the viewport rotation in degrees (translates from radians). */
+double GetViewportRotation(const PlugIn_ViewPort& vp)
+{
+    return vp.rotation * RAD_TO_DEG;
 }
 
 

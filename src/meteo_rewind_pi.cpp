@@ -441,7 +441,9 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
                                || (m_current_vp.clon != vp.clon)
                                || (m_current_vp.view_scale_ppm != vp.view_scale_ppm)
                                || (m_current_vp.pix_width != vp.pix_width)
-                               || (m_current_vp.pix_height != vp.pix_height);
+                               || (m_current_vp.pix_height != vp.pix_height)
+                               || (m_current_vp.rotation != vp.rotation)
+                               || (m_current_vp.skew != vp.skew);
 
     const bool projection_changed = (!m_viewport_valid)
                                  || (m_current_vp.m_projection_type != vp.m_projection_type);

@@ -237,6 +237,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     const double track_width = GetTrackWidth(scalar_count);
     const double track_half_width = track_width / 2.0;
     const double scalar_offset = GetScalarOffset(scalar_count);
+    const double rotation = GetViewportRotation(vp);
 
     /* Rendering */
 
@@ -254,7 +255,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
 
     if (vector_count > 0) {
         const auto& textures = m_img_engine.GetVectorTextures(params.vector);
-        RenderVectorsGL(params.vector, textures, track_half_width, obj_scale);
+        RenderVectorsGL(params.vector, textures, track_half_width, rotation, obj_scale);
     }
 
     if (symbol_count > 0) {
@@ -297,6 +298,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
     const double track_width = GetTrackWidth(scalar_count);
     const double track_half_width = track_width / 2.0;
     const double scalar_offset = GetScalarOffset(scalar_count);
+    const double rotation = GetViewportRotation(vp);
 
     /* Rendering */
 
@@ -314,7 +316,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
 
     if (vector_count > 0) {
         const auto& bitmaps = m_img_engine.GetVectorBitmaps(params.vector);
-        RenderVectorsDC(dc, params.vector, bitmaps, track_half_width, obj_scale);
+        RenderVectorsDC(dc, params.vector, bitmaps, track_half_width, rotation, obj_scale);
     }
 
     if (symbol_count > 0) {

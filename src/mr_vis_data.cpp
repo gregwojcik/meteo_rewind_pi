@@ -29,10 +29,10 @@ constexpr int VIS_SELECTION_OVERLAP = 48;
 
 /* Returns the left-side unit (1px) normal of the track at `curr` point.
 
-Takes:
+    Takes:
     - `prev`, `curr`, `next` - 3 neighboring vis points with screen coordinates
 
-Returns:
+    Returns:
     - unit normal pointing to the left side of the track or (0, 0) when no direction can be determined
 */
 wxPoint2DDouble GetTrackNormal(const VisPoint& prev, const VisPoint& curr, const VisPoint& next)
@@ -70,11 +70,11 @@ wxPoint2DDouble GetTrackNormal(const VisPoint& prev, const VisPoint& curr, const
 
 /* Resets visualization data and shapes it after the track; all values are defaults.
 
- Takes:
-   - `const Track& track`
+    Takes:
+    - `const Track& track`
 
- Updates:
-   - `out_vis_data` with one vis point per track point and one sample per sampled point
+    Updates:
+    - `out_vis_data` with one vis point per track point and one sample per sampled point
 */
 void InitVisData(const Track& track, VisData& out_vis_data)
 {
@@ -102,15 +102,15 @@ void InitVisData(const Track& track, VisData& out_vis_data)
 
 /* Prepares scalar data for rendering.
 
- Takes:
-   - `const Track& track`
-   - `const Weather& weather`
-   - `const VisParams& params`
+    Takes:
+    - `const Track& track`
+    - `const Weather& weather`
+    - `const VisParams& params`
 
- Updates:
-   - `scalar_min_vals`, `scalar_max_vals` for each scalar; required for legend
-   - `scalar_colors` for each track scalar and track point
-   - `scalar_ranges` for each scalar
+    Updates:
+    - `scalar_min_vals`, `scalar_max_vals` for each scalar; required for legend
+    - `scalar_colors` for each track scalar and track point
+    - `scalar_ranges` for each scalar
 */
 void PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params, VisData& out_vis_data)
 {
@@ -212,13 +212,13 @@ void PrepareScalarData(const Track& track, const Weather& weather, const VisPara
 
 /* Prepares vector data for rendering.
 
- Takes:
-   - `const Track& track`
-   - `const Weather& weather`
-   - `const VisParams& params`
+    Takes:
+    - `const Track& track`
+    - `const Weather& weather`
+    - `const VisParams& params`
 
- Updates:
-   - `vector_dir`, `vector_icon_idx` for each sample
+    Updates:
+    - `vector_dir`, `vector_icon_idx` for each sample
 */
 void PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params, VisData& out_vis_data)
 {
@@ -247,13 +247,13 @@ void PrepareVectorData(const Track& track, const Weather& weather, const VisPara
 
 /* Prepares symbol data for rendering (for now only weather code).
 
- Takes:
-   - `const Track& track`
-   - `const Weather& weather`
-   - `const VisParams& params`
+    Takes:
+    - `const Track& track`
+    - `const Weather& weather`
+    - `const VisParams& params`
 
- Updates:
-   - `symbol_icon_idx` for each sample
+    Updates:
+    - `symbol_icon_idx` for each sample
 */
 void PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params, VisData& out_vis_data)
 {
@@ -274,14 +274,14 @@ void PrepareSymbolData(const Track& track, const Weather& weather, const VisPara
 
 /* Prepares viewport data for rendering.
 
- Takes:
-   - `PlugIn_ViewPort& vp`
-   - `const Track& track`
-   - `const VisParams& params`
+    Takes:
+    - `PlugIn_ViewPort& vp`
+    - `const Track& track`
+    - `const VisParams& params`
 
- Updates:
-   - `x`, `y` screen coordinates for each track point
-   - `normal_x`, `normal_y` for each track point (when 2 scalars, vector or symbols are selected)
+    Updates:
+    - `x`, `y` screen coordinates for each track point
+    - `normal_x`, `normal_y` for each track point (when 2 scalars, vector or symbols are selected)
 */
 void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, VisData& out_vis_data)
 {
@@ -321,12 +321,12 @@ void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParam
 
 /* Selects points used for vector and symbol rendering. Checks for minimum spacing and filters overlaps.
 
- Takes:
-   - `float chart_scale`
-   - `float obj_scale`
+    Takes:
+    - `float chart_scale`
+    - `float obj_scale`
 
- Updates:
-   - `is_selected` for each sample
+    Updates:
+    - `is_selected` for each sample
 */
 void PrepareSelection(const VisParams& params, float chart_scale, float obj_scale, VisData& out_vis_data)
 {

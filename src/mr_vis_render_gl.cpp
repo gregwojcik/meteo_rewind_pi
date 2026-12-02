@@ -379,8 +379,9 @@ void MrVisEngine::RenderSymbolGL(const std::vector<unsigned int>& textures, doub
     glDisable(GL_TEXTURE_2D);
 }
 
-// Renderer for the legend in GL; called in RenderTrackGL; draws legend for each selected scalar param
-// For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale; uses TexFontPI to draw text
+/* Renderer for the legend in GL; called in RenderTrackGL; draws legend for each selected scalar param
+ * For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale; uses TexFontPI to draw text
+ */
 void MrVisEngine::RenderLegendGL(const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale)
 {
     /* Legend Setup */

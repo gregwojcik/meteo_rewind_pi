@@ -258,13 +258,13 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
 
 /* Renders fallback vectors in device context.
 
- Takes:
-   - `wxDC& dc`
-   - `VectorParam param`
-   - `double track_half_width`
-   - `float obj_scale`
+    Takes:
+    - `wxDC& dc`
+    - `VectorParam param`
+    - `double track_half_width`
+    - `float obj_scale`
 
- Draws vector arrows for each selected track point with valid vector data.
+    Draws vector arrows for each selected track point with valid vector data.
 */
 void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, double rotation, float obj_scale) const
 {
@@ -307,8 +307,9 @@ void MrVisEngine::RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps,
     }
 }
 
-// Renderer for the legend in DC; called in RenderTrackDC; draws legend for each selected scalar param
-// For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale
+/* Renderer for the legend in DC; called in RenderTrackDC; draws legend for each selected scalar param
+ * For each scalar, draws title, gradient bar, min/max labels; if no data, draws "NO DATA" label; gradient is drawn in range of min/max and uses real scale
+ */
 void MrVisEngine::RenderLegendDC(wxDC& dc, const PlugIn_ViewPort& vp, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, const std::array<double, 2>& track_min_vals, const std::array<double, 2>& track_max_vals, double gui_scale)
 {
     /* Legend Setup */

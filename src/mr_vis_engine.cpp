@@ -56,10 +56,10 @@ MrVisEngine::~MrVisEngine() = default;
 
 /* Resets and initializes visualization data after track replacement
 
- Updates:
-   - `m_vis_data` for the new track
-   - `m_hovered_point` to nullopt
-   - all visualization data flags to false
+    Updates:
+    - `m_vis_data` for the new track
+    - `m_hovered_point` to nullopt
+    - all visualization data flags to false
 */
 void MrVisEngine::ResetVisData()
 {
@@ -112,15 +112,15 @@ void MrVisEngine::InvalidateSelection()
 
 /* Updates visualization data for rendering.
 
- Takes:
-   - `PlugIn_ViewPort& vp`
-   - `const Track& track`
-   - `const Weather& weather`
-   - `const VisParams& params`
-   - `bool is_progress`
-   - `float obj_scale`
+    Takes:
+    - `PlugIn_ViewPort& vp`
+    - `const Track& track`
+    - `const Weather& weather`
+    - `const VisParams& params`
+    - `bool is_progress`
+    - `float obj_scale`
 
- Prepares invalidated data required by the current visualization mode and marks it valid.
+    Prepares invalidated data required by the current visualization mode and marks it valid.
 */
 void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale)
 {

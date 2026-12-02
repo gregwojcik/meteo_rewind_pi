@@ -551,13 +551,13 @@ wxString GetLegendLabel(double value)
 
 /* Returns the points for rendering a vector fallback arrow on screen.
 
-Takes:
+    Takes:
     - `pt` - visualization point with screen coordinates and normal vector
     - `dir` - arrow draw direction (in °)
     - `track_half_width` - half of the track line width in pixels
     - `scale` - chart object scale factor for arrow size
 
-Returns:
+    Returns:
     - array of 3 points for the arrow tip and two base corners
 */
 std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, double dir, double track_half_width, double scale)
@@ -594,7 +594,7 @@ std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, double dir, d
 
 /* Returns the four corners of a texture to draw on screen.
 
-Takes:
+    Takes:
     - `pt` - visualization point with screen coordinates and normal vector
     - `track_half_width` - half of the track line width in pixels
     - `icon_size` - base width and height of the icon in pixels
@@ -602,7 +602,7 @@ Takes:
     - `normal_sign` - side of the track normal used for symbol offset
     - `scale` - chart object scale factor for texture size and offset
 
-Returns:
+    Returns:
     - array of 4 points for the texture corners in clockwise order
 */
 std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double track_half_width, double icon_size, double direction, double normal_sign, double scale)
@@ -689,8 +689,8 @@ double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx,
 }
 
 /* Returns indicies for the start and finish markers.
-   Track is sorted by time on processing so those points are first in seg 0 and last in seg N.
-   */
+ * Track is sorted by time on processing so those points are first in seg 0 and last in seg N.
+ */
 std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
 {
     // segments are sorted by time; start is first point of first segment, end is last point of last segment
@@ -704,10 +704,10 @@ std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
 
 /* Returns current scale level for vector and symbol deduplication.
 
-Takes:
+    Takes:
     - `chart_scale` - current chart scale from viewport
 
-Returns:
+    Returns:
     - 0: hide symbols
     - 1: apply regular screen spacing
     - 2: show all symbols; filter overlaps
@@ -722,8 +722,8 @@ size_t GetChartScaleLevel(float chart_scale)
 
 /* Returns if current params need track normals:
 
-   - Two scalars drawn on both sides
-   - A vector or symbols drawn beside the track
+    - Two scalars drawn on both sides
+    - A vector or symbols drawn beside the track
 */
 bool NeedsNormals(const VisParams& params)
 {

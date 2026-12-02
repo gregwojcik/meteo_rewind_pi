@@ -43,6 +43,7 @@
 #include "mr_control_dialog.h"
 #include "mr_file_parser.h"
 #include "mr_utils.h"
+#include "mr_vis_utils.h"
 #include "version.h"
 
 namespace {
@@ -301,7 +302,8 @@ bool meteo_rewind_pi::KeyboardEventHook(wxKeyEvent& /*event*/)
 
 bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
 {
-    if ((event.Leaving()) || (event.Dragging())) {
+    // hide tooltip when cursor leaves canvas, is dragging, or is over different canvas (!= 0)
+    if ((event.Leaving()) || (event.Dragging()) || (GetCanvasIndexUnderMouse() != 0)) {
         m_point_tooltip->Hide();
         if (m_vis_engine.SetHoveredPoint(std::nullopt)) RequestRefresh(m_parent_window);
         return false;
@@ -334,7 +336,7 @@ bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
     else {
         if (hover_changed) {
             const auto& index = hovered_point.value();
-            const auto& point = track.segments[index.segment_idx].points[index.point_idx];
+            const auto& point = index.GetPoint(track);
             const WeatherData* data = m_model.GetWeather().Find(point);
             m_point_tooltip->SetPoint(point, data, params);
         }
@@ -439,13 +441,15 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
                                || (m_current_vp.clon != vp.clon)
                                || (m_current_vp.view_scale_ppm != vp.view_scale_ppm)
                                || (m_current_vp.pix_width != vp.pix_width)
-                               || (m_current_vp.pix_height != vp.pix_height);
+                               || (m_current_vp.pix_height != vp.pix_height)
+                               || (m_current_vp.rotation != vp.rotation)
+                               || (m_current_vp.skew != vp.skew);
 
     const bool projection_changed = (!m_viewport_valid)
                                  || (m_current_vp.m_projection_type != vp.m_projection_type);
 
     const bool scale_level_changed = (!m_viewport_valid)
-                                  || m_vis_engine.ScaleLevelChanged(m_current_vp.chart_scale, vp.chart_scale);
+                                  || (GetChartScaleLevel(m_current_vp.chart_scale) != GetChartScaleLevel(vp.chart_scale));
 
     const float obj_scale = GetOCPNChartScaleFactor_Plugin();
     const double gui_scale = GetOCPNGUIToolScaleFactor_PlugIn();
@@ -482,27 +486,43 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
     m_gui_scale = gui_scale;
 }
 
-bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* /*pcontext*/, PlugIn_ViewPort* vp, int /*canvas_index*/, int priority)
+bool meteo_rewind_pi::RenderGLOverlayMultiCanvas(wxGLContext* /*pcontext*/, PlugIn_ViewPort* vp, int canvas_index, int priority)
 {
 
-    // check if rendering is safe and on correct layer
-    if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;
-    if (priority != OVERLAY_LEGACY) return false;
+    // skip rendering if:
+    if (!m_dialog_shown                 // dialog is not shown, or
+        || !m_model.HasTrack()          // model has no track, or
+        || !vp                          // viewport is null, or
+        || !vp->bValid                  // viewport is invalid, or
+        || (priority != OVERLAY_LEGACY) // priority is not legacy, or
+        || (canvas_index != 0))         // canvas index is not 0 (main canvas)
+    {
+        return false;
+    }
 
     SetCurrentViewPort(*vp);
-    m_vis_engine.RenderTrackGL(*vp, m_obj_scale, m_gui_scale);
+
+    m_vis_engine.RenderTrackGL(*vp, m_obj_scale, m_gui_scale, m_api_fetcher.IsFetching());
 
     return true;
 }
 
-bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int /*canvas_index*/, int priority)
+bool meteo_rewind_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* vp, int canvas_index, int priority)
 {
-    // check if rendering is safe and on correct layer
-    if (!m_dialog_shown || !m_model.HasTrack() || !vp || !vp->bValid) return false;
-    if (priority != OVERLAY_LEGACY) return false;
+    // skip rendering if:
+    if (!m_dialog_shown                 // dialog is not shown, or
+        || !m_model.HasTrack()          // model has no track, or
+        || !vp                          // viewport is null, or
+        || !vp->bValid                  // viewport is invalid, or
+        || (priority != OVERLAY_LEGACY) // priority is not legacy, or
+        || (canvas_index != 0))         // canvas index is not 0 (main canvas)
+    {
+        return false;
+    }
 
     SetCurrentViewPort(*vp);
-    m_vis_engine.RenderTrackDC(dc, *vp, m_obj_scale, m_gui_scale);
+
+    m_vis_engine.RenderTrackDC(dc, *vp, m_obj_scale, m_gui_scale, m_api_fetcher.IsFetching());
 
     return true;
 }
@@ -707,7 +727,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
                 case FileOpMode::PROCESS:
                     m_model.SetTrack(std::move(result->track));
                     m_model.SetProcessStats(result->process_stats);
-                    m_vis_engine.ResetData(); // new track resets all vis data
+                    m_vis_engine.ResetVisData(); // new track resets all vis data
                     break;
 
                 case FileOpMode::EXPORT:
@@ -724,7 +744,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
     // invalidate track and vis data if processing failed; necessary to clear outdated track from model and vis data
     if ((result->mode == FileOpMode::PROCESS) && (error != FileError::OK)) {
         m_model.InvalidateTrack();
-        m_vis_engine.ResetData();
+        m_vis_engine.ResetVisData();
     }
 
     if (result->mode == FileOpMode::PROCESS) {
@@ -747,34 +767,9 @@ void meteo_rewind_pi::UpdateVis(const VisParams& params)
 {
     const VisParams prev = m_model.GetVisParams();
 
-    const bool prev_needs_normals = (prev.GetScalarCount() == 2)
-                                 || (prev.GetVectorCount() == 1)
-                                 || (prev.GetSymbolCount() == 1);
-
-    const bool curr_needs_normals = (params.GetScalarCount() == 2)
-                                 || (params.GetVectorCount() == 1)
-                                 || (params.GetSymbolCount() == 1);
-
-    // recalculate scalar data if either scalar param was changed
-    if ((prev.scalar1 != params.scalar1) || (prev.scalar2 != params.scalar2)) {
-        m_vis_engine.InvalidateScalar();
-    }
-
-    const bool vector_changed = prev.vector != params.vector;
-    const bool symbol_changed = prev.weather_code != params.weather_code;
-
-    if (vector_changed) m_vis_engine.InvalidateVector();
-    if (symbol_changed) m_vis_engine.InvalidateSymbol();
-
-    // both data types use one sequence of deduplicated points
-    if ((vector_changed) || (symbol_changed)) m_vis_engine.InvalidateSelection();
-
-    // recalculate viewport data if the need for normals changed
-    if (prev_needs_normals != curr_needs_normals) {
-        m_vis_engine.InvalidateViewport();
-    }
-
+    // update model, then request vis rebuild of affected data (params change)
     m_model.SetVisParams(params);
+    m_vis_engine.InvalidateParams(prev, params);
 
     RequestRefresh(m_parent_window);
 }

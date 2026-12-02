@@ -1,15 +1,25 @@
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
 #include <iterator>
 
+#include <wx/geometry.h>
 #include <wx/numformatter.h>
 
+#include "ocpn_plugin.h"
+
+#include "mr_globals.h"
 #include "mr_settings.h"
 #include "mr_units.h"
 #include "mr_utils.h"
 #include "mr_vis_utils.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+#include <GL/gl.h>
 
 namespace {
 
@@ -263,21 +273,24 @@ VisColor GetScalarColor(ScalarParam param, double value)
     std::size_t steps = 0;
     const VisGradient* gradient = GetScalarGradient(param, steps);
 
-    if (!gradient) return {255, 255, 255, 255};
+    if (!gradient) return COLOR_WHITE;
 
     return InterpolateGradient(gradient, steps, value);
 }
 
-VisColor GetFetchProgressColor(bool has_weather)
+wxColour SetWxColour(const VisColor& color)
 {
-    return has_weather
-             ? VisColor{0, 255, 0, 255}
-             : VisColor{255, 0, 0, 255};
+    return {color.r, color.g, color.b, color.a};
+}
+
+void SetGLColor(const VisColor& color)
+{
+    glColor4ub(color.r, color.g, color.b, color.a);
 }
 
 
 /* **************************************** */
-/*                  Values                  */
+/*             Values & Labels              */
 /* **************************************** */
 
 bool TryGetScalarValue(const WeatherData& data, ScalarParam param, double& out_val)
@@ -456,23 +469,6 @@ wxString GetVectorLabel(VectorParam param)
     return wxEmptyString;
 }
 
-wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings)
-{
-    switch (param) {
-        case VectorParam::WIND:
-        case VectorParam::OCEAN_CURRENT:
-            return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
-
-        case VectorParam::WAVE:
-        case VectorParam::WIND_WAVE:
-        case VectorParam::SWELL:
-            return GetUnitLabel(settings.GetHeightUnit(), HEIGHT_UNITS);
-
-        default:
-            return wxEmptyString;
-    }
-}
-
 wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
 {
     switch (param) {
@@ -513,6 +509,171 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
     }
 }
 
+wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings)
+{
+    switch (param) {
+        case VectorParam::WIND:
+        case VectorParam::OCEAN_CURRENT:
+            return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
+
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
+            return GetUnitLabel(settings.GetHeightUnit(), HEIGHT_UNITS);
+
+        default:
+            return wxEmptyString;
+    }
+}
+
+// Takes scalar param, its index and total count; returns legend title for this scalar
+wxString GetLegendTitle(ScalarParam param, size_t scalar_idx, size_t scalar_count, const MrSettings& settings)
+{
+    const wxString label = GetScalarLabel(param);
+    const wxString unit = GetScalarUnitLabel(param, settings);
+    const wxString side = (scalar_idx == 0) ? wxT("Left") : wxT("Right");
+
+    if (scalar_count == 2) return wxString::Format(wxT("%s - %s [%s]"), side, label, unit);
+
+    return wxString::Format(wxT("%s [%s]"), label, unit);
+}
+
+// Takes scalar value, returns its label for legend (formats, removes trailing zeroes)
+wxString GetLegendLabel(double value)
+{
+    return wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
+}
+
+
+/* **************************************** */
+/*                 Geometry                 */
+/* **************************************** */
+
+/* Returns the points for rendering a vector fallback arrow on screen.
+
+    Takes:
+    - `pt` - visualization point with screen coordinates and normal vector
+    - `dir` - arrow draw direction (in °)
+    - `track_half_width` - half of the track line width in pixels
+    - `scale` - chart object scale factor for arrow size
+
+    Returns:
+    - array of 3 points for the arrow tip and two base corners
+*/
+std::array<wxPoint2DDouble, 3> GetArrowCorners(const VisPoint& pt, double dir, double track_half_width, double scale)
+{
+    const double angle = dir * DEG_TO_RAD;
+    const double dir_x = std::sin(angle);
+    const double dir_y = -std::cos(angle);
+
+    double normal_x = pt.normal_x;
+    double normal_y = pt.normal_y;
+
+    // keep a stable left-side offset when the track normal cannot be determined
+    if ((normal_x == 0.0) && (normal_y == 0.0)) {
+        normal_x = dir_y;
+        normal_y = -dir_x;
+    }
+
+    const double half_length = (VIS_FALLBACK_ARROW_LENGTH * scale) / 2.0;
+    const double half_width = (VIS_FALLBACK_ARROW_WIDTH * scale) / 2.0;
+    const double offset = track_half_width + half_length + (VIS_ICON_GAP * scale);
+
+    const double center_x = pt.x + (normal_x * offset);
+    const double center_y = pt.y + (normal_y * offset);
+    const double base_x = center_x - (dir_x * half_length);
+    const double base_y = center_y - (dir_y * half_length);
+    const double side_x = dir_y * half_width;
+    const double side_y = -dir_x * half_width;
+
+    return {
+        wxPoint2DDouble(center_x + (dir_x * half_length), center_y + (dir_y * half_length)),
+        wxPoint2DDouble(base_x + side_x, base_y + side_y),
+        wxPoint2DDouble(base_x - side_x, base_y - side_y)};
+}
+
+/* Returns the four corners of a texture to draw on screen.
+
+    Takes:
+    - `pt` - visualization point with screen coordinates and normal vector
+    - `track_half_width` - half of the track line width in pixels
+    - `icon_size` - base width and height of the icon in pixels
+    - `direction` - vector direction from weather data
+    - `normal_sign` - side of the track normal used for symbol offset
+    - `scale` - chart object scale factor for texture size and offset
+
+    Returns:
+    - array of 4 points for the texture corners in clockwise order
+*/
+std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double track_half_width, double icon_size, double direction, double normal_sign, double scale)
+{
+    const double half_size = (icon_size * scale) / 2.0;
+    const double offset = track_half_width + half_size + (VIS_ICON_GAP * scale);
+    const double angle = direction * DEG_TO_RAD;
+    const double cos_angle = std::cos(angle);
+    const double sin_angle = std::sin(angle);
+
+    double normal_x = pt.normal_x;
+    double normal_y = pt.normal_y;
+
+    // keep a stable left-side offset when the track normal cannot be determined
+    if ((normal_x == 0.0) && (normal_y == 0.0)) {
+        normal_x = -cos_angle;
+        normal_y = -sin_angle;
+    }
+
+    normal_x *= normal_sign;
+    normal_y *= normal_sign;
+
+    const double center_x = pt.x + (normal_x * offset);
+    const double center_y = pt.y + (normal_y * offset);
+
+    const std::array<wxPoint2DDouble, 4> corners = {
+        wxPoint2DDouble(-half_size, -half_size),
+        wxPoint2DDouble(half_size, -half_size),
+        wxPoint2DDouble(half_size, half_size),
+        wxPoint2DDouble(-half_size, half_size)};
+
+    std::array<wxPoint2DDouble, 4> rotated;
+    for (size_t i = 0; i < corners.size(); i++) {
+        rotated[i].m_x = center_x + (corners[i].m_x * cos_angle) - (corners[i].m_y * sin_angle);
+        rotated[i].m_y = center_y + (corners[i].m_x * sin_angle) + (corners[i].m_y * cos_angle);
+    }
+
+    return rotated;
+}
+
+/* Returns vector direction to draw on screen.
+   API returns wind/wave as 'from' direction, and sea current as 'to' direction.
+
+    Takes:
+    - `param` - vector param
+    - `direction` - vector direction from weather data
+    - `rotation` - viewport rotation (in °)
+
+    Returns:
+    - vector direction; range <0, 360)
+*/
+double GetVectorDrawDirection(VectorParam param, double direction, double rotation)
+{
+    switch (param) {
+        case VectorParam::WIND:
+        case VectorParam::WAVE:
+        case VectorParam::WIND_WAVE:
+        case VectorParam::SWELL:
+            return NormalizeDirection(direction + 180.0 + rotation);
+
+        default:
+            return NormalizeDirection(direction + rotation);
+    }
+}
+
+/* Returns the viewport rotation in degrees (translates from radians). */
+double GetViewportRotation(const PlugIn_ViewPort& vp)
+{
+    return vp.rotation * RAD_TO_DEG;
+}
+
 
 /* **************************************** */
 /*                 Helpers                  */
@@ -527,38 +688,26 @@ double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx,
     return first_to_point_timespan / first_to_last_timespan;
 }
 
-/* Returns vector direction to draw on screen.
-   API returns wind/wave as 'from' direction, and sea current as 'to' direction.
-
-Takes:
-    - `param` - vector param
-    - `direction` - vector direction from weather data
-
-Returns:
-    - vector direction; range <0, 360)
-*/
-double GetVectorDrawDirection(VectorParam param, double direction)
+/* Returns indicies for the start and finish markers.
+ * Track is sorted by time on processing so those points are first in seg 0 and last in seg N.
+ */
+std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
 {
-    switch (param) {
-        case VectorParam::WIND:
-        case VectorParam::WAVE:
-        case VectorParam::WIND_WAVE:
-        case VectorParam::SWELL:
-            return NormalizeDirection(direction + 180.0);
+    // segments are sorted by time; start is first point of first segment, end is last point of last segment
+    const size_t last_seg_idx = track.segments.size() - 1;
 
-        default:
-            return NormalizeDirection(direction);
-    }
+    const PointIndex first = {0, 0};
+    const PointIndex last = {last_seg_idx, track.segments[last_seg_idx].points.size() - 1};
+
+    return {first, last};
 }
-
-/* Chart Scale */
 
 /* Returns current scale level for vector and symbol deduplication.
 
-Takes:
+    Takes:
     - `chart_scale` - current chart scale from viewport
 
-Returns:
+    Returns:
     - 0: hide symbols
     - 1: apply regular screen spacing
     - 2: show all symbols; filter overlaps
@@ -571,25 +720,12 @@ size_t GetChartScaleLevel(float chart_scale)
     return 2;
 }
 
+/* Returns if current params need track normals:
 
-/* **************************************** */
-/*                  Legend                  */
-/* **************************************** */
-
-// Takes scalar param, its index and total count; returns legend title for this scalar
-wxString GetLegendTitle(ScalarParam param, size_t scalar_idx, size_t scalar_count, const MrSettings& settings)
+    - Two scalars drawn on both sides
+    - A vector or symbols drawn beside the track
+*/
+bool NeedsNormals(const VisParams& params)
 {
-    const wxString label = GetScalarLabel(param);
-    const wxString unit = GetScalarUnitLabel(param, settings);
-    const wxString side = (scalar_idx == 0) ? wxT("Left") : wxT("Right");
-
-    if (scalar_count == 2) return wxString::Format(wxT("%s - %s [%s]"), side, label, unit);
-
-    return wxString::Format(wxT("%s [%s]"), label, unit);
-}
-
-// Takes scalar value, returns its label for legeng (formats, removes trailing zeroes)
-wxString GetLegendLabel(double value)
-{
-    return wxNumberFormatter::ToString(value, 2, wxNumberFormatter::Style_NoTrailingZeroes);
+    return (params.GetScalarCount() == 2) || (params.GetVectorCount() == 1) || (params.GetSymbolCount() == 1);
 }

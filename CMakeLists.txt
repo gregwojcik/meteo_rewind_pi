@@ -153,9 +153,12 @@ set(SRCS
 	src/mr_control_dialog.cpp
 	src/mr_point_tooltip.cpp
 	src/mr_api_fetcher.cpp
-	src/mr_vis_utils.cpp
 	src/mr_img_engine.cpp
+	src/mr_vis_data.cpp
 	src/mr_vis_engine.cpp
+	src/mr_vis_render_dc.cpp
+	src/mr_vis_render_gl.cpp
+	src/mr_vis_utils.cpp
 )
 
 set(HDRS
@@ -170,9 +173,10 @@ set(HDRS
 	include/mr_control_dialog.h
 	include/mr_point_tooltip.h
 	include/mr_api_fetcher.h
-	include/mr_vis_utils.h
 	include/mr_img_engine.h
+	include/mr_vis_data.h
 	include/mr_vis_engine.h
+	include/mr_vis_utils.h
 )
 
 # Android support disabled for now; kept for future use

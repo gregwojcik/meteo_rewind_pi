@@ -245,8 +245,6 @@ private:
     void BuildScalarChoices();
     void BuildVectorChoices();
 
-    void ResetVisSelections();
-
     void ShowFileOpError(FileOpMode op_mode, FileError error);
     void ShowFetchError(FetchError error);
 

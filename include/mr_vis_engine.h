@@ -25,16 +25,18 @@ public:
     /* **************************************** */
     /*              Data Lifecycle              */
     /* **************************************** */
-    void ResetData();
+    void ResetVisData();
 
     void InvalidateWeather();
-    void InvalidateScalar();
-    void InvalidateVector();
-    void InvalidateSymbol();
+    void InvalidateParams(const VisParams& prev, const VisParams& curr);
     void InvalidateViewport();
     void InvalidateSelection();
 
-    bool ScaleLevelChanged(float prev_scale, float curr_scale) const;
+private:
+
+    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale);
+
+public:
 
     /* **************************************** */
     /*               Interaction                */
@@ -45,32 +47,24 @@ public:
 private:
 
     /* **************************************** */
-    /*             Data Preparation             */
-    /* **************************************** */
-    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, float obj_scale);
-
-    void PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params);
-    void PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params);
-    void PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params);
-    void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params);
-    void PrepareSelection(const VisParams& params, float chart_scale, float obj_scale);
-
-    /* **************************************** */
     /*                Rendering                 */
     /* **************************************** */
-    void RenderProgressGL(const Track& track, const Weather& weather, float gl_vis_width) const;
-    void RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather, int vis_width) const;
+    void RenderProgressGL(const Track& track, const Weather& weather) const;
+    void RenderProgressDC(wxDC& dc, const Track& track, const Weather& weather) const;
 
     void RenderHoveredPointGL(float obj_scale) const;
     void RenderHoveredPointDC(wxDC& dc, float obj_scale) const;
 
-    void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset, float gl_vis_width, float gl_und_width) const;
-    void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset, int vis_width) const;
+    void DrawTrackMarkersGL(const Track& track, float track_width) const;
+    void DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_width) const;
 
-    void RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, float obj_scale);
-    void RenderVectorFallbackGL(VectorParam param, double track_half_width, float obj_scale);
-    void RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, float obj_scale) const;
-    void RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, float obj_scale) const;
+    void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset) const;
+    void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset) const;
+
+    void RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, double rotation, float obj_scale) const;
+    void RenderVectorFallbackGL(VectorParam param, double track_half_width, double rotation, float obj_scale) const;
+    void RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector<wxBitmap>& bitmaps, double track_half_width, double rotation, float obj_scale) const;
+    void RenderVectorFallbackDC(wxDC& dc, VectorParam param, double track_half_width, double rotation, float obj_scale) const;
 
     void RenderSymbolGL(const std::vector<unsigned int>& textures, double track_half_width, double normal_sign, float obj_scale) const;
     void RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps, double track_half_width, double normal_sign, float obj_scale) const;
@@ -83,8 +77,8 @@ public:
     /* **************************************** */
     /*              Main Renderers              */
     /* **************************************** */
-    void RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale);
-    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale);
+    void RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale, bool is_fetching);
+    void RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale, bool is_fetching);
 
 private:
     // Plugin data model used by the main renderers
@@ -103,11 +97,11 @@ private:
     std::optional<PointIndex> m_hovered_point;
 
     // Flag triggers for data preparation; each flag indicates which part of vis data is outdated
-    bool m_is_scalar_valid = false;
-    bool m_is_vector_valid = false;
-    bool m_is_symbol_valid = false;
-    bool m_is_viewport_valid = false;
-    bool m_is_selection_valid = false;
+    bool m_is_scalar_valid = false;    // scalar params, weather
+    bool m_is_vector_valid = false;    // vector param, weather
+    bool m_is_symbol_valid = false;    // weather code, weather
+    bool m_is_viewport_valid = false;  // viewport, need for normals
+    bool m_is_selection_valid = false; // vector, symbol, chart scale, object scale, zoom end
 
     // OpenGL font renderer for legend
     TexFontPI m_gl_font;

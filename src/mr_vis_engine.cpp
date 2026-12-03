@@ -150,7 +150,7 @@ void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const W
 
     // selection reads vector and symbol data, so it runs after them
     if (!m_is_selection_valid) {
-        PrepareSelection(params, vp.chart_scale, obj_scale, m_vis_data);
+        PrepareSelection(params, obj_scale, m_vis_data);
         m_is_selection_valid = true;
     }
 }

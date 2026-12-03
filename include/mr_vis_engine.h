@@ -101,7 +101,7 @@ private:
     bool m_is_vector_valid = false;    // vector param, weather
     bool m_is_symbol_valid = false;    // weather code, weather
     bool m_is_viewport_valid = false;  // viewport, need for normals
-    bool m_is_selection_valid = false; // vector, symbol, chart scale, object scale, zoom end
+    bool m_is_selection_valid = false; // vector, symbol, projection, object scale, zoom end
 
     // OpenGL font renderer for legend
     TexFontPI m_gl_font;

@@ -17,6 +17,6 @@ void PrepareScalarData(const Track& track, const Weather& weather, const VisPara
 void PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params, VisData& out_vis_data);
 void PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params, VisData& out_vis_data);
 void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, VisData& out_vis_data);
-void PrepareSelection(const VisParams& params, float chart_scale, float obj_scale, VisData& out_vis_data);
+void PrepareSelection(const VisParams& params, float obj_scale, VisData& out_vis_data);
 
 #endif // MR_VIS_DATA_H

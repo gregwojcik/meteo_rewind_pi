@@ -43,7 +43,6 @@
 #include "mr_control_dialog.h"
 #include "mr_file_parser.h"
 #include "mr_utils.h"
-#include "mr_vis_utils.h"
 #include "version.h"
 
 namespace {
@@ -448,9 +447,6 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
     const bool projection_changed = (!m_viewport_valid)
                                  || (m_current_vp.m_projection_type != vp.m_projection_type);
 
-    const bool scale_level_changed = (!m_viewport_valid)
-                                  || (GetChartScaleLevel(m_current_vp.chart_scale) != GetChartScaleLevel(vp.chart_scale));
-
     const float obj_scale = GetOCPNChartScaleFactor_Plugin();
     const double gui_scale = GetOCPNGUIToolScaleFactor_PlugIn();
     const bool obj_scale_changed = m_obj_scale != obj_scale;
@@ -465,8 +461,8 @@ void meteo_rewind_pi::SetCurrentViewPort(PlugIn_ViewPort& vp)
         m_point_tooltip->Hide();
     }
 
-    // update point selection after chart scale level change
-    if ((projection_changed) || ((scale_level_changed) && (!zoom_changed))) {
+    // update point selection after projection change
+    if (projection_changed) {
         m_vis_engine.InvalidateSelection();
     }
 

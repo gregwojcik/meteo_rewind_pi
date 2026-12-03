@@ -674,6 +674,12 @@ double GetViewportRotation(const PlugIn_ViewPort& vp)
     return vp.rotation * RAD_TO_DEG;
 }
 
+/* Returns the screen distance in px between two vis points. */
+double GetScreenDistance(const VisPoint& p0, const VisPoint& p1)
+{
+    return std::hypot(static_cast<double>(p1.x) - p0.x, static_cast<double>(p1.y) - p0.y);
+}
+
 
 /* **************************************** */
 /*                 Helpers                  */
@@ -700,24 +706,6 @@ std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track)
     const PointIndex last = {last_seg_idx, track.segments[last_seg_idx].points.size() - 1};
 
     return {first, last};
-}
-
-/* Returns current scale level for vector and symbol deduplication.
-
-    Takes:
-    - `chart_scale` - current chart scale from viewport
-
-    Returns:
-    - 0: hide symbols
-    - 1: apply regular screen spacing
-    - 2: show all symbols; filter overlaps
-*/
-size_t GetChartScaleLevel(float chart_scale)
-{
-    if (chart_scale > 20000000.0f) return 0;
-    if (chart_scale > 400000.0f) return 1;
-
-    return 2;
 }
 
 /* Returns if current params need track normals:

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -19,8 +20,10 @@ namespace {
 /* **************************************** */
 
 // vector and symbol selection
-constexpr int VIS_SELECTION_SPACING = 112;
-constexpr int VIS_SELECTION_OVERLAP = 48;
+constexpr int VIS_SELECTION_BASE_SPACING = 112; // minimal distance px between icons at scale 1.0; show above
+constexpr int VIS_SELECTION_HIDE_SPACING = 2;   // threshold: hide all icons below this distance in px
+constexpr int VIS_SELECTION_FULL_SPACING = 85;  // threshold: show all icons above this distance in px
+constexpr int VIS_SELECTION_BASE_OVERLAP = 48;  // overlap distance between icons at scale 1.0; hide below
 
 
 /* **************************************** */
@@ -59,6 +62,46 @@ wxPoint2DDouble GetTrackNormal(const VisPoint& prev, const VisPoint& curr, const
     if (len == 0.0) return {0.0, 0.0};
 
     return {dir_y / len, -dir_x / len};
+}
+
+/* Returns median screen distance between neighboring samples within segments.
+
+    Takes:
+    - `const VisData& vis_data` - vis data with prepared viewport
+
+    Returns:
+    - median distance in px or 0.0 when no sample pairs found
+*/
+double GetMedianSampleSpacing(const VisData& vis_data)
+{
+    const auto& samples = vis_data.samples;
+
+    std::vector<double> distances;
+    distances.reserve(samples.size());
+
+    // measure on-screen distances between neighboring samples within segments
+    for (size_t i = 1; i < samples.size(); i++) {
+        const auto& prev_idx = samples[i - 1].index;
+        const auto& curr_idx = samples[i].index;
+
+        // skip if points belong to different segments
+        if (prev_idx.segment_idx != curr_idx.segment_idx) continue;
+
+        const auto& prev_pt = prev_idx.GetPoint(vis_data);
+        const auto& curr_pt = curr_idx.GetPoint(vis_data);
+        distances.push_back(GetScreenDistance(prev_pt, curr_pt));
+    }
+
+    if (distances.empty()) return 0.0;
+
+    // prepare for median calculation
+    std::sort(distances.begin(), distances.end());
+    const size_t mid = distances.size() / 2;
+    const bool is_even = (distances.size() % 2) == 0;
+
+    return (is_even)
+             ? (distances[mid - 1] + distances[mid]) / 2.0
+             : distances[mid];
 }
 
 } // namespace
@@ -320,30 +363,28 @@ void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParam
 }
 
 /* Selects points used for vector and symbol rendering. Checks for minimum spacing and filters overlaps.
+   Mode depends on median screen spacing of samples: hide all, overlaps + spacing, or overlaps only.
 
     Takes:
-    - `float chart_scale`
     - `float obj_scale`
 
     Updates:
     - `is_selected` for each sample
 */
-void PrepareSelection(const VisParams& params, float chart_scale, float obj_scale, VisData& out_vis_data)
+void PrepareSelection(const VisParams& params, float obj_scale, VisData& out_vis_data)
 {
     const bool use_vector = params.GetVectorCount() == 1;
     const bool use_symbol = params.GetSymbolCount() == 1;
 
-    const double spacing = VIS_SELECTION_SPACING * obj_scale;
-    const double overlap = VIS_SELECTION_OVERLAP * obj_scale;
+    const double spacing = VIS_SELECTION_BASE_SPACING * obj_scale;
+    const double overlap = VIS_SELECTION_BASE_OVERLAP * obj_scale;
 
-    const size_t scale_level = GetChartScaleLevel(chart_scale);
-    const bool hide_selection = scale_level == 0;
-    const bool filter_spacing = scale_level == 1;
+    // pick mode by how dense samples are on screen; one icon per too many samples is not representative
+    const double median_spacing = GetMedianSampleSpacing(out_vis_data);
+    const bool hide_selection = median_spacing < (VIS_SELECTION_HIDE_SPACING * obj_scale);
+    const bool filter_spacing = median_spacing < (VIS_SELECTION_FULL_SPACING * obj_scale);
 
-    bool has_prev_selected = false;
-    double prev_x = 0.0;
-    double prev_y = 0.0;
-
+    // selected points in selection order; last one is the previous selected point
     std::vector<const VisPoint*> shown_pts;
 
     // reset and select samples as one sequence; spacing naturally handles segment boundaries
@@ -364,8 +405,7 @@ void PrepareSelection(const VisParams& params, float chart_scale, float obj_scal
         // filter direct overlaps between all selected points
         bool overlaps = false;
         for (const auto* shown_pt : shown_pts) {
-            const double distance = std::hypot(static_cast<double>(pt.x) - shown_pt->x, static_cast<double>(pt.y) - shown_pt->y);
-            if (distance >= overlap) continue;
+            if (GetScreenDistance(*shown_pt, pt) >= overlap) continue;
 
             overlaps = true;
             break;
@@ -373,16 +413,11 @@ void PrepareSelection(const VisParams& params, float chart_scale, float obj_scal
         if (overlaps) continue;
 
         // checks for minimum spacing between selected points to avoid densification
-        if ((filter_spacing) && (has_prev_selected)) {
-            const double distance = std::hypot(pt.x - prev_x, pt.y - prev_y);
-            if (distance < spacing) continue;
+        if ((filter_spacing) && (!shown_pts.empty())) {
+            if (GetScreenDistance(*shown_pts.back(), pt) < spacing) continue;
         }
 
         shown_pts.push_back(&pt);
-
         sample.is_selected = true;
-        has_prev_selected = true;
-        prev_x = pt.x;
-        prev_y = pt.y;
     }
 }

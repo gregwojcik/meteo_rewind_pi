@@ -87,14 +87,14 @@ std::array<wxPoint2DDouble, 4> GetTextureCorners(const VisPoint& pt, double trac
 double GetVectorDrawDirection(VectorParam param, double direction, double rotation);
 double GetViewportRotation(const PlugIn_ViewPort& vp);
 
+double GetScreenDistance(const VisPoint& p0, const VisPoint& p1);
+
 
 /* **************************************** */
 /*                 Helpers                  */
 /* **************************************** */
 double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx, size_t last_idx, size_t point_idx);
 std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track);
-
-size_t GetChartScaleLevel(float chart_scale);
 
 bool NeedsNormals(const VisParams& params);
 

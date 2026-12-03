@@ -12,6 +12,7 @@
 #include <wx/msgdlg.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
+#include <wx/scrolwin.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
 #include <wx/statbox.h>
@@ -90,7 +91,9 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     wxPanel* data_page = new wxPanel(m_notebook);
     wxPanel* vis_page = new wxPanel(m_notebook);
     wxPanel* export_page = new wxPanel(m_notebook);
-    wxPanel* settings_page = new wxPanel(m_notebook);
+    wxScrolledWindow* settings_page = new wxScrolledWindow(m_notebook, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxVSCROLL);
+
+    settings_page->SetScrollRate(0, FromDIP(10)); // scroll rate of settings page, 10px vertically, no horizontal
 
 
     /* ************************* */

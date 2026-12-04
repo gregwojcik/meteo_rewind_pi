@@ -1,13 +1,13 @@
 #include <algorithm>
 #include <iterator>
 
-#include <wx/aboutdlg.h>
 #include <wx/datectrl.h>
 #include <wx/dateevt.h>
 #include <wx/dcmemory.h>
 #include <wx/event.h>
 #include <wx/filedlg.h>
 #include <wx/filename.h>
+#include <wx/hyperlink.h>
 #include <wx/icon.h>
 #include <wx/log.h>
 #include <wx/msgdlg.h>

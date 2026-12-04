@@ -7,6 +7,7 @@
 #include <wx/event.h>
 #include <wx/filedlg.h>
 #include <wx/filename.h>
+#include <wx/hyperlink.h>
 #include <wx/icon.h>
 #include <wx/log.h>
 #include <wx/msgdlg.h>
@@ -1149,11 +1150,42 @@ void MrControlDialog::OnAutoUtcOffsetToggle(wxCommandEvent&)
 
 void MrControlDialog::OnInfo(wxCommandEvent& /*event*/)
 {
-    wxMessageBox(
-        wxT("TODO: Add plugin information..."),
-        wxT("MeteoRewind Info"),
-        wxOK | wxICON_INFORMATION,
-        this);
+    wxDialog dlg(this, wxID_ANY, _("About MeteoRewind"));
+    wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
+
+    // row layout flags
+    const wxSizerFlags row_flags = wxSizerFlags().CenterHorizontal().Border(wxLEFT | wxRIGHT | wxTOP, 10);
+
+    // plugin logo; skipped if failed to load
+    const wxBitmap* logo = m_plugin->GetPlugInBitmap();
+    if (logo && logo->IsOk()) {
+        sizer->Add(new wxStaticBitmap(&dlg, wxID_ANY, *logo), row_flags);
+    }
+
+    // name and version
+    wxStaticText* title = new wxStaticText(&dlg, wxID_ANY, m_plugin->GetCommonName() + wxT(" ") + wxString::FromUTF8(GetPluginVersion().c_str()));
+    title->SetFont(title->GetFont().Bold().Larger());
+    sizer->Add(title, row_flags);
+
+    // description and data source/license info
+    const wxString description = wxString::FromUTF8("© 2026 Grzegorz Wójcik") + wxT("\n\n")
+                               + m_plugin->GetShortDescription() + wxT("\n\n")
+                               + _("Developed as part of a master's thesis at the Jagiellonian University.") + wxT("\n")
+                               + _("Supervisor: ") + wxString::FromUTF8("dr Iwona Grabska-Gradzińska") + wxT("\n\n")
+                               + _("Weather data by Open-Meteo.com (CC BY 4.0)") + wxT("\n")
+                               + _("License: GNU GPL v3 or later");
+    sizer->Add(new wxStaticText(&dlg, wxID_ANY, description, wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE_HORIZONTAL), row_flags);
+
+    // link to repository
+    const wxString repo_url = wxT("https://github.com/gregwojcik/meteo_rewind_pi");
+    sizer->Add(new wxHyperlinkCtrl(&dlg, wxID_ANY, repo_url, repo_url), row_flags);
+
+    // OK button
+    sizer->Add(new wxButton(&dlg, wxID_OK), wxSizerFlags().CenterHorizontal().Border(wxALL, 10));
+
+    dlg.SetSizerAndFit(sizer);
+    dlg.CentreOnParent();
+    dlg.ShowModal();
 }
 
 /* Helpers */

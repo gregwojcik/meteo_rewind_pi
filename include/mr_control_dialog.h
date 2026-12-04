@@ -205,7 +205,6 @@ private:
     void OnAutoUtcOffsetToggle(wxCommandEvent& event);
 
     // Handles `More Info` button, shows additional info about plugin
-    // (TODO 1: fill content)
     // (TODO 2: maybe move button somewhere else)
     void OnInfo(wxCommandEvent& event);
 

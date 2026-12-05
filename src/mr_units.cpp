@@ -23,18 +23,18 @@ const UnitDef<TempUnit> TEMP_UNITS[] = {
     {TempUnit::CELSIUS, "celsius", wxString::Format(wxT("%cC"), 0x00B0)},
     {TempUnit::FAHRENHEIT, "fahrenheit", wxString::Format(wxT("%cF"), 0x00B0)}};
 
-const UnitDef<SpeedUnit> SPEED_UNITS[] = {
-    {SpeedUnit::KT, "knot", wxT("kt")},
-    {SpeedUnit::KMPH, "kilometer_per_hour", wxT("km/h")},
-    {SpeedUnit::MPS, "meter_per_second", wxT("m/s")},
-    {SpeedUnit::MPH, "mile_per_hour", wxT("mph")}};
-
 const UnitDef<WindUnit> WIND_UNITS[] = {
     {WindUnit::KT, "knot", wxT("kt")},
     {WindUnit::KMPH, "kilometer_per_hour", wxT("km/h")},
     {WindUnit::MPS, "meter_per_second", wxT("m/s")},
     {WindUnit::MPH, "mile_per_hour", wxT("mph")},
     {WindUnit::BFT, "beaufort", wxT("Bft")}};
+
+const UnitDef<SpeedUnit> SPEED_UNITS[] = {
+    {SpeedUnit::KT, "knot", wxT("kt")},
+    {SpeedUnit::KMPH, "kilometer_per_hour", wxT("km/h")},
+    {SpeedUnit::MPS, "meter_per_second", wxT("m/s")},
+    {SpeedUnit::MPH, "mile_per_hour", wxT("mph")}};
 
 const UnitDef<DistUnit> DIST_UNITS[] = {
     {DistUnit::NM, "nautical_mile", wxT("NM")},
@@ -80,46 +80,6 @@ double ConvertTempUnit(double value, TempUnit from, TempUnit to)
 
         case TempUnit::FAHRENHEIT:
             return (value_celsius * 9.0 / 5.0) + 32.0;
-    }
-
-    return value;
-}
-
-double ConvertSpeedUnit(double value, SpeedUnit from, SpeedUnit to)
-{
-    if (from == to) return value;
-
-    double value_ms = value;
-
-    switch (from) {
-        case SpeedUnit::KMPH:
-            value_ms = value / 3.6;
-            break;
-
-        case SpeedUnit::MPS:
-            break;
-
-        case SpeedUnit::KT:
-            value_ms = value * MPS_PER_KT;
-            break;
-
-        case SpeedUnit::MPH:
-            value_ms = value * MPS_PER_MPH;
-            break;
-    }
-
-    switch (to) {
-        case SpeedUnit::KMPH:
-            return value_ms * 3.6;
-
-        case SpeedUnit::MPS:
-            return value_ms;
-
-        case SpeedUnit::KT:
-            return value_ms / MPS_PER_KT;
-
-        case SpeedUnit::MPH:
-            return value_ms / MPS_PER_MPH;
     }
 
     return value;
@@ -179,6 +139,46 @@ double ConvertWindUnit(double value, WindUnit from, WindUnit to)
     }
 
     return bft_force;
+}
+
+double ConvertSpeedUnit(double value, SpeedUnit from, SpeedUnit to)
+{
+    if (from == to) return value;
+
+    double value_ms = value;
+
+    switch (from) {
+        case SpeedUnit::KMPH:
+            value_ms = value / 3.6;
+            break;
+
+        case SpeedUnit::MPS:
+            break;
+
+        case SpeedUnit::KT:
+            value_ms = value * MPS_PER_KT;
+            break;
+
+        case SpeedUnit::MPH:
+            value_ms = value * MPS_PER_MPH;
+            break;
+    }
+
+    switch (to) {
+        case SpeedUnit::KMPH:
+            return value_ms * 3.6;
+
+        case SpeedUnit::MPS:
+            return value_ms;
+
+        case SpeedUnit::KT:
+            return value_ms / MPS_PER_KT;
+
+        case SpeedUnit::MPH:
+            return value_ms / MPS_PER_MPH;
+    }
+
+    return value;
 }
 
 double ConvertDistUnit(double value, DistUnit from, DistUnit to)

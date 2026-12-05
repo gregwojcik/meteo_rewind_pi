@@ -25,14 +25,6 @@ enum class TempUnit : std::uint8_t {
     FAHRENHEIT
 };
 
-// `SpeedUnit` - supported (boat, sea current) speed units
-enum class SpeedUnit : std::uint8_t {
-    KT,
-    KMPH,
-    MPS,
-    MPH
-};
-
 // `WindUnit` - supported wind speed units
 enum class WindUnit : std::uint8_t {
     KT,
@@ -40,6 +32,14 @@ enum class WindUnit : std::uint8_t {
     MPS,
     MPH,
     BFT
+};
+
+// `SpeedUnit` - supported (boat, sea current) speed units
+enum class SpeedUnit : std::uint8_t {
+    KT,
+    KMPH,
+    MPS,
+    MPH
 };
 
 // `DistUnit` - supported horizontal distance units
@@ -81,8 +81,8 @@ enum class PressUnit : std::uint8_t {
 /* **************************************** */
 
 double ConvertTempUnit(double value, TempUnit from, TempUnit to);
-double ConvertSpeedUnit(double value, SpeedUnit from, SpeedUnit to);
 double ConvertWindUnit(double value, WindUnit from, WindUnit to);
+double ConvertSpeedUnit(double value, SpeedUnit from, SpeedUnit to);
 double ConvertDistUnit(double value, DistUnit from, DistUnit to);
 double ConvertHeightUnit(double value, HeightUnit from, HeightUnit to);
 double ConvertRainUnit(double value, RainUnit from, RainUnit to);
@@ -102,8 +102,8 @@ struct UnitDef {
 };
 
 extern const UnitDef<TempUnit> TEMP_UNITS[2];
-extern const UnitDef<SpeedUnit> SPEED_UNITS[4];
 extern const UnitDef<WindUnit> WIND_UNITS[5];
+extern const UnitDef<SpeedUnit> SPEED_UNITS[4];
 extern const UnitDef<DistUnit> DIST_UNITS[4];
 extern const UnitDef<HeightUnit> HEIGHT_UNITS[2];
 extern const UnitDef<RainUnit> RAIN_UNITS[2];

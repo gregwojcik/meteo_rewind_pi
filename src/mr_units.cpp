@@ -1,3 +1,6 @@
+#include <cmath>
+#include <limits>
+
 #include "mr_units.h"
 
 namespace {
@@ -12,6 +15,8 @@ constexpr double CM_PER_IN = 2.54;
 constexpr double HPA_PER_INHG = 33.86389;
 constexpr double HPA_PER_MMHG = 1.333224;
 
+constexpr int BFT_LIMITS_KT[] = {1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64};
+
 } // namespace
 
 const UnitDef<TempUnit> TEMP_UNITS[] = {
@@ -23,6 +28,13 @@ const UnitDef<SpeedUnit> SPEED_UNITS[] = {
     {SpeedUnit::KMPH, "kilometer_per_hour", wxT("km/h")},
     {SpeedUnit::MPS, "meter_per_second", wxT("m/s")},
     {SpeedUnit::MPH, "mile_per_hour", wxT("mph")}};
+
+const UnitDef<WindUnit> WIND_UNITS[] = {
+    {WindUnit::KT, "knot", wxT("kt")},
+    {WindUnit::KMPH, "kilometer_per_hour", wxT("km/h")},
+    {WindUnit::MPS, "meter_per_second", wxT("m/s")},
+    {WindUnit::MPH, "mile_per_hour", wxT("mph")},
+    {WindUnit::BFT, "beaufort", wxT("Bft")}};
 
 const UnitDef<DistUnit> DIST_UNITS[] = {
     {DistUnit::NM, "nautical_mile", wxT("NM")},
@@ -111,6 +123,62 @@ double ConvertSpeedUnit(double value, SpeedUnit from, SpeedUnit to)
     }
 
     return value;
+}
+
+double ConvertWindUnit(double value, WindUnit from, WindUnit to)
+{
+    if (from == to) return value;
+
+    double value_kt = value;
+
+    switch (from) {
+        case WindUnit::KT:
+            break;
+
+        case WindUnit::KMPH:
+            value_kt = ConvertSpeedUnit(value, SpeedUnit::KMPH, SpeedUnit::KT);
+            break;
+
+        case WindUnit::MPS:
+            value_kt = ConvertSpeedUnit(value, SpeedUnit::MPS, SpeedUnit::KT);
+            break;
+
+        case WindUnit::MPH:
+            value_kt = ConvertSpeedUnit(value, SpeedUnit::MPH, SpeedUnit::KT);
+            break;
+
+        // no conversion from bft; a force is a range of speeds, so the value would be made up
+        case WindUnit::BFT:
+            return std::numeric_limits<double>::quiet_NaN();
+    }
+
+    switch (to) {
+        case WindUnit::KT:
+            return value_kt;
+
+        case WindUnit::KMPH:
+            return ConvertSpeedUnit(value_kt, SpeedUnit::KT, SpeedUnit::KMPH);
+
+        case WindUnit::MPS:
+            return ConvertSpeedUnit(value_kt, SpeedUnit::KT, SpeedUnit::MPS);
+
+        case WindUnit::MPH:
+            return ConvertSpeedUnit(value_kt, SpeedUnit::KT, SpeedUnit::MPH);
+
+        case WindUnit::BFT:
+            break;
+    }
+
+    // round to whole kt for bft conversion (limits are whole numbers so rounding chooses closest step)
+    const double val_rnd = std::round(value_kt);
+
+    int bft_force = 0;
+    for (const int limit : BFT_LIMITS_KT) {
+        if (val_rnd < limit) break;
+        bft_force++;
+    }
+
+    return bft_force;
 }
 
 double ConvertDistUnit(double value, DistUnit from, DistUnit to)

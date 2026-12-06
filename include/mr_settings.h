@@ -57,6 +57,9 @@ public:
     TempUnit GetTempUnit() const { return m_temp_unit; }
     void SetTempUnit(TempUnit unit) { m_temp_unit = unit; }
 
+    WindUnit GetWindUnit() const { return m_wind_unit; }
+    void SetWindUnit(WindUnit unit) { m_wind_unit = unit; }
+
     SpeedUnit GetSpeedUnit() const { return m_speed_unit; }
     void SetSpeedUnit(SpeedUnit unit) { m_speed_unit = unit; }
 
@@ -85,6 +88,7 @@ private:
 
     // Units; defaults to "Nautical" preset
     TempUnit   m_temp_unit   = TempUnit::CELSIUS;
+    WindUnit   m_wind_unit   = WindUnit::KT;
     SpeedUnit  m_speed_unit  = SpeedUnit::KT;
     DistUnit   m_dist_unit   = DistUnit::NM;
     HeightUnit m_height_unit = HeightUnit::M;

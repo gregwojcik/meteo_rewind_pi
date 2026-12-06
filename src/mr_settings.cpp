@@ -14,7 +14,7 @@
 
 namespace {
 
-constexpr int SETTINGS_VERSION = 7;
+constexpr int SETTINGS_VERSION = 8;
 
 /* Returns string value from JSON object; missing or invalid values return empty string. */
 std::string GetStringValue(const nlohmann::json& object, const char* key)
@@ -41,6 +41,7 @@ bool MrSettings::SaveSettings(const wxString& plugin_dir) const
     settings["version"] = SETTINGS_VERSION;
     settings["units"] = {
         {"temperature", GetUnitIdForUnit(m_temp_unit, TEMP_UNITS)},
+        {"wind", GetUnitIdForUnit(m_wind_unit, WIND_UNITS)},
         {"speed", GetUnitIdForUnit(m_speed_unit, SPEED_UNITS)},
         {"distance", GetUnitIdForUnit(m_dist_unit, DIST_UNITS)},
         {"height", GetUnitIdForUnit(m_height_unit, HEIGHT_UNITS)},
@@ -134,6 +135,8 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
 
         loaded.SetTempUnit(
             GetUnitForUnitId(GetStringValue(units, "temperature"), loaded.GetTempUnit(), TEMP_UNITS));
+        loaded.SetWindUnit(
+            GetUnitForUnitId(GetStringValue(units, "wind"), loaded.GetWindUnit(), WIND_UNITS));
         loaded.SetSpeedUnit(
             GetUnitForUnitId(GetStringValue(units, "speed"), loaded.GetSpeedUnit(), SPEED_UNITS));
         loaded.SetDistUnit(
@@ -193,6 +196,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
             // clang-format off
         case UnitPreset::NAUTICAL:
             m_temp_unit   = TempUnit::CELSIUS;
+            m_wind_unit   = WindUnit::KT;
             m_speed_unit  = SpeedUnit::KT;
             m_dist_unit   = DistUnit::NM;
             m_height_unit = HeightUnit::M;
@@ -203,6 +207,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
 
         case UnitPreset::METRIC:
             m_temp_unit   = TempUnit::CELSIUS;
+            m_wind_unit   = WindUnit::KMPH;
             m_speed_unit  = SpeedUnit::KMPH;
             m_dist_unit   = DistUnit::KM;
             m_height_unit = HeightUnit::M;
@@ -213,6 +218,7 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
 
         case UnitPreset::IMPERIAL:
             m_temp_unit   = TempUnit::FAHRENHEIT;
+            m_wind_unit   = WindUnit::MPH;
             m_speed_unit  = SpeedUnit::MPH;
             m_dist_unit   = DistUnit::MI;
             m_height_unit = HeightUnit::FT;
@@ -229,20 +235,23 @@ void MrSettings::SetUnitPreset(UnitPreset preset)
 
 UnitPreset MrSettings::GetUnitPreset() const
 {
-    // create default settings
+    // create default settings (Nautical)
     MrSettings expected;
 
     // check if current unit set is "Nautical"
+    if (m_wind_unit == WindUnit::BFT) expected.m_wind_unit = WindUnit::BFT; // allow BFT for wind
     if (IsSameUnitSet(expected)) return UnitPreset::NAUTICAL;
 
-    // check if current unit set is "Metric"; allow for (M, KM) for distance and (M, MPS) for speed
+    // check if current unit set is "Metric"
     expected.SetUnitPreset(UnitPreset::METRIC);
-    if (m_speed_unit == SpeedUnit::MPS) expected.m_speed_unit = SpeedUnit::MPS;
-    if (m_dist_unit == DistUnit::M) expected.m_dist_unit = DistUnit::M;
+    if ((m_wind_unit == WindUnit::MPS) || (m_wind_unit == WindUnit::BFT)) expected.m_wind_unit = m_wind_unit; // allow MPS, BFT for wind
+    if (m_speed_unit == SpeedUnit::MPS) expected.m_speed_unit = SpeedUnit::MPS;                               // allow MPS for speed
+    if (m_dist_unit == DistUnit::M) expected.m_dist_unit = DistUnit::M;                                       // allow M for distance
     if (IsSameUnitSet(expected)) return UnitPreset::METRIC;
 
     // check if current unit set is "Imperial"
     expected.SetUnitPreset(UnitPreset::IMPERIAL);
+    if (m_wind_unit == WindUnit::BFT) expected.m_wind_unit = WindUnit::BFT; // allow BFT for wind
     if (IsSameUnitSet(expected)) return UnitPreset::IMPERIAL;
 
     return UnitPreset::CUSTOM;
@@ -251,6 +260,7 @@ UnitPreset MrSettings::GetUnitPreset() const
 bool MrSettings::IsSameUnitSet(const MrSettings& other) const
 {
     return (m_temp_unit == other.m_temp_unit)
+        && (m_wind_unit == other.m_wind_unit)
         && (m_speed_unit == other.m_speed_unit)
         && (m_dist_unit == other.m_dist_unit)
         && (m_height_unit == other.m_height_unit)

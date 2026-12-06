@@ -426,6 +426,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         };
 
         add_choice(wxT("Temperature:"), m_choice_temp_unit);
+        add_choice(wxT("Wind:"), m_choice_wind_unit);
         add_choice(wxT("Speed:"), m_choice_speed_unit);
         add_choice(wxT("Distance:"), m_choice_dist_unit);
         add_choice(wxT("Height:"), m_choice_height_unit);
@@ -434,6 +435,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         add_choice(wxT("Pressure:"), m_choice_press_unit);
 
         BuildUnitChoices(m_choice_temp_unit, TEMP_UNITS);
+        BuildUnitChoices(m_choice_wind_unit, WIND_UNITS);
         BuildUnitChoices(m_choice_speed_unit, SPEED_UNITS);
         BuildUnitChoices(m_choice_dist_unit, DIST_UNITS);
         BuildUnitChoices(m_choice_height_unit, HEIGHT_UNITS);
@@ -585,6 +587,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     m_choice_unit_preset->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitPresetChanged, this);
     m_choice_temp_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
+    m_choice_wind_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_choice_speed_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_choice_dist_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_choice_height_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
@@ -1069,6 +1072,9 @@ void MrControlDialog::OnUnitChanged(wxCommandEvent& event)
     // update settings based on which control triggered the event
     if (source == m_choice_temp_unit) {
         settings.SetTempUnit(static_cast<TempUnit>(m_choice_temp_unit->GetSelection()));
+    }
+    else if (source == m_choice_wind_unit) {
+        settings.SetWindUnit(static_cast<WindUnit>(m_choice_wind_unit->GetSelection()));
     }
     else if (source == m_choice_speed_unit) {
         settings.SetSpeedUnit(static_cast<SpeedUnit>(m_choice_speed_unit->GetSelection()));
@@ -1663,6 +1669,7 @@ void MrControlDialog::UpdateSettingsSelection()
     /* Units */
     m_choice_unit_preset->SetSelection(static_cast<int>(m_settings.GetUnitPreset()));
     m_choice_temp_unit->SetSelection(static_cast<int>(m_settings.GetTempUnit()));
+    m_choice_wind_unit->SetSelection(static_cast<int>(m_settings.GetWindUnit()));
     m_choice_speed_unit->SetSelection(static_cast<int>(m_settings.GetSpeedUnit()));
     m_choice_dist_unit->SetSelection(static_cast<int>(m_settings.GetDistUnit()));
     m_choice_height_unit->SetSelection(static_cast<int>(m_settings.GetHeightUnit()));

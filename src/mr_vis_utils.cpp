@@ -411,6 +411,8 @@ double ConvertScalarValue(ScalarParam param, double value, const MrSettings& set
 
         case ScalarParam::WIND_SPEED:
         case ScalarParam::WIND_GUSTS:
+            return ConvertWindUnit(value, WindUnit::KT, settings.GetWindUnit());
+
         case ScalarParam::OCEAN_CURRENT_VELOCITY:
             return ConvertSpeedUnit(value, SpeedUnit::KT, settings.GetSpeedUnit());
 
@@ -438,6 +440,8 @@ double ConvertVectorValue(VectorParam param, double value, const MrSettings& set
 {
     switch (param) {
         case VectorParam::WIND:
+            return ConvertWindUnit(value, WindUnit::KT, settings.GetWindUnit());
+
         case VectorParam::OCEAN_CURRENT:
             return ConvertSpeedUnit(value, SpeedUnit::KT, settings.GetSpeedUnit());
 
@@ -478,6 +482,8 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
 
         case ScalarParam::WIND_SPEED:
         case ScalarParam::WIND_GUSTS:
+            return GetUnitLabel(settings.GetWindUnit(), WIND_UNITS);
+
         case ScalarParam::OCEAN_CURRENT_VELOCITY:
             return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
 
@@ -513,6 +519,8 @@ wxString GetVectorUnitLabel(VectorParam param, const MrSettings& settings)
 {
     switch (param) {
         case VectorParam::WIND:
+            return GetUnitLabel(settings.GetWindUnit(), WIND_UNITS);
+
         case VectorParam::OCEAN_CURRENT:
             return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
 

@@ -126,6 +126,7 @@ private:
     // Page 4 - Settings
     wxChoice*   m_choice_unit_preset       = nullptr;
     wxChoice*   m_choice_temp_unit         = nullptr;
+    wxChoice*   m_choice_wind_unit         = nullptr;
     wxChoice*   m_choice_speed_unit        = nullptr;
     wxChoice*   m_choice_dist_unit         = nullptr;
     wxChoice*   m_choice_height_unit       = nullptr;

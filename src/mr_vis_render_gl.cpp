@@ -240,6 +240,8 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
             glLineWidth(static_cast<GLfloat>(VIS_LINE_UNDERLAY_WIDTH));
             glPointSize(static_cast<GLfloat>(VIS_LINE_UNDERLAY_WIDTH));
 
+            glShadeModel(GL_FLAT); // keep sharp edges for underlay
+
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
@@ -250,6 +252,8 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
                     draw_range(range, GL_POINTS, scalar_idx, false);
                 }
             }
+
+            glShadeModel(GL_SMOOTH); // restore smooth for gradient
         };
 
         const auto draw_gradient = [&]() {

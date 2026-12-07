@@ -159,8 +159,6 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
         };
 
         const auto draw_underlay = [&]() {
-            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), VIS_LINE_UNDERLAY_WIDTH));
-
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
@@ -171,6 +169,9 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
                         const wxPoint p0 = get_offset_pt(vis.points[i], scalar_idx);
                         const wxPoint p1 = get_offset_pt(vis.points[i + 1], scalar_idx);
 
+                        const auto col = GetDayNightColor(vis.points[i + 1].is_day);
+
+                        dc.SetPen(CreateVisPen(SetWxColour(col), VIS_LINE_UNDERLAY_WIDTH));
                         dc.DrawLine(p0, p1);
                     }
                 }

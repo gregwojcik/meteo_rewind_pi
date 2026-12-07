@@ -201,17 +201,15 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
 
-        // draw prepared range; use stored colors for the gradient
-        const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool use_colors) {
+        // draw prepared range; use stored scalar colors for the gradient, day/night colors for the underlay
+        const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool is_gradient) {
             glBegin(primitive);
 
             for (size_t i = range.first_idx; i <= range.last_idx; i++) {
                 const auto& pt = vis.points[i];
 
-                if (use_colors) {
-                    const auto& col = pt.scalar_colors[scalar_idx];
-                    SetGLColor(col);
-                }
+                const VisColor col = (is_gradient) ? pt.scalar_colors[scalar_idx] : GetDayNightColor(pt.is_day);
+                SetGLColor(col);
 
                 const GLfloat offset = (scalar_idx == 0) ? scalar_offset : -scalar_offset;
                 glVertex2f(pt.x + (pt.normal_x * offset), pt.y + (pt.normal_y * offset));
@@ -241,7 +239,6 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         const auto draw_underlay = [&]() {
             glLineWidth(static_cast<GLfloat>(VIS_LINE_UNDERLAY_WIDTH));
             glPointSize(static_cast<GLfloat>(VIS_LINE_UNDERLAY_WIDTH));
-            SetGLColor(COLOR_WHITE);
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;

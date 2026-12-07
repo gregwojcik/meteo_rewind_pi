@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <ctime>
 #include <limits>
 #include <vector>
 
@@ -312,6 +314,47 @@ void PrepareSymbolData(const Track& track, const Weather& weather, const VisPara
         if (!data) continue;
 
         MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, data->is_day, sample.symbol_icon_idx);
+    }
+}
+
+/* Prepares day/night state for rendering.
+
+    Takes:
+    - `const Track& track`
+    - `const Weather& weather`
+
+    Updates:
+    - `is_day` for each track point
+*/
+void PrepareDayNightData(const Track& track, const Weather& weather, VisData& out_vis_data)
+{
+    const auto& samples = track.sampled_points;
+
+    // get is_day of a sample; -1 when the sample has no weather
+    const auto get_is_day = [&](const Point& pt) -> std::int8_t {
+        const WeatherData* data = weather.Find(pt);
+        return (data) ? static_cast<std::int8_t>(data->is_day) : std::int8_t{-1};
+    };
+
+    // iterate over consecutive sample pairs of one segment; split points between them at the time midpoint
+    // (first and last segment points are always sampled, so every point is covered)
+    for (size_t sample_pos = 0; sample_pos + 1 < samples.size(); sample_pos++) {
+        const auto& idx_a = samples[sample_pos];
+        const auto& idx_b = samples[sample_pos + 1];
+        if (idx_a.segment_idx != idx_b.segment_idx) continue;
+
+        const auto& pts = track.segments[idx_a.segment_idx].points;
+        auto& vis_pts = out_vis_data.segments[idx_a.segment_idx].points;
+
+        const auto& pt_a = pts[idx_a.point_idx];
+        const auto& pt_b = pts[idx_b.point_idx];
+        const std::int8_t is_day_a = get_is_day(pt_a);
+        const std::int8_t is_day_b = get_is_day(pt_b);
+        const std::time_t mid_time = pt_a.timestamp + ((pt_b.timestamp - pt_a.timestamp) / 2);
+
+        for (size_t i = idx_a.point_idx; i <= idx_b.point_idx; i++) {
+            vis_pts[i].is_day = (pts[i].timestamp < mid_time) ? is_day_a : is_day_b;
+        }
     }
 }
 

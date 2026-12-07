@@ -395,6 +395,9 @@ struct VisPoint {
 
     // scalar data; updated on scalar param selection or weather change
     std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+
+    // day/night data (0/1, -1 missing); updated on weather change
+    std::int8_t is_day = -1;
 };
 
 // `VisSample` - vector and symbol data for a single sampled point; follows `Track::sampled_points`

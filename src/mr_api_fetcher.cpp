@@ -560,7 +560,7 @@ std::string MrApiFetcher::BuildApiUrl(ApiEndpoint api_endpoint, double lat, doub
                 "?latitude=%.6f&longitude=%.6f"
                 "&start_hour=%s&end_hour=%s"
                 "&hourly=wind_speed_10m,rain,snowfall,temperature_2m,weather_code,"
-                "pressure_msl,cloud_cover,wind_direction_10m,wind_gusts_10m,is_day"
+                "pressure_msl,cloud_cover,wind_direction_10m,wind_gusts_10m"
                 "&temperature_unit=celsius"
                 "&wind_speed_unit=kn"
                 "&precipitation_unit=mm"
@@ -613,7 +613,6 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                 auto wind_directions = GetParsedVectorDouble(hourly, "wind_direction_10m");
                 auto wind_gusts      = GetParsedVectorDouble(hourly, "wind_gusts_10m");
                 auto weather_codes   = GetParsedVectorInt(hourly, "weather_code");
-                auto is_days         = GetParsedVectorInt(hourly, "is_day");
                 // clang-format on
 
                 const size_t count = temperatures.size();
@@ -625,8 +624,7 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                     || (wind_speeds.size() != count)
                     || (wind_directions.size() != count)
                     || (wind_gusts.size() != count)
-                    || (weather_codes.size() != count)
-                    || (is_days.size() != count)) {
+                    || (weather_codes.size() != count)) {
                     return false;
                 }
 
@@ -645,7 +643,6 @@ bool MrApiFetcher::ParseApiResponse(ApiEndpoint api_endpoint, const std::string&
                     wd.wind_direction_10m = wind_directions[i];
                     wd.wind_gusts_10m     = wind_gusts[i];
                     wd.weather_code       = weather_codes[i];
-                    wd.is_day             = is_days[i];
                     // clang-format on
                 }
 
@@ -746,7 +743,6 @@ WeatherData MrApiFetcher::InterpolateWeatherData(const std::vector<WeatherData>&
 
     // discrete parameters — nearest neighbor
     out_data.weather_code = InterpolateNearest(a.weather_code, b.weather_code, fraction);
-    out_data.is_day       = InterpolateNearest(a.is_day,       b.is_day,       fraction);
 
     // vector parameters — U/V decomposition for pairs (value, direction)
     auto [wind_speed, wind_dir] = InterpolateVector(a.wind_speed_10m, a.wind_direction_10m, b.wind_speed_10m, b.wind_direction_10m, fraction);
@@ -786,7 +782,6 @@ void MrApiFetcher::MergeApiWeatherData(ApiEndpoint api_endpoint, const WeatherDa
             out_data.rain               = in_data.rain;
             out_data.snowfall           = in_data.snowfall;
             out_data.weather_code       = in_data.weather_code;
-            out_data.is_day             = in_data.is_day;
             out_data.wind_speed_10m     = in_data.wind_speed_10m;
             out_data.wind_direction_10m = in_data.wind_direction_10m;
             out_data.wind_gusts_10m     = in_data.wind_gusts_10m;

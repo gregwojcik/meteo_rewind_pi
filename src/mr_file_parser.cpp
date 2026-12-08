@@ -65,8 +65,7 @@ static constexpr WeatherDoubleField WEATHER_DOUBLE_FIELDS[] = {
 };
 
 static constexpr WeatherIntField WEATHER_INT_FIELDS[] = {
-    { "weather_code", "WMO", &WeatherData::weather_code },
-    { "is_day",       "0/1", &WeatherData::is_day }
+    { "weather_code", "WMO", &WeatherData::weather_code }
 };
 // clang-format on
 

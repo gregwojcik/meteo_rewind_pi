@@ -78,7 +78,6 @@ struct WeatherData {
 
     // Historical - weather code
     int    weather_code            = -1;                                        // WMO code
-    int    is_day                  = -1;                                        // 0/1 flag
 
     // Historical - wind
     double wind_speed_10m          = std::numeric_limits<double>::quiet_NaN();  // kt

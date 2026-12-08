@@ -136,6 +136,7 @@ private:
     wxChoice*   m_choice_manual_utc_offset = nullptr;
     wxCheckBox* m_chk_auto_utc_offset      = nullptr;
     wxCheckBox* m_chk_open_vis_after_fetch = nullptr;
+    wxCheckBox* m_chk_draw_day_night       = nullptr;
     wxButton*   m_btn_info                 = nullptr;
 
     // clang-format on
@@ -202,6 +203,7 @@ private:
     void OnUnitChanged(wxCommandEvent& event);
     void OnUnitPresetChanged(wxCommandEvent& event);
     void OnOpenVisAfterFetchChanged(wxCommandEvent& event);
+    void OnDrawDayNightChanged(wxCommandEvent& event);
     void OnManualUtcOffsetChanged(wxCommandEvent& event);
     void OnAutoUtcOffsetToggle(wxCommandEvent& event);
 

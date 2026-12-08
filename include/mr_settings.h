@@ -26,6 +26,9 @@ public:
     bool GetOpenVisAfterFetch() const { return m_open_vis_after_fetch; }
     void SetOpenVisAfterFetch(bool state) { m_open_vis_after_fetch = state; }
 
+    bool GetDrawDayNight() const { return m_draw_day_night; }
+    void SetDrawDayNight(bool state) { m_draw_day_night = state; }
+
     /* **************************************** */
     /*               Time Display               */
     /* **************************************** */
@@ -98,6 +101,7 @@ private:
 
     // Behavior
     bool m_open_vis_after_fetch = false;
+    bool m_draw_day_night = false;
 
     // Time
     int  m_manual_utc_offset = 0;

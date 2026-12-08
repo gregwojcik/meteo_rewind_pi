@@ -488,6 +488,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         m_chk_open_vis_after_fetch = new wxCheckBox(settings_page, wxID_ANY, wxT("Open \"Visualization\" page after weather download."));
 
         behavior_sizer->Add(m_chk_open_vis_after_fetch, 0, wxALL, 6);
+
+        m_chk_draw_day_night = new wxCheckBox(settings_page, wxID_ANY, wxT("Draw day/night underlay"));
+
+        behavior_sizer->Add(m_chk_draw_day_night, 0, wxALL, 6);
     }
 
     settings_sizer->Add(behavior_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
@@ -595,6 +599,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_choice_snow_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_choice_press_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_chk_open_vis_after_fetch->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnOpenVisAfterFetchChanged, this);
+    m_chk_draw_day_night->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnDrawDayNightChanged, this);
     m_choice_manual_utc_offset->Bind(wxEVT_CHOICE, &MrControlDialog::OnManualUtcOffsetChanged, this);
     m_chk_auto_utc_offset->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnAutoUtcOffsetToggle, this);
 
@@ -1124,6 +1129,14 @@ void MrControlDialog::OnOpenVisAfterFetchChanged(wxCommandEvent& /*event*/)
 {
     MrSettings settings = m_settings;
     settings.SetOpenVisAfterFetch(m_chk_open_vis_after_fetch->GetValue());
+
+    m_plugin->SetSettings(settings);
+}
+
+void MrControlDialog::OnDrawDayNightChanged(wxCommandEvent& /*event*/)
+{
+    MrSettings settings = m_settings;
+    settings.SetDrawDayNight(m_chk_draw_day_night->GetValue());
 
     m_plugin->SetSettings(settings);
 }
@@ -1690,6 +1703,7 @@ void MrControlDialog::UpdateSettingsSelection()
 
     /* Behavior */
     m_chk_open_vis_after_fetch->SetValue(m_settings.GetOpenVisAfterFetch());
+    m_chk_draw_day_night->SetValue(m_settings.GetDrawDayNight());
 }
 
 /* Updates controls that display time. */

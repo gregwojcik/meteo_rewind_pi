@@ -55,7 +55,7 @@ constexpr VisColor COLOR_RED = {255, 0, 0, 255};
 
 VisColor GetScalarColor(ScalarParam param, double value);
 
-VisColor GetDayNightColor(std::int8_t is_day);
+VisColor GetDayNightColor(bool is_day);
 
 wxColour SetWxColour(const VisColor& color);
 void SetGLColor(const VisColor& color);

@@ -278,9 +278,9 @@ VisColor GetScalarColor(ScalarParam param, double value)
     return InterpolateGradient(gradient, steps, value);
 }
 
-VisColor GetDayNightColor(std::int8_t is_day)
+VisColor GetDayNightColor(bool is_day)
 {
-    return (is_day == 0) ? COLOR_BLACK : COLOR_WHITE;
+    return (is_day) ? COLOR_WHITE : COLOR_BLACK;
 }
 
 wxColour SetWxColour(const VisColor& color)

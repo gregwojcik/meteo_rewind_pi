@@ -81,7 +81,6 @@ void MrVisEngine::InvalidateWeather()
     m_is_scalar_valid = false;
     m_is_vector_valid = false;
     m_is_symbol_valid = false;
-    m_is_day_night_valid = false;
     m_is_selection_valid = false;
 }
 
@@ -151,7 +150,7 @@ void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const W
     }
 
     if (!m_is_day_night_valid) {
-        PrepareDayNightData(track, weather, m_vis_data);
+        PrepareDayNightData(track, m_vis_data);
         m_is_day_night_valid = true;
     }
 

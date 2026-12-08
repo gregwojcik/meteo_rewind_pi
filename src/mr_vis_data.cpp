@@ -312,7 +312,7 @@ void PrepareSymbolData(const Track& track, const Weather& weather, const VisPara
         const WeatherData* data = weather.Find(pt);
         if (!data) continue;
 
-        MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, data->is_day, sample.symbol_icon_idx);
+        MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, IsDaytime(pt.lat, pt.lon, pt.timestamp), sample.symbol_icon_idx);
     }
 }
 

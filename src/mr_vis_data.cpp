@@ -9,6 +9,7 @@
 #include "ocpn_plugin.h"
 
 #include "mr_img_engine.h"
+#include "mr_noaa_solar.h"
 #include "mr_utils.h"
 #include "mr_vis_data.h"
 #include "mr_vis_utils.h"
@@ -311,7 +312,31 @@ void PrepareSymbolData(const Track& track, const Weather& weather, const VisPara
         const WeatherData* data = weather.Find(pt);
         if (!data) continue;
 
-        MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, data->is_day, sample.symbol_icon_idx);
+        MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, IsDaytime(pt.lat, pt.lon, pt.timestamp), sample.symbol_icon_idx);
+    }
+}
+
+/* Prepares day/night state for rendering by calculating solar position for each track point.
+
+    Takes:
+    - `const Track& track`
+
+    Updates:
+    - `is_day` for each track point
+*/
+void PrepareDayNightData(const Track& track, VisData& out_vis_data)
+{
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+
+        // get track points and vis points references for current segment
+        const auto& pts = track.segments[segment_idx].points;
+        auto& vis_pts = out_vis_data.segments[segment_idx].points;
+
+        // calculate day/night for each track point; save to vis point
+        for (size_t i = 0; i < pts.size(); i++) {
+            const auto& pt = pts[i];
+            vis_pts[i].is_day = IsDaytime(pt.lat, pt.lon, pt.timestamp);
+        }
     }
 }
 

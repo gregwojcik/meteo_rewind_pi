@@ -18,6 +18,7 @@
 #include "ocpn_plugin.h"
 
 #include "mr_globals.h"
+#include "mr_settings.h"
 #include "mr_utils.h"
 #include "mr_vis_engine.h"
 #include "mr_vis_utils.h"
@@ -131,6 +132,8 @@ void MrVisEngine::DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_wid
 
 void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset) const
 {
+    const bool settings_draw_day_night = m_settings.GetDrawDayNight();
+
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
 
@@ -159,8 +162,6 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
         };
 
         const auto draw_underlay = [&]() {
-            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), VIS_LINE_UNDERLAY_WIDTH));
-
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
@@ -171,6 +172,11 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
                         const wxPoint p0 = get_offset_pt(vis.points[i], scalar_idx);
                         const wxPoint p1 = get_offset_pt(vis.points[i + 1], scalar_idx);
 
+                        const auto col = (settings_draw_day_night)
+                                           ? GetDayNightColor(vis.points[i + 1].is_day)
+                                           : COLOR_WHITE;
+
+                        dc.SetPen(CreateVisPen(SetWxColour(col), VIS_LINE_UNDERLAY_WIDTH));
                         dc.DrawLine(p0, p1);
                     }
                 }

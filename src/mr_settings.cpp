@@ -14,7 +14,7 @@
 
 namespace {
 
-constexpr int SETTINGS_VERSION = 8;
+constexpr int SETTINGS_VERSION = 9;
 
 /* Returns string value from JSON object; missing or invalid values return empty string. */
 std::string GetStringValue(const nlohmann::json& object, const char* key)
@@ -48,11 +48,12 @@ bool MrSettings::SaveSettings(const wxString& plugin_dir) const
         {"rain", GetUnitIdForUnit(m_rain_unit, RAIN_UNITS)},
         {"snowfall", GetUnitIdForUnit(m_snow_unit, SNOW_UNITS)},
         {"pressure", GetUnitIdForUnit(m_press_unit, PRESS_UNITS)}};
-    settings["behavior"] = {
-        {"open_vis_after_fetch", m_open_vis_after_fetch}};
     settings["display"] = {
         {"manual_utc_offset", m_manual_utc_offset},
         {"use_auto_utc_offset", m_use_auto_utc_offset}};
+    settings["behavior"] = {
+        {"open_vis_after_fetch", m_open_vis_after_fetch},
+        {"draw_day_night", m_draw_day_night}};
 
     // get filepath and format contents
     const wxString filepath = GetSettingsPath(plugin_dir);
@@ -151,17 +152,6 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
             GetUnitForUnitId(GetStringValue(units, "pressure"), loaded.GetPressUnit(), PRESS_UNITS));
     }
 
-    /** Behavior */
-    const auto behavior_it = settings.find("behavior");
-    if ((behavior_it != settings.end()) && (behavior_it->is_object())) {
-
-        const auto open_vis_it = behavior_it->find("open_vis_after_fetch");
-
-        if ((open_vis_it != behavior_it->end()) && (open_vis_it->is_boolean())) {
-            loaded.SetOpenVisAfterFetch(open_vis_it->get<bool>());
-        }
-    }
-
     /* Display */
     const auto display_it = settings.find("display");
     if ((display_it != settings.end()) && (display_it->is_object())) {
@@ -182,6 +172,23 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
 
         if ((use_auto_offset_it != display_it->end()) && (use_auto_offset_it->is_boolean())) {
             loaded.SetUseAutoUtcOffset(use_auto_offset_it->get<bool>());
+        }
+    }
+
+    /** Behavior */
+    const auto behavior_it = settings.find("behavior");
+    if ((behavior_it != settings.end()) && (behavior_it->is_object())) {
+
+        const auto open_vis_it = behavior_it->find("open_vis_after_fetch");
+
+        if ((open_vis_it != behavior_it->end()) && (open_vis_it->is_boolean())) {
+            loaded.SetOpenVisAfterFetch(open_vis_it->get<bool>());
+        }
+
+        const auto day_night_it = behavior_it->find("draw_day_night");
+
+        if ((day_night_it != behavior_it->end()) && (day_night_it->is_boolean())) {
+            loaded.SetDrawDayNight(day_night_it->get<bool>());
         }
     }
 
@@ -274,6 +281,7 @@ bool MrSettings::operator==(const MrSettings& other) const
     // Add future non-unit settings here so this remains a full-state comparison.
     return IsSameUnitSet(other)
         && (m_open_vis_after_fetch == other.m_open_vis_after_fetch)
+        && (m_draw_day_night == other.m_draw_day_night)
         && (m_manual_utc_offset == other.m_manual_utc_offset)
         && (m_auto_utc_offset == other.m_auto_utc_offset)
         && (m_use_auto_utc_offset == other.m_use_auto_utc_offset);

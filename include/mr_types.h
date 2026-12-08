@@ -78,7 +78,6 @@ struct WeatherData {
 
     // Historical - weather code
     int    weather_code            = -1;                                        // WMO code
-    int    is_day                  = -1;                                        // 0/1 flag
 
     // Historical - wind
     double wind_speed_10m          = std::numeric_limits<double>::quiet_NaN();  // kt
@@ -395,6 +394,9 @@ struct VisPoint {
 
     // scalar data; updated on scalar param selection or weather change
     std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
+
+    // day/night data; updated on track change
+    bool is_day = true;
 };
 
 // `VisSample` - vector and symbol data for a single sampled point; follows `Track::sampled_points`

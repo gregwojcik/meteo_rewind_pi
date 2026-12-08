@@ -13,6 +13,7 @@
 #include "ocpn_plugin.h"
 
 #include "mr_globals.h"
+#include "mr_settings.h"
 #include "mr_utils.h"
 #include "mr_vis_engine.h"
 #include "mr_vis_utils.h"
@@ -198,20 +199,25 @@ void MrVisEngine::DrawTrackMarkersGL(const Track& track, float track_width) cons
 
 void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset) const
 {
+    const bool settings_draw_day_night = m_settings.GetDrawDayNight();
+
     /* Track segments */
     for (const auto& vis : m_vis_data.segments) {
 
-        // draw prepared range; use stored colors for the gradient
-        const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool use_colors) {
+        // draw prepared range; use stored scalar colors for the gradient, day/night colors (if enabled) or white for the underlay
+        const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool is_gradient) {
             glBegin(primitive);
 
             for (size_t i = range.first_idx; i <= range.last_idx; i++) {
                 const auto& pt = vis.points[i];
 
-                if (use_colors) {
-                    const auto& col = pt.scalar_colors[scalar_idx];
-                    SetGLColor(col);
-                }
+                const VisColor underlay_col = (settings_draw_day_night)
+                                                ? GetDayNightColor(pt.is_day)
+                                                : COLOR_WHITE;
+                const VisColor col = (is_gradient)
+                                       ? pt.scalar_colors[scalar_idx]
+                                       : underlay_col;
+                SetGLColor(col);
 
                 const GLfloat offset = (scalar_idx == 0) ? scalar_offset : -scalar_offset;
                 glVertex2f(pt.x + (pt.normal_x * offset), pt.y + (pt.normal_y * offset));
@@ -241,7 +247,8 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         const auto draw_underlay = [&]() {
             glLineWidth(static_cast<GLfloat>(VIS_LINE_UNDERLAY_WIDTH));
             glPointSize(static_cast<GLfloat>(VIS_LINE_UNDERLAY_WIDTH));
-            SetGLColor(COLOR_WHITE);
+
+            glShadeModel(GL_FLAT); // keep sharp edges for underlay
 
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
@@ -253,6 +260,8 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
                     draw_range(range, GL_POINTS, scalar_idx, false);
                 }
             }
+
+            glShadeModel(GL_SMOOTH); // restore smooth for gradient
         };
 
         const auto draw_gradient = [&]() {

@@ -100,6 +100,7 @@ private:
     bool m_is_scalar_valid = false;    // scalar params, weather
     bool m_is_vector_valid = false;    // vector param, weather
     bool m_is_symbol_valid = false;    // weather code, weather
+    bool m_is_day_night_valid = false; // track only
     bool m_is_viewport_valid = false;  // viewport, need for normals
     bool m_is_selection_valid = false; // vector, symbol, projection, object scale, zoom end
 

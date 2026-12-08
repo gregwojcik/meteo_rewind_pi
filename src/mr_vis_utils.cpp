@@ -278,6 +278,11 @@ VisColor GetScalarColor(ScalarParam param, double value)
     return InterpolateGradient(gradient, steps, value);
 }
 
+VisColor GetDayNightColor(bool is_day)
+{
+    return (is_day) ? COLOR_WHITE : COLOR_BLACK;
+}
+
 wxColour SetWxColour(const VisColor& color)
 {
     return {color.r, color.g, color.b, color.a};

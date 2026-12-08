@@ -146,6 +146,7 @@ set(SRCS
 	src/meteo_rewind_pi.cpp
 	src/mr_utils.cpp
 	src/mr_units.cpp
+	src/mr_noaa_solar.cpp
 	src/mr_settings.cpp
 	src/mr_file_parser.cpp
 	src/mr_model.cpp
@@ -165,6 +166,7 @@ set(HDRS
 	include/meteo_rewind_pi.h
 	include/mr_utils.h
 	include/mr_units.h
+	include/mr_noaa_solar.h
 	include/mr_settings.h
 	include/mr_globals.h
 	include/mr_types.h

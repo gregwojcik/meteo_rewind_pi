@@ -287,40 +287,41 @@ bool MrImgEngine::TryGetVectorIconIndex(VectorParam param, double value, int& ou
 }
 
 /* Maps Open-Meteo weather code and daylight state to a weather icon index. */
-bool MrImgEngine::TryGetWeatherCodeIconIndex(int weather_code, int is_day, int& out_idx)
+bool MrImgEngine::TryGetWeatherCodeIconIndex(int weather_code, bool is_day, int& out_idx)
 {
     out_idx = -1;
-    if ((is_day != 0) && (is_day != 1)) return false;
+    // night variants come first in the icon table, day variants follow
+    const int day_offset = (is_day) ? 1 : 0;
 
     switch (weather_code) {
-        case 0:  out_idx = 0 + is_day; break;
-        case 1:  out_idx = 2 + is_day; break;
-        case 2:  out_idx = 4 + is_day; break;
+        case 0:  out_idx = 0 + day_offset; break;
+        case 1:  out_idx = 2 + day_offset; break;
+        case 2:  out_idx = 4 + day_offset; break;
         case 3:  out_idx = 6; break;
         case 45:
-        case 48: out_idx = 7 + is_day; break;
+        case 48: out_idx = 7 + day_offset; break;
         case 51:
         case 53:
-        case 55: out_idx = 9 + is_day; break;
+        case 55: out_idx = 9 + day_offset; break;
         case 56:
-        case 57: out_idx = 11 + is_day; break;
+        case 57: out_idx = 11 + day_offset; break;
         case 61:
         case 63:
-        case 65: out_idx = 13 + is_day; break;
+        case 65: out_idx = 13 + day_offset; break;
         case 66:
-        case 67: out_idx = 15 + is_day; break;
+        case 67: out_idx = 15 + day_offset; break;
         case 71:
         case 73:
-        case 75: out_idx = 17 + is_day; break;
+        case 75: out_idx = 17 + day_offset; break;
         case 77: out_idx = 19; break;
         case 80:
         case 81:
-        case 82: out_idx = 20 + is_day; break;
+        case 82: out_idx = 20 + day_offset; break;
         case 85:
-        case 86: out_idx = 17 + is_day; break;
-        case 95: out_idx = 22 + is_day; break;
+        case 86: out_idx = 17 + day_offset; break;
+        case 95: out_idx = 22 + day_offset; break;
         case 96:
-        case 99: out_idx = 24 + is_day; break;
+        case 99: out_idx = 24 + day_offset; break;
         default:
             return false;
     }

@@ -21,7 +21,7 @@ public:
     /*              Icon Selection              */
     /* **************************************** */
     static bool TryGetVectorIconIndex(VectorParam param, double value, int& out_idx);
-    static bool TryGetWeatherCodeIconIndex(int weather_code, int is_day, int& out_idx);
+    static bool TryGetWeatherCodeIconIndex(int weather_code, bool is_day, int& out_idx);
 
     /* **************************************** */
     /*            OpenGL Textures               */

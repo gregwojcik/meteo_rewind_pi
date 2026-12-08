@@ -489,7 +489,8 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
         behavior_sizer->Add(m_chk_open_vis_after_fetch, 0, wxALL, 6);
 
-        m_chk_draw_day_night = new wxCheckBox(settings_page, wxID_ANY, wxT("Draw day/night underlay"));
+        m_chk_draw_day_night = new wxCheckBox(settings_page, wxID_ANY, wxT("Color track underlay by day/night."));
+        m_chk_draw_day_night->SetToolTip(wxT("Colors the underlay of the track: white during the day, black at night.\nDay and night are calculated from the sun's position at each track point.\nVisible when at least one scalar parameter is selected."));
 
         behavior_sizer->Add(m_chk_draw_day_night, 0, wxALL, 6);
     }

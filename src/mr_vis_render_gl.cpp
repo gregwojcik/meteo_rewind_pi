@@ -112,7 +112,7 @@ void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather) c
     SetGLColor(COLOR_BASE);
 
     /* Track Base */
-    for (const auto& seg : m_vis_data.segments) {
+    for (const auto& seg : m_vis_track.segments) {
 
         // draw track lines (base shape)
         glBegin(GL_LINE_STRIP);
@@ -131,9 +131,9 @@ void MrVisEngine::RenderProgressGL(const Track& track, const Weather& weather) c
 
     /* Progress Points */
     glBegin(GL_POINTS);
-    for (const auto& sample : m_vis_data.samples) {
+    for (const auto& sample : m_vis_track.samples) {
         const auto& pt = sample.index.GetPoint(track);
-        const auto& vis_pt = sample.index.GetPoint(m_vis_data);
+        const auto& vis_pt = sample.index.GetPoint(m_vis_track);
         const bool has_weather = (weather.Find(pt) != nullptr);
 
         SetGLColor(has_weather ? COLOR_GREEN : COLOR_RED);
@@ -148,7 +148,7 @@ void MrVisEngine::RenderHoveredPointGL(float obj_scale) const
 {
     if (!m_hovered_point.has_value()) return;
 
-    const auto& pt = m_hovered_point.value().GetPoint(m_vis_data);
+    const auto& pt = m_hovered_point.value().GetPoint(m_vis_track);
     const GLfloat center_size = static_cast<GLfloat>(VIS_HOVER_CENTER_WIDTH * obj_scale);
     const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_HOVER_BORDER_WIDTH * 2 * obj_scale);
 
@@ -169,8 +169,8 @@ void MrVisEngine::RenderHoveredPointGL(float obj_scale) const
 void MrVisEngine::DrawTrackMarkersGL(const Track& track, float track_width) const
 {
     const auto marker_idxs = GetTrackMarkerIndices(track);
-    const auto& first_pt = marker_idxs[0].GetPoint(m_vis_data);
-    const auto& last_pt = marker_idxs[1].GetPoint(m_vis_data);
+    const auto& first_pt = marker_idxs[0].GetPoint(m_vis_track);
+    const auto& last_pt = marker_idxs[1].GetPoint(m_vis_track);
 
     const GLfloat center_size = track_width + static_cast<GLfloat>(VIS_MARKER_CENTER_WIDTH);
     const GLfloat border_size = center_size + static_cast<GLfloat>(VIS_MARKER_BORDER_WIDTH * 2);
@@ -202,7 +202,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
     const bool settings_draw_day_night = m_settings.GetDrawDayNight();
 
     /* Track segments */
-    for (const auto& vis : m_vis_data.segments) {
+    for (const auto& vis : m_vis_track.segments) {
 
         // draw prepared range; use stored scalar colors for the gradient, day/night colors (if enabled) or white for the underlay
         const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool is_gradient) {
@@ -319,13 +319,13 @@ void MrVisEngine::RenderVectorsGL(VectorParam param, const std::vector<unsigned 
     SetGLColor(COLOR_BLACK);
 
     // draw textures for each selected sample
-    for (const auto& sample : m_vis_data.samples) {
+    for (const auto& sample : m_vis_track.samples) {
         if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
         const size_t arrow_idx = static_cast<size_t>(sample.vector_icon_idx);
         if (arrow_idx >= textures.size()) continue;
 
-        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const auto& pt = sample.index.GetPoint(m_vis_track);
         const double dir = GetVectorDrawDirection(param, sample.vector_dir, rotation);
         const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, dir, 1.0, obj_scale);
 
@@ -351,10 +351,10 @@ void MrVisEngine::RenderVectorFallbackGL(VectorParam param, double track_half_wi
     SetGLColor(COLOR_BLACK);
     glBegin(GL_TRIANGLES);
 
-    for (const auto& sample : m_vis_data.samples) {
+    for (const auto& sample : m_vis_track.samples) {
         if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
-        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const auto& pt = sample.index.GetPoint(m_vis_track);
         const double dir = GetVectorDrawDirection(param, sample.vector_dir, rotation);
         const auto arrow = GetArrowCorners(pt, dir, track_half_width, obj_scale);
 
@@ -374,13 +374,13 @@ void MrVisEngine::RenderSymbolGL(const std::vector<unsigned int>& textures, doub
     glEnable(GL_TEXTURE_2D);
     SetGLColor(COLOR_BLACK);
 
-    for (const auto& sample : m_vis_data.samples) {
+    for (const auto& sample : m_vis_track.samples) {
         if ((!sample.is_selected) || (sample.symbol_icon_idx < 0)) continue;
 
         const size_t icon_idx = static_cast<size_t>(sample.symbol_icon_idx);
         if (icon_idx >= textures.size()) continue;
 
-        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const auto& pt = sample.index.GetPoint(m_vis_track);
         const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, 0.0, normal_sign, obj_scale);
         DrawTextureGL(textures[icon_idx], corners);
     }

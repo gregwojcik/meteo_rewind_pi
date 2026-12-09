@@ -68,14 +68,14 @@ wxPoint2DDouble GetTrackNormal(const VisPoint& prev, const VisPoint& curr, const
 /* Returns median screen distance between neighboring samples within segments.
 
     Takes:
-    - `const VisData& vis_data` - vis data with prepared viewport
+    - `const VisTrack& vis_track` - vis data with prepared viewport
 
     Returns:
     - median distance in px or 0.0 when no sample pairs found
 */
-double GetMedianSampleSpacing(const VisData& vis_data)
+double GetMedianSampleSpacing(const VisTrack& vis_track)
 {
-    const auto& samples = vis_data.samples;
+    const auto& samples = vis_track.samples;
 
     std::vector<double> distances;
     distances.reserve(samples.size());
@@ -88,8 +88,8 @@ double GetMedianSampleSpacing(const VisData& vis_data)
         // skip if points belong to different segments
         if (prev_idx.segment_idx != curr_idx.segment_idx) continue;
 
-        const auto& prev_pt = prev_idx.GetPoint(vis_data);
-        const auto& curr_pt = curr_idx.GetPoint(vis_data);
+        const auto& prev_pt = prev_idx.GetPoint(vis_track);
+        const auto& curr_pt = curr_idx.GetPoint(vis_track);
         distances.push_back(GetScreenDistance(prev_pt, curr_pt));
     }
 
@@ -118,24 +118,24 @@ double GetMedianSampleSpacing(const VisData& vis_data)
     - `const Track& track`
 
     Updates:
-    - `out_vis_data` with one vis point per track point and one sample per sampled point
+    - `out_vis_track` with one vis point per track point and one sample per sampled point
 */
-void InitVisData(const Track& track, VisData& out_vis_data)
+void InitVisTrack(const Track& track, VisTrack& out_vis_track)
 {
     // reset first; old data is freed before new data is allocated
-    out_vis_data = VisData();
+    out_vis_track = VisTrack();
 
     // prepare new segments based on track.segments
-    out_vis_data.segments.resize(track.segments.size());
+    out_vis_track.segments.resize(track.segments.size());
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
-        out_vis_data.segments[segment_idx].points.resize(pts.size());
+        out_vis_track.segments[segment_idx].points.resize(pts.size());
     }
 
     // prepare new samples based on track.sampled_points
-    out_vis_data.samples.resize(track.sampled_points.size());
+    out_vis_track.samples.resize(track.sampled_points.size());
     for (size_t sample_idx = 0; sample_idx < track.sampled_points.size(); sample_idx++) {
-        out_vis_data.samples[sample_idx].index = track.sampled_points[sample_idx];
+        out_vis_track.samples[sample_idx].index = track.sampled_points[sample_idx];
     }
 }
 
@@ -156,19 +156,19 @@ void InitVisData(const Track& track, VisData& out_vis_data)
     - `scalar_colors` for each track scalar and track point
     - `scalar_ranges` for each scalar
 */
-void PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params, VisData& out_vis_data)
+void PrepareScalarData(const Track& track, const Weather& weather, const VisParams& params, VisTrack& out_vis_track)
 {
     const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
     const double nan = std::numeric_limits<double>::quiet_NaN();
 
-    out_vis_data.scalar_min_vals = {nan, nan};
-    out_vis_data.scalar_max_vals = {nan, nan};
+    out_vis_track.scalar_min_vals = {nan, nan};
+    out_vis_track.scalar_max_vals = {nan, nan};
 
     size_t sampled_pos = 0;
 
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
-        auto& vis = out_vis_data.segments[segment_idx];
+        auto& vis = out_vis_track.segments[segment_idx];
 
         const size_t sampled_begin = sampled_pos;
         while ((sampled_pos < track.sampled_points.size())
@@ -207,8 +207,8 @@ void PrepareScalarData(const Track& track, const Weather& weather, const VisPara
 
                 // update scalar value range for legend
                 if (curr_val_ok) {
-                    double& min_val = out_vis_data.scalar_min_vals[scalar_idx];
-                    double& max_val = out_vis_data.scalar_max_vals[scalar_idx];
+                    double& min_val = out_vis_track.scalar_min_vals[scalar_idx];
+                    double& max_val = out_vis_track.scalar_max_vals[scalar_idx];
 
                     if ((!std::isfinite(min_val)) || (curr_val < min_val)) min_val = curr_val;
                     if ((!std::isfinite(max_val)) || (curr_val > max_val)) max_val = curr_val;
@@ -264,12 +264,12 @@ void PrepareScalarData(const Track& track, const Weather& weather, const VisPara
     Updates:
     - `vector_dir`, `vector_icon_idx` for each sample
 */
-void PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params, VisData& out_vis_data)
+void PrepareVectorData(const Track& track, const Weather& weather, const VisParams& params, VisTrack& out_vis_track)
 {
     const bool use_vector = params.GetVectorCount() == 1;
     const double nan = std::numeric_limits<double>::quiet_NaN();
 
-    for (auto& sample : out_vis_data.samples) {
+    for (auto& sample : out_vis_track.samples) {
         sample.vector_dir = nan;
         sample.vector_icon_idx = -1;
 
@@ -299,11 +299,11 @@ void PrepareVectorData(const Track& track, const Weather& weather, const VisPara
     Updates:
     - `symbol_icon_idx` for each sample
 */
-void PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params, VisData& out_vis_data)
+void PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params, VisTrack& out_vis_track)
 {
     const bool use_weather_code = params.GetSymbolCount() == 1;
 
-    for (auto& sample : out_vis_data.samples) {
+    for (auto& sample : out_vis_track.samples) {
         sample.symbol_icon_idx = -1;
 
         if (!use_weather_code) continue;
@@ -324,13 +324,13 @@ void PrepareSymbolData(const Track& track, const Weather& weather, const VisPara
     Updates:
     - `is_day` for each track point
 */
-void PrepareDayNightData(const Track& track, VisData& out_vis_data)
+void PrepareDayNightData(const Track& track, VisTrack& out_vis_track)
 {
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
 
         // get track points and vis points references for current segment
         const auto& pts = track.segments[segment_idx].points;
-        auto& vis_pts = out_vis_data.segments[segment_idx].points;
+        auto& vis_pts = out_vis_track.segments[segment_idx].points;
 
         // calculate day/night for each track point; save to vis point
         for (size_t i = 0; i < pts.size(); i++) {
@@ -351,11 +351,11 @@ void PrepareDayNightData(const Track& track, VisData& out_vis_data)
     - `x`, `y` screen coordinates for each track point
     - `normal_x`, `normal_y` for each track point (when 2 scalars, vector or symbols are selected)
 */
-void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, VisData& out_vis_data)
+void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParams& params, VisTrack& out_vis_track)
 {
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& pts = track.segments[segment_idx].points;
-        auto& vis_pts = out_vis_data.segments[segment_idx].points;
+        auto& vis_pts = out_vis_track.segments[segment_idx].points;
 
         for (size_t i = 0; i < pts.size(); i++) {
             wxPoint2DDouble pt;
@@ -396,7 +396,7 @@ void PrepareViewportData(PlugIn_ViewPort& vp, const Track& track, const VisParam
     Updates:
     - `is_selected` for each sample
 */
-void PrepareSelection(const VisParams& params, float obj_scale, VisData& out_vis_data)
+void PrepareSelection(const VisParams& params, float obj_scale, VisTrack& out_vis_track)
 {
     const bool use_vector = params.GetVectorCount() == 1;
     const bool use_symbol = params.GetSymbolCount() == 1;
@@ -405,7 +405,7 @@ void PrepareSelection(const VisParams& params, float obj_scale, VisData& out_vis
     const double overlap = VIS_SELECTION_BASE_OVERLAP * obj_scale;
 
     // pick mode by how dense samples are on screen; one icon per too many samples is not representative
-    const double median_spacing = GetMedianSampleSpacing(out_vis_data);
+    const double median_spacing = GetMedianSampleSpacing(out_vis_track);
     const bool hide_selection = median_spacing < (VIS_SELECTION_HIDE_SPACING * obj_scale);
     const bool filter_spacing = median_spacing < (VIS_SELECTION_FULL_SPACING * obj_scale);
 
@@ -413,7 +413,7 @@ void PrepareSelection(const VisParams& params, float obj_scale, VisData& out_vis
     std::vector<const VisPoint*> shown_pts;
 
     // reset and select samples as one sequence; spacing naturally handles segment boundaries
-    for (auto& sample : out_vis_data.samples) {
+    for (auto& sample : out_vis_track.samples) {
 
         // reset previously selected samples
         sample.is_selected = false;
@@ -425,7 +425,7 @@ void PrepareSelection(const VisParams& params, float obj_scale, VisData& out_vis
 
         if ((!has_vector_data) && (!has_symbol_data)) continue; // skip if no data (icons)
 
-        const auto& pt = sample.index.GetPoint(out_vis_data);
+        const auto& pt = sample.index.GetPoint(out_vis_track);
 
         // filter direct overlaps between all selected points
         bool overlaps = false;

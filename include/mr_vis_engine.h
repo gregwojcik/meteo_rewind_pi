@@ -84,14 +84,14 @@ private:
     // Plugin data model used by the main renderers
     const MrModel& m_model;
 
-    // Image resources used by the main renderers
-    MrImgEngine& m_img_engine;
-
     // Current user settings used for presentation
     const MrSettings& m_settings;
 
+    // Image resources used by the main renderers
+    MrImgEngine& m_img_engine;
+
     // Main vis data structure for rendering
-    VisData m_vis_data;
+    VisTrack m_vis_track;
 
     // Current hover state
     std::optional<PointIndex> m_hovered_point;

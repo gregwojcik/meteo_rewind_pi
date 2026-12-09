@@ -432,8 +432,8 @@ struct VisSegment {
     std::array<std::vector<VisRange>, 2> scalar_ranges;
 };
 
-// `VisData` - prepared visualization data for entire `Track`; updated after track, param selection or viewport change
-struct VisData {
+// `VisTrack` - prepared visualization data for entire `Track`; updated after track, param selection or viewport change
+struct VisTrack {
 
     // ordered list of segments for rendering
     std::vector<VisSegment> segments;

@@ -236,7 +236,7 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
             TrackSegment segment;
 
             for (tinyxml2::XMLElement* trkpt = trkseg->FirstChildElement("trkpt"); trkpt; trkpt = trkpt->NextSiblingElement("trkpt")) {
-                Point point;
+                TrackPoint point;
                 out_entry.stats.pt_raw++;
 
                 // <lat> / <lon> & skip invalid points
@@ -324,7 +324,7 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, cons
 {
     out_track = Track();
     out_stats = FileProcessStats();
-    std::vector<Point> all_points;
+    std::vector<TrackPoint> all_points;
 
     // merge all points from selected files
     for (const auto& entry : files.entries) {
@@ -600,7 +600,7 @@ bool MrFileParser::ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherDat
     return has_fields;
 }
 
-// int MrFileParser::FilterTimeSpikes(std::vector<Point>& points)
+// int MrFileParser::FilterTimeSpikes(std::vector<TrackPoint>& points)
 // {
 //     const size_t size_before = points.size();
 //     size_t write_idx = 0;
@@ -635,9 +635,9 @@ bool MrFileParser::ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherDat
 //     return static_cast<int>(size_before - points.size());
 // }
 
-void MrFileParser::SortPointsByTime(std::vector<Point>& points)
+void MrFileParser::SortPointsByTime(std::vector<TrackPoint>& points)
 {
-    auto compare_by_time = [](const Point& a, const Point& b) {
+    auto compare_by_time = [](const TrackPoint& a, const TrackPoint& b) {
         return a.timestamp < b.timestamp;
     };
 
@@ -645,11 +645,11 @@ void MrFileParser::SortPointsByTime(std::vector<Point>& points)
     std::stable_sort(points.begin(), points.end(), compare_by_time);
 }
 
-int MrFileParser::DeduplicatePoints(std::vector<Point>& points)
+int MrFileParser::DeduplicatePoints(std::vector<TrackPoint>& points)
 {
     const int size_before = static_cast<int>(points.size());
 
-    auto is_duplicate = [](const Point& a, const Point& b) {
+    auto is_duplicate = [](const TrackPoint& a, const TrackPoint& b) {
         return a.timestamp == b.timestamp;
     };
 
@@ -660,11 +660,11 @@ int MrFileParser::DeduplicatePoints(std::vector<Point>& points)
     return size_before - static_cast<int>(points.size());
 }
 
-int MrFileParser::TrimPointsByTime(std::vector<Point>& points, std::time_t trim_min, std::time_t trim_max)
+int MrFileParser::TrimPointsByTime(std::vector<TrackPoint>& points, std::time_t trim_min, std::time_t trim_max)
 {
     const int size_before = static_cast<int>(points.size());
 
-    auto is_outside_range = [&](const Point& pt) {
+    auto is_outside_range = [&](const TrackPoint& pt) {
         return (pt.timestamp < trim_min) || (pt.timestamp >= trim_max);
     };
 
@@ -674,7 +674,7 @@ int MrFileParser::TrimPointsByTime(std::vector<Point>& points, std::time_t trim_
     return size_before - static_cast<int>(points.size());
 }
 
-int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
+int MrFileParser::SegmentPoints(std::vector<TrackPoint>& points, Track& out_track)
 {
     if (points.empty()) return 0;
 
@@ -686,8 +686,8 @@ int MrFileParser::SegmentPoints(std::vector<Point>& points, Track& out_track)
 
     // check all next points for time/dist thresholds to determine if they belong to the current segment or a new one
     for (size_t i = 1; i < points.size(); i++) {
-        const Point& prev = curr_seg.points.back();
-        const Point& curr = points[i];
+        const TrackPoint& prev = curr_seg.points.back();
+        const TrackPoint& curr = points[i];
 
         const double time_diff = std::difftime(curr.timestamp, prev.timestamp);
         const double dist_diff = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);
@@ -728,7 +728,7 @@ int MrFileParser::ReduceTrackDensity(Track& track, const Weather& weather)
     for (auto& segment : track.segments) {
 
         auto& old_points = segment.points;
-        std::vector<Point> new_points;
+        std::vector<TrackPoint> new_points;
         new_points.reserve(old_points.size());
 
         // always keep first point in each segment
@@ -736,8 +736,8 @@ int MrFileParser::ReduceTrackDensity(Track& track, const Weather& weather)
 
         // check interior points relative to the last point kept in the segment
         for (size_t i = 1; i < (old_points.size() - 1); i++) {
-            const Point& prev = new_points.back();
-            const Point& curr = old_points[i];
+            const TrackPoint& prev = new_points.back();
+            const TrackPoint& curr = old_points[i];
 
             // always keep points with cached weather
             if (weather.Find(curr)) {

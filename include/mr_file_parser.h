@@ -86,19 +86,19 @@ private:
     static bool ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherData& out_weather);
 
     // Remove local forward and backward timestamp spikes, returns number of points removed
-    // int FilterTimeSpikes(std::vector<Point>& points);
+    // int FilterTimeSpikes(std::vector<TrackPoint>& points);
 
     // Stable sort list of points by timestamp ascending
-    void SortPointsByTime(std::vector<Point>& points);
+    void SortPointsByTime(std::vector<TrackPoint>& points);
 
     // Remove points with duplicated timestamps, returns number of points removed
-    int DeduplicatePoints(std::vector<Point>& points);
+    int DeduplicatePoints(std::vector<TrackPoint>& points);
 
     // Remove points outside of specified [start, end) time range, returns number of points removed
-    int TrimPointsByTime(std::vector<Point>& points, std::time_t trim_min, std::time_t trim_max);
+    int TrimPointsByTime(std::vector<TrackPoint>& points, std::time_t trim_min, std::time_t trim_max);
 
     // Split list of points into segments by specified time and distance, returns number of points removed
-    int SegmentPoints(std::vector<Point>& points, Track& out_track);
+    int SegmentPoints(std::vector<TrackPoint>& points, Track& out_track);
 
     // Reduce track density; removes close geometry points based on time/dist thresholds; returns number of points removed
     int ReduceTrackDensity(Track& track, const Weather& weather);

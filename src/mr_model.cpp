@@ -98,9 +98,9 @@ bool MrModel::HasMissingTrackWeather() const
     return false;
 }
 
-std::vector<Point> MrModel::GetMissingWeatherPoints() const
+std::vector<TrackPoint> MrModel::GetMissingWeatherPoints() const
 {
-    std::vector<Point> points;
+    std::vector<TrackPoint> points;
     points.reserve(m_track.sampled_points.size());
 
     for (const auto& index : m_track.sampled_points) {
@@ -113,7 +113,7 @@ std::vector<Point> MrModel::GetMissingWeatherPoints() const
         points.push_back(pt);
     }
 
-    auto compare = [](const Point& a, const Point& b) {
+    auto compare = [](const TrackPoint& a, const TrackPoint& b) {
         if (a.timestamp != b.timestamp) return a.timestamp < b.timestamp;
         if (a.lat != b.lat) return a.lat < b.lat;
         return a.lon < b.lon;

@@ -17,11 +17,11 @@ public:
     MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, const MrSettings& settings);
     ~MrPointTooltip();
 
-    void SetPoint(const Point& pt, const WeatherData* data, const VisParams& params);
+    void SetPoint(const TrackPoint& pt, const WeatherData* data, const VisParams& params);
     void ShowAtCursor(const wxPoint& cursor, double gui_scale);
 
 private:
-    void SetHeader(const Point& pt);
+    void SetHeader(const TrackPoint& pt);
     void SetContent(const WeatherData* data, const VisParams& params);
 
     // Reference to prepared parameter icons (read-only)

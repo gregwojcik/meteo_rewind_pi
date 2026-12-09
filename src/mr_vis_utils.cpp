@@ -698,7 +698,7 @@ double GetScreenDistance(const VisPoint& p0, const VisPoint& p1)
 /*                 Helpers                  */
 /* **************************************** */
 
-double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx, size_t last_idx, size_t point_idx)
+double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx)
 {
     // calculate time-based interpolation fraction between two relevant weather samples
     const double first_to_last_timespan = std::difftime(points[last_idx].timestamp, points[first_idx].timestamp);

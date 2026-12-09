@@ -95,7 +95,7 @@ double GetScreenDistance(const VisPoint& p0, const VisPoint& p1);
 /* **************************************** */
 /*                 Helpers                  */
 /* **************************************** */
-double GetTrackPointFraction(const std::vector<Point>& points, size_t first_idx, size_t last_idx, size_t point_idx);
+double GetTrackPointFraction(const std::vector<TrackPoint>& points, size_t first_idx, size_t last_idx, size_t point_idx);
 std::array<PointIndex, 2> GetTrackMarkerIndices(const Track& track);
 
 bool NeedsNormals(const VisParams& params);

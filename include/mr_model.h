@@ -52,7 +52,7 @@ public:
     // Weather availability for sampled points in the current track
     bool HasTrackWeather() const;
     bool HasMissingTrackWeather() const;
-    std::vector<Point> GetMissingWeatherPoints() const;
+    std::vector<TrackPoint> GetMissingWeatherPoints() const;
 
     // Fetch stats setter/getter
     const DataFetchStats& GetFetchStats() const { return m_fetch_stats; }

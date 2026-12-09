@@ -642,7 +642,7 @@ bool meteo_rewind_pi::StartFetch()
     if ((m_file_parser.IsWorking()) || (HasProcessInputChanged())) return false;
 
     // prepare sampled points with no weather data
-    std::vector<Point> pts;
+    std::vector<TrackPoint> pts;
     try {
         pts = m_model.GetMissingWeatherPoints();
     }

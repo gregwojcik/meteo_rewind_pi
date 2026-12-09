@@ -19,15 +19,15 @@
 /*             Common Types                 */
 /* **************************************** */
 
-// `Point` - represents a single track point
-struct Point {
+// `TrackPoint` - represents a single track point
+struct TrackPoint {
 
     double lat = std::numeric_limits<double>::quiet_NaN();
     double lon = std::numeric_limits<double>::quiet_NaN();
 
     std::time_t timestamp = 0;
 
-    bool operator==(const Point& other) const
+    bool operator==(const TrackPoint& other) const
     {
         return (lat == other.lat)
             && (lon == other.lon)
@@ -53,10 +53,10 @@ struct PointIndex {
     }
 };
 
-// `TrackSegment` - an ordered collection of Points forming a continuous path
+// `TrackSegment` - an ordered collection of TrackPoints forming a continuous path
 struct TrackSegment {
 
-    std::vector<Point> points;
+    std::vector<TrackPoint> points;
 };
 
 // `Track` - a single combined route, split into segments by time/distance gaps
@@ -105,26 +105,26 @@ struct WeatherData {
 // `Weather` - session weather cache keyed by canonical track points
 class Weather {
 public:
-    const WeatherData* Find(const Point& point) const;
-    void Insert(Point point, WeatherData data);
+    const WeatherData* Find(const TrackPoint& point) const;
+    void Insert(TrackPoint point, WeatherData data);
     std::size_t Size() const { return m_weather.size(); }
 
 private:
     struct PointHash {
-        std::size_t operator()(const Point& point) const;
+        std::size_t operator()(const TrackPoint& point) const;
 
     private:
         static std::size_t Mix(std::size_t hash);
     };
 
-    // Weather data cache; <K-Point, V-WeatherData>, hashed with PointHash
-    std::unordered_map<Point, WeatherData, PointHash> m_weather;
+    // Weather data cache; <K-TrackPoint, V-WeatherData>, hashed with PointHash
+    std::unordered_map<TrackPoint, WeatherData, PointHash> m_weather;
 };
 
 // `WeatherRecord` - complete weather data associated with a canonical point
 struct WeatherRecord {
 
-    Point       point;
+    TrackPoint  point;
     WeatherData weather;
 };
 
@@ -304,7 +304,7 @@ enum class FetchError : std::uint8_t {
 // `FetchRequest` - parameters for a fetch operation
 struct FetchRequest {
 
-    std::vector<Point> points;
+    std::vector<TrackPoint> points;
 };
 
 // `DataFetchStats` - statistics of API fetching operation

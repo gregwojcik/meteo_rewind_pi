@@ -104,14 +104,14 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, 
 MrPointTooltip::~MrPointTooltip() = default;
 
 /* Sets header and content for tooltip */
-void MrPointTooltip::SetPoint(const Point& pt, const WeatherData* data, const VisParams& params)
+void MrPointTooltip::SetPoint(const TrackPoint& pt, const WeatherData* data, const VisParams& params)
 {
     SetHeader(pt);
     SetContent(data, params);
 }
 
 /* Takes track point and sets the header text; formats timestamp and coordinates */
-void MrPointTooltip::SetHeader(const Point& pt)
+void MrPointTooltip::SetHeader(const TrackPoint& pt)
 {
     const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M", m_settings.GetUtcOffset()).c_str());
     const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());

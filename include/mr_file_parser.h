@@ -65,8 +65,8 @@ private:
     // Parse a single GPX file into raw tracks, weather records and basic stats
     FileError Parse(const ParseOptions& parse_opts, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
-    // Process selected files: sort, deduplicate, trim, segment, reduce and sample into a single Track; empty track is valid when no file IDs are supplied or all points are rejected
-    FileError Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, FileProcessStats& out_stats);
+    // Process selected files: sort, deduplicate, trim, segment, reduce and sample into a single Track; calculate its metrics; empty track is valid when no file IDs are supplied or all points are rejected
+    FileError Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, Metrics& out_metrics, FileProcessStats& out_stats);
 
     // Export selected track (source/processed) to a GPX file
     FileError Export(const Files& files, const Track& track, const Weather& weather, const ExportOptions& exp_opts);
@@ -105,6 +105,9 @@ private:
 
     // Select track points using distance and time sampling thresholds
     int SamplePoints(Track& track, const Weather& weather, int& cached_count);
+
+    // Calculate per-point metrics (speed) for the final track
+    void CalculateMetrics(const Track& track, Metrics& out_metrics);
 };
 
 #endif // MR_FILE_PARSER_H

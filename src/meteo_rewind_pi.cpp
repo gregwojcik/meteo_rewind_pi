@@ -722,6 +722,7 @@ void meteo_rewind_pi::FileOpCompleted(wxThreadEvent& event)
 
                 case FileOpMode::PROCESS:
                     m_model.SetTrack(std::move(result->track));
+                    m_model.SetMetrics(std::move(result->metrics));
                     m_model.SetProcessStats(result->process_stats);
                     m_vis_engine.ResetVisData(); // new track resets all vis data
                     break;

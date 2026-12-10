@@ -14,6 +14,7 @@
 
 #include "mr_file_parser.h"
 #include "mr_globals.h"
+#include "mr_units.h"
 #include "mr_utils.h"
 
 wxDEFINE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
@@ -170,7 +171,7 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, const FileRequest& request)
                 break;
 
             case FileOpMode::PROCESS:
-                result.error = Process(*request.files, *request.weather, request.process_opts, result.track, result.process_stats);
+                result.error = Process(*request.files, *request.weather, request.process_opts, result.track, result.metrics, result.process_stats);
                 break;
 
             case FileOpMode::EXPORT:
@@ -185,6 +186,7 @@ void MrFileParser::WorkerThread(wxEvtHandler* owner, const FileRequest& request)
         result.entry = FileEntry();
         result.weather = std::vector<WeatherRecord>();
         result.track = Track();
+        result.metrics = Metrics();
         result.error = FileError::ERR_OUT_OF_MEMORY;
         wxLogMessage("MeteoRewind: [GPX] ERROR: File worker ran out of memory");
     }
@@ -320,10 +322,12 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
     return FileError::OK;
 }
 
-FileError MrFileParser::Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, FileProcessStats& out_stats)
+FileError MrFileParser::Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, Metrics& out_metrics, FileProcessStats& out_stats)
 {
     out_track = Track();
+    out_metrics = Metrics();
     out_stats = FileProcessStats();
+
     std::vector<TrackPoint> all_points;
 
     // merge all points from selected files
@@ -339,6 +343,8 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, cons
             }
         }
     }
+
+    /* Track */
 
     // create chronological order across all selected source tracks
     SortPointsByTime(all_points);
@@ -357,6 +363,12 @@ FileError MrFileParser::Process(const Files& files, const Weather& weather, cons
 
     // sample processed track with time/dist thresholds (SMPL / PORT)
     out_stats.pt_sampled = SamplePoints(out_track, weather, out_stats.pt_cached);
+
+    /* Metrics */
+
+    CalculateMetrics(out_track, out_metrics);
+
+    /* Stats */
 
     // calculate final stats (seg/pt counts)
     out_stats.seg_count = static_cast<int>(out_track.segments.size());
@@ -847,4 +859,73 @@ int MrFileParser::SamplePoints(Track& track, const Weather& weather, int& cached
     }
 
     return static_cast<int>(sampled_points.size());
+}
+
+/* Calculates metrics derived from given track.
+
+    Includes:
+    - total distance (m)
+    - total time (s)
+    - boat speed avg / max / pts (kt)
+
+    Takes:
+    - `track` - (in): track to calculate metrics from
+    - `out_metrics` (out): metrics to be filled with calculated values
+*/
+void MrFileParser::CalculateMetrics(const Track& track, Metrics& out_metrics)
+{
+    if (track.segments.empty()) return;
+
+    out_metrics.segments.resize(track.segments.size()); // resize for segments
+
+    double max_speed = 0.0;
+    double total_dist = 0.0;
+    double total_time = 0.0;
+
+    // loop over all track segments
+    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
+
+        const auto& pts = track.segments[segment_idx].points;
+        auto& met_pts = out_metrics.segments[segment_idx].points;
+
+        met_pts.resize(pts.size()); // resize for points
+
+        // loop over all track points
+        for (size_t i = 0; i < pts.size(); i++) {
+
+            // get prev / curr /next points with boundary checks
+            const auto& prev = pts[(i > 0) ? (i - 1) : i];
+            const auto& curr = pts[i];
+            const auto& next = pts[(i < (pts.size() - 1)) ? (i + 1) : i];
+
+            const double dist_prev = HaversineDistance(prev.lat, prev.lon, curr.lat, curr.lon);
+            const double dist_next = HaversineDistance(curr.lat, curr.lon, next.lat, next.lon);
+
+            const double time_diff = std::difftime(next.timestamp, prev.timestamp);
+
+            // calculate speed : take both prev and next distance divided by their combined time
+            const double speed = ConvertSpeedUnit((dist_prev + dist_next) / time_diff, SpeedUnit::MPS, SpeedUnit::KT);
+
+            // set speed to metrics point
+            met_pts[i].speed = speed;
+
+            max_speed = std::max(max_speed, speed);
+            total_dist += dist_prev;
+        }
+
+        total_time += std::difftime(pts.back().timestamp, pts.front().timestamp);
+    }
+
+    // save track metrics
+    out_metrics.total_dist = total_dist;
+    out_metrics.total_time = total_time;
+
+    out_metrics.speed_avg = ConvertSpeedUnit(total_dist / total_time, SpeedUnit::MPS, SpeedUnit::KT);
+    out_metrics.speed_max = max_speed;
+
+    wxLogMessage("MeteoRewind: [GPX] Metrics OK - dist=%.1f km, time=%.1f h, avg=%.2f kt, max=%.2f kt",
+        ConvertDistUnit(out_metrics.total_dist, DistUnit::M, DistUnit::KM),
+        out_metrics.total_time / 3600.0,
+        out_metrics.speed_avg,
+        out_metrics.speed_max);
 }

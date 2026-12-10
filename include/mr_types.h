@@ -72,7 +72,7 @@ struct MetricsPoint {
     double speed = std::numeric_limits<double>::quiet_NaN();  // kt
 };
 
-// `MetricsSegment` - collection of `MetricPoint`s; matches `TrackSegment` 
+// `MetricsSegment` - collection of `MetricsPoint`s; matches `TrackSegment`
 struct MetricsSegment {
 
     std::vector<MetricsPoint> points;
@@ -82,6 +82,12 @@ struct MetricsSegment {
 struct Metrics {
 
     std::vector<MetricsSegment> segments;
+
+    double total_dist = std::numeric_limits<double>::quiet_NaN();  // m
+    double total_time = std::numeric_limits<double>::quiet_NaN();  // s
+
+    double speed_avg = std::numeric_limits<double>::quiet_NaN();  // kt
+    double speed_max = std::numeric_limits<double>::quiet_NaN();  // kt
 };
 
 // `WeatherData` - interpolated weather parameters for a single track point

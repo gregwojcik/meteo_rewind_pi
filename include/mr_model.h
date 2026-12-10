@@ -35,11 +35,13 @@ public:
 
     bool HasTrack() const { return !m_track.segments.empty(); }
 
-    // Input (checked files, trim range) of the current track; updated when processing finishes
+    const Metrics& GetMetrics() const { return m_metrics; }
+    void SetMetrics(Metrics&& metrics) { m_metrics = std::move(metrics); }
+
     const ProcessOptions& GetProcessOpts() const { return m_process_opts; }
     void SetProcessOpts(const ProcessOptions& opts) { m_process_opts = opts; }
 
-    // Clears processed track and its stats when requested by the controller; keeps process options
+    // Clears processed track, metrics and stats when requested by the controller; keeps process options
     void InvalidateTrack();
 
     /* **************************************** */
@@ -68,8 +70,9 @@ private:
     // clang-format off
 
     // Main data structures for the plugin
-    Track   m_track;
     Files   m_files;
+    Track   m_track;
+    Metrics m_metrics;
     Weather m_weather;
 
     // Input the current track was processed from

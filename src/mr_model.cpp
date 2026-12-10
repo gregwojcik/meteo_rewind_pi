@@ -7,6 +7,7 @@
 void MrModel::InvalidateTrack()
 {
     m_track = Track();
+    m_metrics = Metrics();
     m_process_stats = FileProcessStats();
 }
 

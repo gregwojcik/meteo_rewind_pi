@@ -53,7 +53,7 @@ struct PointIndex {
     }
 };
 
-// `TrackSegment` - an ordered collection of TrackPoints forming a continuous path
+// `TrackSegment` - collection of TrackPoints forming a continuous path
 struct TrackSegment {
 
     std::vector<TrackPoint> points;
@@ -64,6 +64,24 @@ struct Track {
 
     std::vector<TrackSegment> segments;
     std::vector<PointIndex> sampled_points;
+};
+
+// `MetricsPoint` - data derived from a single track point; matches `TrackPoint`
+struct MetricsPoint {
+
+    double speed = std::numeric_limits<double>::quiet_NaN();  // kt
+};
+
+// `MetricsSegment` - collection of `MetricPoint`s; matches `TrackSegment` 
+struct MetricsSegment {
+
+    std::vector<MetricsPoint> points;
+};
+
+// `Metrics` - data derived from the track; computed on process, used for vis; matches `Track`
+struct Metrics {
+
+    std::vector<MetricsSegment> segments;
 };
 
 // `WeatherData` - interpolated weather parameters for a single track point
@@ -282,6 +300,7 @@ struct FileResult {
 
     // process result
     Track track;
+    Metrics metrics;
     FileProcessStats process_stats;
 };
 

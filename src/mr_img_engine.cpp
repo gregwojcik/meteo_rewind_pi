@@ -117,6 +117,7 @@ constexpr const char* SCALAR_PARAM_ICON_FILES[] = {
     "sea_surface_temperature.svg",
     "sea_level_height_msl.svg",
     "ocean_current_velocity.svg",
+    "none.svg", // placeholder
 };
 
 constexpr const char* VECTOR_PARAM_ICON_FILES[] = {
@@ -128,7 +129,7 @@ constexpr const char* VECTOR_PARAM_ICON_FILES[] = {
     "ocean_current_direction.svg",
 };
 
-static_assert(std::size(SCALAR_PARAM_ICON_FILES) == (static_cast<size_t>(ScalarParam::OCEAN_CURRENT_VELOCITY) + 1));
+static_assert(std::size(SCALAR_PARAM_ICON_FILES) == (static_cast<size_t>(ScalarParam::BOAT_SPEED) + 1));
 static_assert(std::size(VECTOR_PARAM_ICON_FILES) == (static_cast<size_t>(VectorParam::OCEAN_CURRENT) + 1));
 
 

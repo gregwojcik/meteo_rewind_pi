@@ -146,7 +146,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params
         }
 
         double value = 0.0;
-        if ((!data) || (!TryGetScalarValue(*data, scalar, value))) {
+        if (!TryGetScalarValue(data, nullptr, scalar, value)) {
             m_values[row_idx]->SetLabel(wxT("No data"));
             row_idx++;
             continue;

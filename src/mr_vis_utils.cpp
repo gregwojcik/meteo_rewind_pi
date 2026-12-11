@@ -173,6 +173,17 @@ constexpr VisGradient SEA_LEVEL_HEIGHT_GRADIENT[] = {
     {  1.5, { 209, 111,  64, 255 } },
     {  3.0, { 148,  45,  52, 255 } },
 };
+
+constexpr VisGradient BOAT_SPEED_GRADIENT[] = {
+    {  0.0, { 120, 130, 160, 255 } },
+    {  2.0, {  57,  97, 159, 255 } },
+    {  4.0, {  74, 148, 169, 255 } },
+    {  6.0, {  83, 165,  83, 255 } },
+    {  8.0, { 167, 157,  81, 255 } },
+    { 10.0, { 190, 120,  60, 255 } },
+    { 12.0, { 170,  60,  60, 255 } },
+    { 15.0, { 117,  74, 147, 255 } },
+};
 // clang-format on
 
 std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
@@ -255,6 +266,10 @@ const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
             out_steps = std::size(OCEAN_CURRENT_GRADIENT);
             return OCEAN_CURRENT_GRADIENT;
 
+        case ScalarParam::BOAT_SPEED:
+            out_steps = std::size(BOAT_SPEED_GRADIENT);
+            return BOAT_SPEED_GRADIENT;
+
         default:
             out_steps = 0;
             return nullptr;
@@ -298,71 +313,81 @@ void SetGLColor(const VisColor& color)
 /*             Values & Labels              */
 /* **************************************** */
 
-bool TryGetScalarValue(const WeatherData& data, ScalarParam param, double& out_val)
+bool TryGetScalarValue(const WeatherData* data, const MetricsPoint* met_pt, ScalarParam param, double& out_val)
 {
+    // if the data pointer is missing, use default values (NaN)
+    static const WeatherData no_data;
+    static const MetricsPoint no_pt;
+    const auto& weather = (data) ? *data : no_data;
+    const auto& metrics = (met_pt) ? *met_pt : no_pt;
+
     switch (param) {
         case ScalarParam::TEMPERATURE:
-            out_val = data.temperature_2m;
+            out_val = weather.temperature_2m;
             break;
 
         case ScalarParam::WIND_SPEED:
-            out_val = data.wind_speed_10m;
+            out_val = weather.wind_speed_10m;
             break;
 
         case ScalarParam::WIND_GUSTS:
-            out_val = data.wind_gusts_10m;
+            out_val = weather.wind_gusts_10m;
             break;
 
         case ScalarParam::SEA_LEVEL_PRESSURE:
-            out_val = data.pressure_msl;
+            out_val = weather.pressure_msl;
             break;
 
         case ScalarParam::CLOUD_COVER:
-            out_val = data.cloud_cover;
+            out_val = weather.cloud_cover;
             break;
 
         case ScalarParam::RAIN:
-            out_val = data.rain;
+            out_val = weather.rain;
             break;
 
         case ScalarParam::SNOWFALL:
-            out_val = data.snowfall;
+            out_val = weather.snowfall;
             break;
 
         case ScalarParam::WAVE_HEIGHT:
-            out_val = data.wave_height;
+            out_val = weather.wave_height;
             break;
 
         case ScalarParam::WAVE_PERIOD:
-            out_val = data.wave_period;
+            out_val = weather.wave_period;
             break;
 
         case ScalarParam::WIND_WAVE_HEIGHT:
-            out_val = data.wind_wave_height;
+            out_val = weather.wind_wave_height;
             break;
 
         case ScalarParam::WIND_WAVE_PERIOD:
-            out_val = data.wind_wave_period;
+            out_val = weather.wind_wave_period;
             break;
 
         case ScalarParam::SWELL_WAVE_HEIGHT:
-            out_val = data.swell_wave_height;
+            out_val = weather.swell_wave_height;
             break;
 
         case ScalarParam::SWELL_WAVE_PERIOD:
-            out_val = data.swell_wave_period;
+            out_val = weather.swell_wave_period;
             break;
 
         case ScalarParam::SEA_SURFACE_TEMPERATURE:
-            out_val = data.sea_surface_temperature;
+            out_val = weather.sea_surface_temperature;
             break;
 
         case ScalarParam::SEA_LEVEL_HEIGHT_MSL:
-            out_val = data.sea_level_height_msl;
+            out_val = weather.sea_level_height_msl;
             break;
 
         case ScalarParam::OCEAN_CURRENT_VELOCITY:
-            out_val = data.ocean_current_velocity;
+            out_val = weather.ocean_current_velocity;
+            break;
+
+        case ScalarParam::BOAT_SPEED:
+            out_val = metrics.speed;
             break;
 
         default:
@@ -419,6 +444,7 @@ double ConvertScalarValue(ScalarParam param, double value, const MrSettings& set
             return ConvertWindUnit(value, WindUnit::KT, settings.GetWindUnit());
 
         case ScalarParam::OCEAN_CURRENT_VELOCITY:
+        case ScalarParam::BOAT_SPEED:
             return ConvertSpeedUnit(value, SpeedUnit::KT, settings.GetSpeedUnit());
 
         case ScalarParam::SEA_LEVEL_PRESSURE:
@@ -490,6 +516,7 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
             return GetUnitLabel(settings.GetWindUnit(), WIND_UNITS);
 
         case ScalarParam::OCEAN_CURRENT_VELOCITY:
+        case ScalarParam::BOAT_SPEED:
             return GetUnitLabel(settings.GetSpeedUnit(), SPEED_UNITS);
 
         case ScalarParam::SEA_LEVEL_PRESSURE:

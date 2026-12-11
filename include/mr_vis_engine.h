@@ -34,7 +34,7 @@ public:
 
 private:
 
-    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale);
+    void UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Metrics& metrics, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale);
 
 public:
 

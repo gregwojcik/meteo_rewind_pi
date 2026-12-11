@@ -104,10 +104,10 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, 
 MrPointTooltip::~MrPointTooltip() = default;
 
 /* Sets header and content for tooltip */
-void MrPointTooltip::SetPoint(const TrackPoint& pt, const WeatherData* data, const VisParams& params)
+void MrPointTooltip::SetPoint(const TrackPoint& pt, const WeatherData* data, const MetricsPoint& met_pt, const VisParams& params)
 {
     SetHeader(pt);
-    SetContent(data, params);
+    SetContent(data, met_pt, params);
 }
 
 /* Takes track point and sets the header text; formats timestamp and coordinates */
@@ -124,8 +124,8 @@ void MrPointTooltip::SetHeader(const TrackPoint& pt)
         pt.lon, 0x00B0));
 }
 
-/* Takes weather data and vis params and sets content text; shows current params and their values at point */
-void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params)
+/* Takes weather data, metrics and vis params and sets content text; shows current params and their values at point */
+void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met_pt, const VisParams& params)
 {
     const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
 
@@ -146,7 +146,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params
         }
 
         double value = 0.0;
-        if (!TryGetScalarValue(data, nullptr, scalar, value)) {
+        if (!TryGetScalarValue(data, met_pt, scalar, value)) {
             m_values[row_idx]->SetLabel(wxT("No data"));
             row_idx++;
             continue;

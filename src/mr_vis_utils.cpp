@@ -313,13 +313,11 @@ void SetGLColor(const VisColor& color)
 /*             Values & Labels              */
 /* **************************************** */
 
-bool TryGetScalarValue(const WeatherData* data, const MetricsPoint* met_pt, ScalarParam param, double& out_val)
+bool TryGetScalarValue(const WeatherData* data, const MetricsPoint& met_pt, ScalarParam param, double& out_val)
 {
     // if the data pointer is missing, use default values (NaN)
     static const WeatherData no_data;
-    static const MetricsPoint no_pt;
     const auto& weather = (data) ? *data : no_data;
-    const auto& metrics = (met_pt) ? *met_pt : no_pt;
 
     switch (param) {
         case ScalarParam::TEMPERATURE:
@@ -387,7 +385,7 @@ bool TryGetScalarValue(const WeatherData* data, const MetricsPoint* met_pt, Scal
             break;
 
         case ScalarParam::BOAT_SPEED:
-            out_val = metrics.speed;
+            out_val = met_pt.speed;
             break;
 
         default:

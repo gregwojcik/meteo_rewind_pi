@@ -213,7 +213,7 @@ void PrepareScalarData(const Track& track, const Metrics& metrics, const Weather
                 // iterate over all track points; each has its own value, no interpolation; update vis points and edges
                 for (size_t i = 0; i < trk_pts.size(); i++) {
                     double val = 0.0;
-                    const bool val_ok = TryGetScalarValue(nullptr, &met_pts[i], scalar, val);
+                    const bool val_ok = TryGetScalarValue(nullptr, met_pts[i], scalar, val);
 
                     if (val_ok) {
                         update_min_max(val);
@@ -243,7 +243,7 @@ void PrepareScalarData(const Track& track, const Metrics& metrics, const Weather
                     // get the current sampled value
                     double curr_val = 0.0;
                     const WeatherData* data = weather.Find(trk_pts[i]);
-                    const bool curr_val_ok = TryGetScalarValue(data, &met_pts[i], scalar, curr_val);
+                    const bool curr_val_ok = TryGetScalarValue(data, met_pts[i], scalar, curr_val);
 
                     if (curr_val_ok) update_min_max(curr_val);
 

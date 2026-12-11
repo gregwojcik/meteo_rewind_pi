@@ -313,6 +313,7 @@ bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
 
     const auto& params = m_model.GetVisParams();
     const auto& track = m_model.GetTrack();
+    const auto& metrics = m_model.GetMetrics();
 
     const bool has_vis_param = (params.GetScalarCount() > 0)
                             || (params.GetVectorCount() > 0)
@@ -336,8 +337,9 @@ bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
         if (hover_changed) {
             const auto& index = hovered_point.value();
             const auto& point = index.GetPoint(track);
+            const auto& met_pt = index.GetPoint(metrics);
             const WeatherData* data = m_model.GetWeather().Find(point);
-            m_point_tooltip->SetPoint(point, data, params);
+            m_point_tooltip->SetPoint(point, data, met_pt, params);
         }
 
         m_point_tooltip->ShowAtCursor(event.GetPosition(), m_gui_scale);

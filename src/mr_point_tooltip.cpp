@@ -106,22 +106,24 @@ MrPointTooltip::~MrPointTooltip() = default;
 /* Sets header and content for tooltip */
 void MrPointTooltip::SetPoint(const TrackPoint& pt, const WeatherData* data, const MetricsPoint& met_pt, const VisParams& params)
 {
-    SetHeader(pt);
+    SetHeader(pt, met_pt);
     SetContent(data, met_pt, params);
 }
 
-/* Takes track point and sets the header text; formats timestamp and coordinates */
-void MrPointTooltip::SetHeader(const TrackPoint& pt)
+/* Takes track point and metrics and sets the header text; formats timestamp, coordinates and course over ground */
+void MrPointTooltip::SetHeader(const TrackPoint& pt, const MetricsPoint& met_pt)
 {
     const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M", m_settings.GetUtcOffset()).c_str());
     const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());
+    const wxString course = wxString::Format(wxT("%ld"), std::lround(met_pt.course) % 360);
 
     m_header->SetLabel(wxString::Format(
-        wxT("%s %s  |  %.3f%c, %.3f%c"),
+        wxT("%s %s  |  %.3f%c, %.3f%c  |  COG %s%c"),
         timestamp,
         offset,
         pt.lat, 0x00B0,
-        pt.lon, 0x00B0));
+        pt.lon, 0x00B0,
+        course, 0x00B0));
 }
 
 /* Takes weather data, metrics and vis params and sets content text; shows current params and their values at point */

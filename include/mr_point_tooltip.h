@@ -21,7 +21,7 @@ public:
     void ShowAtCursor(const wxPoint& cursor, double gui_scale);
 
 private:
-    void SetHeader(const TrackPoint& pt);
+    void SetHeader(const TrackPoint& pt, const MetricsPoint& met_pt);
     void SetContent(const WeatherData* data, const MetricsPoint& met_pt, const VisParams& params);
 
     // Reference to prepared parameter icons (read-only)

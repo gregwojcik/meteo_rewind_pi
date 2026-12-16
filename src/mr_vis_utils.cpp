@@ -184,6 +184,14 @@ constexpr VisGradient BOAT_SPEED_GRADIENT[] = {
     { 12.0, { 170,  60,  60, 255 } },
     { 15.0, { 117,  74, 147, 255 } },
 };
+
+constexpr VisGradient WIND_ANGLE_GRADIENT[] = {
+    {   0.0, {  30,  60, 160, 255 } },
+    {  45.0, { 110, 150, 210, 255 } },
+    {  90.0, { 230, 230, 230, 255 } },
+    { 135.0, { 230, 140, 120, 255 } },
+    { 180.0, { 210,  40,  40, 255 } },
+};
 // clang-format on
 
 std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
@@ -269,6 +277,10 @@ const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
         case ScalarParam::BOAT_SPEED:
             out_steps = std::size(BOAT_SPEED_GRADIENT);
             return BOAT_SPEED_GRADIENT;
+
+        case ScalarParam::WIND_ANGLE:
+            out_steps = std::size(WIND_ANGLE_GRADIENT);
+            return WIND_ANGLE_GRADIENT;
 
         default:
             out_steps = 0;
@@ -386,6 +398,10 @@ bool TryGetScalarValue(const WeatherData* data, const MetricsPoint& met_pt, Scal
 
         case ScalarParam::BOAT_SPEED:
             out_val = met_pt.speed;
+            break;
+
+        case ScalarParam::WIND_ANGLE:
+            out_val = std::fabs(GetWindAngle(weather.wind_direction_10m, met_pt.course));
             break;
 
         default:
@@ -520,9 +536,6 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
         case ScalarParam::SEA_LEVEL_PRESSURE:
             return GetUnitLabel(settings.GetPressUnit(), PRESS_UNITS);
 
-        case ScalarParam::CLOUD_COVER:
-            return wxT("%");
-
         case ScalarParam::RAIN:
             return GetUnitLabel(settings.GetRainUnit(), RAIN_UNITS);
 
@@ -539,6 +552,12 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
         case ScalarParam::WIND_WAVE_PERIOD:
         case ScalarParam::SWELL_WAVE_PERIOD:
             return wxT("s");
+
+        case ScalarParam::CLOUD_COVER:
+            return wxT("%");
+
+        case ScalarParam::WIND_ANGLE:
+            return {wxUniChar(0x00B0)};
 
         default:
             return wxEmptyString;

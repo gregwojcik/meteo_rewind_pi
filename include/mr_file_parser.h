@@ -65,8 +65,8 @@ private:
     // Parse a single GPX file into raw tracks, weather records and basic stats
     FileError Parse(const ParseOptions& parse_opts, FileEntry& out_entry, std::vector<WeatherRecord>& out_weather);
 
-    // Process selected files: sort, deduplicate, trim, segment, reduce and sample into a single Track; empty track is valid when no file IDs are supplied or all points are rejected
-    FileError Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, FileProcessStats& out_stats);
+    // Process selected files: sort, deduplicate, trim, segment, reduce and sample into a single Track; calculate its metrics; empty track is valid when no file IDs are supplied or all points are rejected
+    FileError Process(const Files& files, const Weather& weather, const ProcessOptions& process_opts, Track& out_track, Metrics& out_metrics, FileProcessStats& out_stats);
 
     // Export selected track (source/processed) to a GPX file
     FileError Export(const Files& files, const Track& track, const Weather& weather, const ExportOptions& exp_opts);
@@ -86,25 +86,28 @@ private:
     static bool ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherData& out_weather);
 
     // Remove local forward and backward timestamp spikes, returns number of points removed
-    // int FilterTimeSpikes(std::vector<Point>& points);
+    // int FilterTimeSpikes(std::vector<TrackPoint>& points);
 
     // Stable sort list of points by timestamp ascending
-    void SortPointsByTime(std::vector<Point>& points);
+    void SortPointsByTime(std::vector<TrackPoint>& points);
 
     // Remove points with duplicated timestamps, returns number of points removed
-    int DeduplicatePoints(std::vector<Point>& points);
+    int DeduplicatePoints(std::vector<TrackPoint>& points);
 
     // Remove points outside of specified [start, end) time range, returns number of points removed
-    int TrimPointsByTime(std::vector<Point>& points, std::time_t trim_min, std::time_t trim_max);
+    int TrimPointsByTime(std::vector<TrackPoint>& points, std::time_t trim_min, std::time_t trim_max);
 
     // Split list of points into segments by specified time and distance, returns number of points removed
-    int SegmentPoints(std::vector<Point>& points, Track& out_track);
+    int SegmentPoints(std::vector<TrackPoint>& points, Track& out_track);
 
     // Reduce track density; removes close geometry points based on time/dist thresholds; returns number of points removed
     int ReduceTrackDensity(Track& track, const Weather& weather);
 
     // Select track points using distance and time sampling thresholds
     int SamplePoints(Track& track, const Weather& weather, int& cached_count);
+
+    // Calculate per-point metrics (speed) for the final track
+    void CalculateMetrics(const Track& track, Metrics& out_metrics);
 };
 
 #endif // MR_FILE_PARSER_H

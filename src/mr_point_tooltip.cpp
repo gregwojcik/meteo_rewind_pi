@@ -104,28 +104,30 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, 
 MrPointTooltip::~MrPointTooltip() = default;
 
 /* Sets header and content for tooltip */
-void MrPointTooltip::SetPoint(const Point& pt, const WeatherData* data, const VisParams& params)
+void MrPointTooltip::SetPoint(const TrackPoint& pt, const WeatherData* data, const MetricsPoint& met_pt, const VisParams& params)
 {
-    SetHeader(pt);
-    SetContent(data, params);
+    SetHeader(pt, met_pt);
+    SetContent(data, met_pt, params);
 }
 
-/* Takes track point and sets the header text; formats timestamp and coordinates */
-void MrPointTooltip::SetHeader(const Point& pt)
+/* Takes track point and metrics and sets the header text; formats timestamp, coordinates and course over ground */
+void MrPointTooltip::SetHeader(const TrackPoint& pt, const MetricsPoint& met_pt)
 {
     const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M", m_settings.GetUtcOffset()).c_str());
     const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());
+    const wxString course = wxString::Format(wxT("%ld"), std::lround(met_pt.course) % 360);
 
     m_header->SetLabel(wxString::Format(
-        wxT("%s %s  |  %.3f%c, %.3f%c"),
+        wxT("%s %s  |  %.3f%c, %.3f%c  |  COG %s%c"),
         timestamp,
         offset,
         pt.lat, 0x00B0,
-        pt.lon, 0x00B0));
+        pt.lon, 0x00B0,
+        course, 0x00B0));
 }
 
-/* Takes weather data and vis params and sets content text; shows current params and their values at point */
-void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params)
+/* Takes weather data, metrics and vis params and sets content text; shows current params and their values at point */
+void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met_pt, const VisParams& params)
 {
     const std::array<ScalarParam, 2> scalars = {params.scalar1, params.scalar2};
 
@@ -146,7 +148,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const VisParams& params
         }
 
         double value = 0.0;
-        if ((!data) || (!TryGetScalarValue(*data, scalar, value))) {
+        if (!TryGetScalarValue(data, met_pt, scalar, value)) {
             m_values[row_idx]->SetLabel(wxT("No data"));
             row_idx++;
             continue;

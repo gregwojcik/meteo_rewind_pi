@@ -4,7 +4,7 @@
 #include "mr_types.h"
 
 /* Finds weather data for the given point. */
-const WeatherData* Weather::Find(const Point& point) const
+const WeatherData* Weather::Find(const TrackPoint& point) const
 {
     const auto it = m_weather.find(point);
     if (it == m_weather.end()) return nullptr;
@@ -13,13 +13,13 @@ const WeatherData* Weather::Find(const Point& point) const
 }
 
 /* Inserts new weather record if the point does not exist. */
-void Weather::Insert(Point point, WeatherData data)
+void Weather::Insert(TrackPoint point, WeatherData data)
 {
     m_weather.try_emplace(point, data);
 }
 
 /* Hashes given point (lat, lon, timestamp) by combining their hash values. */
-std::size_t Weather::PointHash::operator()(const Point& point) const
+std::size_t Weather::PointHash::operator()(const TrackPoint& point) const
 {
     const std::size_t bias = 0x9e3779b9u;
     std::size_t hash = 0;

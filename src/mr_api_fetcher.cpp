@@ -60,7 +60,7 @@ enum class MrApiFetcher::ApiEndpoint : std::uint8_t {
 
 struct MrApiFetcher::FetchJob {
 
-    Point       point;
+    TrackPoint  point;
 
     ApiEndpoint api_endpoint = ApiEndpoint::BASIC;
 
@@ -283,7 +283,7 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
 
             if (m_cancel_req) break; // break before starting the next job
 
-            const Point& pt = request.points[curr_pt + i];
+            const TrackPoint& pt = request.points[curr_pt + i];
             FetchJob& job = job_pool[i];
             CURL* curl = handles.easy[i];
 

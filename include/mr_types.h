@@ -19,15 +19,15 @@
 /*             Common Types                 */
 /* **************************************** */
 
-// `Point` - represents a single track point
-struct Point {
+// `TrackPoint` - represents a single track point
+struct TrackPoint {
 
     double lat = std::numeric_limits<double>::quiet_NaN();
     double lon = std::numeric_limits<double>::quiet_NaN();
 
     std::time_t timestamp = 0;
 
-    bool operator==(const Point& other) const
+    bool operator==(const TrackPoint& other) const
     {
         return (lat == other.lat)
             && (lon == other.lon)
@@ -53,10 +53,10 @@ struct PointIndex {
     }
 };
 
-// `TrackSegment` - an ordered collection of Points forming a continuous path
+// `TrackSegment` - collection of TrackPoints forming a continuous path
 struct TrackSegment {
 
-    std::vector<Point> points;
+    std::vector<TrackPoint> points;
 };
 
 // `Track` - a single combined route, split into segments by time/distance gaps
@@ -64,6 +64,31 @@ struct Track {
 
     std::vector<TrackSegment> segments;
     std::vector<PointIndex> sampled_points;
+};
+
+// `MetricsPoint` - data derived from a single track point; matches `TrackPoint`
+struct MetricsPoint {
+
+    double speed  = std::numeric_limits<double>::quiet_NaN();  // kt
+    double course = std::numeric_limits<double>::quiet_NaN();  // [0°, 360°)
+};
+
+// `MetricsSegment` - collection of `MetricsPoint`s; matches `TrackSegment`
+struct MetricsSegment {
+
+    std::vector<MetricsPoint> points;
+};
+
+// `Metrics` - data derived from the track; computed on process, used for vis; matches `Track`
+struct Metrics {
+
+    std::vector<MetricsSegment> segments;
+
+    double total_dist = std::numeric_limits<double>::quiet_NaN();  // m
+    double total_time = std::numeric_limits<double>::quiet_NaN();  // s
+
+    double speed_avg = std::numeric_limits<double>::quiet_NaN();  // kt
+    double speed_max = std::numeric_limits<double>::quiet_NaN();  // kt
 };
 
 // `WeatherData` - interpolated weather parameters for a single track point
@@ -105,26 +130,26 @@ struct WeatherData {
 // `Weather` - session weather cache keyed by canonical track points
 class Weather {
 public:
-    const WeatherData* Find(const Point& point) const;
-    void Insert(Point point, WeatherData data);
+    const WeatherData* Find(const TrackPoint& point) const;
+    void Insert(TrackPoint point, WeatherData data);
     std::size_t Size() const { return m_weather.size(); }
 
 private:
     struct PointHash {
-        std::size_t operator()(const Point& point) const;
+        std::size_t operator()(const TrackPoint& point) const;
 
     private:
         static std::size_t Mix(std::size_t hash);
     };
 
-    // Weather data cache; <K-Point, V-WeatherData>, hashed with PointHash
-    std::unordered_map<Point, WeatherData, PointHash> m_weather;
+    // Weather data cache; <K-TrackPoint, V-WeatherData>, hashed with PointHash
+    std::unordered_map<TrackPoint, WeatherData, PointHash> m_weather;
 };
 
 // `WeatherRecord` - complete weather data associated with a canonical point
 struct WeatherRecord {
 
-    Point       point;
+    TrackPoint  point;
     WeatherData weather;
 };
 
@@ -282,6 +307,7 @@ struct FileResult {
 
     // process result
     Track track;
+    Metrics metrics;
     FileProcessStats process_stats;
 };
 
@@ -304,7 +330,7 @@ enum class FetchError : std::uint8_t {
 // `FetchRequest` - parameters for a fetch operation
 struct FetchRequest {
 
-    std::vector<Point> points;
+    std::vector<TrackPoint> points;
 };
 
 // `DataFetchStats` - statistics of API fetching operation
@@ -357,6 +383,7 @@ enum class ScalarParam : std::uint8_t {
     SEA_SURFACE_TEMPERATURE,
     SEA_LEVEL_HEIGHT_MSL,
     OCEAN_CURRENT_VELOCITY,
+    BOAT_SPEED,
 };
 
 // `VectorParam` - visualization parameter for vector data, should be used with `VECTOR_PARAMS` registry
@@ -432,8 +459,8 @@ struct VisSegment {
     std::array<std::vector<VisRange>, 2> scalar_ranges;
 };
 
-// `VisData` - prepared visualization data for entire `Track`; updated after track, param selection or viewport change
-struct VisData {
+// `VisTrack` - prepared visualization data for entire `Track`; updated after track, param selection or viewport change
+struct VisTrack {
 
     // ordered list of segments for rendering
     std::vector<VisSegment> segments;
@@ -472,6 +499,7 @@ inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
     { ScalarParam::SWELL_WAVE_PERIOD,       wxT("Swell Wave Period")    },
     { ScalarParam::SEA_LEVEL_HEIGHT_MSL,    wxT("Sea Level (MSL)")      },
     { ScalarParam::OCEAN_CURRENT_VELOCITY,  wxT("Ocean Current (Vel.)") },
+    { ScalarParam::BOAT_SPEED,              wxT("Boat Speed")           },
 };
 
 // `VECTOR_PARAMS` - registry for vector visualization parameters

@@ -110,6 +110,19 @@ double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2)
     return EARTH_RADIUS_M * c;
 }
 
+double InitialBearing(double lat_1, double lon_1, double lat_2, double lon_2)
+{
+    const double phi_1 = lat_1 * DEG_TO_RAD;
+    const double phi_2 = lat_2 * DEG_TO_RAD;
+    const double d_lon = (lon_2 - lon_1) * DEG_TO_RAD;
+
+    const double y = std::sin(d_lon) * std::cos(phi_2);
+    const double x = (std::cos(phi_1) * std::sin(phi_2))
+                   - (std::sin(phi_1) * std::cos(phi_2) * std::cos(d_lon));
+
+    return NormalizeDirection(std::atan2(y, x) * RAD_TO_DEG);
+}
+
 double NormalizeCoordinate(double coordinate)
 {
     const long long scaled = std::llround(coordinate * 1'000'000.0);

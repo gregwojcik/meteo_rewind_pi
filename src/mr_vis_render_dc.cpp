@@ -51,7 +51,7 @@ void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& 
     dc.SetPen(CreateVisPen(SetWxColour(COLOR_BASE), VIS_LINE_WIDTH));
 
     /* Track Base */
-    for (const auto& seg : m_vis_data.segments) {
+    for (const auto& seg : m_vis_track.segments) {
         const auto& pts = seg.points;
 
         for (size_t i = 0; i + 1 < pts.size(); i++) {
@@ -68,9 +68,9 @@ void MrVisEngine::RenderProgressDC(wxDC& dc, const Track& track, const Weather& 
     const wxBrush brush_g(SetWxColour(COLOR_GREEN));
     const wxBrush brush_r(SetWxColour(COLOR_RED));
 
-    for (const auto& sample : m_vis_data.samples) {
+    for (const auto& sample : m_vis_track.samples) {
         const auto& pt = sample.index.GetPoint(track);
-        const auto& vis_pt = sample.index.GetPoint(m_vis_data);
+        const auto& vis_pt = sample.index.GetPoint(m_vis_track);
         const bool has_weather = (weather.Find(pt) != nullptr);
 
         dc.SetPen(has_weather ? pen_g : pen_r);
@@ -85,7 +85,7 @@ void MrVisEngine::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
 {
     if (!m_hovered_point.has_value()) return;
 
-    const auto& pt = m_hovered_point.value().GetPoint(m_vis_data);
+    const auto& pt = m_hovered_point.value().GetPoint(m_vis_track);
     const wxPoint position(static_cast<int>(std::lround(pt.x)), static_cast<int>(std::lround(pt.y)));
 
     const int center_radius = static_cast<int>(std::lround((VIS_HOVER_CENTER_WIDTH * obj_scale) / 2.0));
@@ -103,8 +103,8 @@ void MrVisEngine::RenderHoveredPointDC(wxDC& dc, float obj_scale) const
 void MrVisEngine::DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_width) const
 {
     const auto marker_idxs = GetTrackMarkerIndices(track);
-    const auto& first_pt = marker_idxs[0].GetPoint(m_vis_data);
-    const auto& last_pt = marker_idxs[1].GetPoint(m_vis_data);
+    const auto& first_pt = marker_idxs[0].GetPoint(m_vis_track);
+    const auto& last_pt = marker_idxs[1].GetPoint(m_vis_track);
     const wxPoint first_px(static_cast<int>(std::lround(first_pt.x)), static_cast<int>(std::lround(first_pt.y)));
     const wxPoint last_px(static_cast<int>(std::lround(last_pt.x)), static_cast<int>(std::lround(last_pt.y)));
 
@@ -135,7 +135,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
     const bool settings_draw_day_night = m_settings.GetDrawDayNight();
 
     /* Track segments */
-    for (const auto& vis : m_vis_data.segments) {
+    for (const auto& vis : m_vis_track.segments) {
 
         // get the point shifted to the selected scalar side
         const auto get_offset_pt = [&](const VisPoint& pt, size_t scalar_idx) {
@@ -239,7 +239,7 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
     }
 
     // draw bitmaps for each selected sample
-    for (const auto& sample : m_vis_data.samples) {
+    for (const auto& sample : m_vis_track.samples) {
         if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
         const size_t arrow_idx = static_cast<size_t>(sample.vector_icon_idx);
@@ -248,7 +248,7 @@ void MrVisEngine::RenderVectorsDC(wxDC& dc, VectorParam param, const std::vector
         const auto& bitmap = bitmaps[arrow_idx];
         if (!bitmap.IsOk()) continue;
 
-        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const auto& pt = sample.index.GetPoint(m_vis_track);
         const double dir = GetVectorDrawDirection(param, sample.vector_dir, rotation);
         const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, dir, 1.0, obj_scale);
         const double center_x = (corners[0].m_x + corners[2].m_x) / 2.0;
@@ -279,10 +279,10 @@ void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double tra
     dc.SetPen(wxPen(SetWxColour(COLOR_BLACK)));
     dc.SetBrush(wxBrush(SetWxColour(COLOR_BLACK)));
 
-    for (const auto& sample : m_vis_data.samples) {
+    for (const auto& sample : m_vis_track.samples) {
         if ((!sample.is_selected) || (sample.vector_icon_idx < 0)) continue;
 
-        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const auto& pt = sample.index.GetPoint(m_vis_track);
         const double dir = GetVectorDrawDirection(param, sample.vector_dir, rotation);
         const auto arrow = GetArrowCorners(pt, dir, track_half_width, obj_scale);
         const wxPoint draw_pts[] = {
@@ -297,7 +297,7 @@ void MrVisEngine::RenderVectorFallbackDC(wxDC& dc, VectorParam param, double tra
 /* Renders weather code bitmaps in device context. */
 void MrVisEngine::RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps, double track_half_width, double normal_sign, float obj_scale) const
 {
-    for (const auto& sample : m_vis_data.samples) {
+    for (const auto& sample : m_vis_track.samples) {
         if ((!sample.is_selected) || (sample.symbol_icon_idx < 0)) continue;
 
         const size_t icon_idx = static_cast<size_t>(sample.symbol_icon_idx);
@@ -306,7 +306,7 @@ void MrVisEngine::RenderSymbolDC(wxDC& dc, const std::vector<wxBitmap>& bitmaps,
         const auto& bitmap = bitmaps[icon_idx];
         if (!bitmap.IsOk()) continue;
 
-        const auto& pt = sample.index.GetPoint(m_vis_data);
+        const auto& pt = sample.index.GetPoint(m_vis_track);
         const auto corners = GetTextureCorners(pt, track_half_width, VIS_ICON_SIZE, 0.0, normal_sign, obj_scale);
 
         dc.DrawBitmap(bitmap, static_cast<int>(std::lround(corners[0].m_x)), static_cast<int>(std::lround(corners[0].m_y)), true);

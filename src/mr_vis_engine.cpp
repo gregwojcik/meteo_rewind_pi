@@ -57,14 +57,14 @@ MrVisEngine::~MrVisEngine() = default;
 /* Resets and initializes visualization data after track replacement
 
     Updates:
-    - `m_vis_data` for the new track
+    - `m_vis_track` for the new track
     - `m_hovered_point` to nullopt
     - all visualization data flags to false
 */
 void MrVisEngine::ResetVisData()
 {
-    // reset old vis_data and init new based on new track (only segments + samples)
-    InitVisData(m_model.GetTrack(), m_vis_data);
+    // reset old vis_track and init new based on new track (only segments + samples)
+    InitVisTrack(m_model.GetTrack(), m_vis_track);
 
     m_hovered_point.reset();
 
@@ -116,6 +116,7 @@ void MrVisEngine::InvalidateSelection()
     Takes:
     - `PlugIn_ViewPort& vp`
     - `const Track& track`
+    - `const Metrics& metrics`
     - `const Weather& weather`
     - `const VisParams& params`
     - `bool is_progress`
@@ -123,11 +124,11 @@ void MrVisEngine::InvalidateSelection()
 
     Prepares invalidated data required by the current visualization mode and marks it valid.
 */
-void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale)
+void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const Metrics& metrics, const Weather& weather, const VisParams& params, bool is_progress, float obj_scale)
 {
     // viewport needed for all rendering (progress, params)
     if (!m_is_viewport_valid) {
-        PrepareViewportData(vp, track, params, m_vis_data);
+        PrepareViewportData(vp, track, params, m_vis_track);
         m_is_viewport_valid = true;
     }
 
@@ -135,28 +136,28 @@ void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const W
 
     // data for params rendering
     if (!m_is_scalar_valid) {
-        PrepareScalarData(track, weather, params, m_vis_data);
+        PrepareScalarData(track, metrics, weather, params, m_vis_track);
         m_is_scalar_valid = true;
     }
 
     if (!m_is_vector_valid) {
-        PrepareVectorData(track, weather, params, m_vis_data);
+        PrepareVectorData(track, weather, params, m_vis_track);
         m_is_vector_valid = true;
     }
 
     if (!m_is_symbol_valid) {
-        PrepareSymbolData(track, weather, params, m_vis_data);
+        PrepareSymbolData(track, weather, params, m_vis_track);
         m_is_symbol_valid = true;
     }
 
     if (!m_is_day_night_valid) {
-        PrepareDayNightData(track, m_vis_data);
+        PrepareDayNightData(track, m_vis_track);
         m_is_day_night_valid = true;
     }
 
     // selection reads vector and symbol data, so it runs after them
     if (!m_is_selection_valid) {
-        PrepareSelection(params, obj_scale, m_vis_data);
+        PrepareSelection(params, obj_scale, m_vis_track);
         m_is_selection_valid = true;
     }
 }
@@ -178,8 +179,8 @@ std::optional<PointIndex> MrVisEngine::HitTestPoint(const wxPoint& cursor, doubl
     double nearest_distance_sq = hit_radius_sq;
 
     // check and find nearest sampled point within the hit radius
-    for (const auto& sample : m_vis_data.samples) {
-        const auto& pt = sample.index.GetPoint(m_vis_data);
+    for (const auto& sample : m_vis_track.samples) {
+        const auto& pt = sample.index.GetPoint(m_vis_track);
         const double diff_x = static_cast<double>(pt.x) - cursor.x;
         const double diff_y = static_cast<double>(pt.y) - cursor.y;
         const double distance_sq = (diff_x * diff_x) + (diff_y * diff_y);
@@ -211,6 +212,7 @@ bool MrVisEngine::SetHoveredPoint(const std::optional<PointIndex>& point)
 void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui_scale, bool is_fetching)
 {
     const auto& track = m_model.GetTrack();
+    const auto& metrics = m_model.GetMetrics();
     const auto& weather = m_model.GetWeather();
     const auto& params = m_model.GetVisParams();
 
@@ -226,7 +228,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     const size_t symbol_count = (is_progress) ? 0 : params.GetSymbolCount();
 
     /* Data Preparation */
-    UpdateVisData(vp, track, weather, params, is_progress, obj_scale);
+    UpdateVisData(vp, track, metrics, weather, params, is_progress, obj_scale);
 
     if (((vector_count > 0) || (symbol_count > 0)) && (!m_img_engine.AreTexturesValid())) {
         const int img_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
@@ -271,7 +273,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
     }
 
     if (scalar_count > 0) {
-        RenderLegendGL(vp, scalars, scalar_count, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals, gui_scale);
+        RenderLegendGL(vp, scalars, scalar_count, m_vis_track.scalar_min_vals, m_vis_track.scalar_max_vals, gui_scale);
     }
 
     glPopAttrib();
@@ -280,6 +282,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
 void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, double gui_scale, bool is_fetching)
 {
     const auto& track = m_model.GetTrack();
+    const auto& metrics = m_model.GetMetrics();
     const auto& weather = m_model.GetWeather();
     const auto& params = m_model.GetVisParams();
 
@@ -293,7 +296,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
     const size_t symbol_count = (is_progress) ? 0 : params.GetSymbolCount();
 
     /* Data Preparation */
-    UpdateVisData(vp, track, weather, params, is_progress, obj_scale);
+    UpdateVisData(vp, track, metrics, weather, params, is_progress, obj_scale);
 
     if (((vector_count > 0) || (symbol_count > 0)) && (!m_img_engine.AreBitmapsValid())) {
         const int img_size = static_cast<int>(std::lround(VIS_ICON_SIZE * obj_scale));
@@ -332,6 +335,6 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
     }
 
     if (scalar_count > 0) {
-        RenderLegendDC(dc, vp, scalars, scalar_count, m_vis_data.scalar_min_vals, m_vis_data.scalar_max_vals, gui_scale);
+        RenderLegendDC(dc, vp, scalars, scalar_count, m_vis_track.scalar_min_vals, m_vis_track.scalar_max_vals, gui_scale);
     }
 }

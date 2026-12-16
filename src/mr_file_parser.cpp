@@ -867,6 +867,7 @@ int MrFileParser::SamplePoints(Track& track, const Weather& weather, int& cached
     - total distance (m)
     - total time (s)
     - boat speed avg / max / pts (kt)
+    - course over ground (°)
 
     Takes:
     - `track` - (in): track to calculate metrics from
@@ -905,9 +906,11 @@ void MrFileParser::CalculateMetrics(const Track& track, Metrics& out_metrics)
 
             // calculate speed : take both prev and next distance divided by their combined time
             const double speed = ConvertSpeedUnit((dist_prev + dist_next) / time_diff, SpeedUnit::MPS, SpeedUnit::KT);
+            met_pts[i].speed = speed; // set speed to metrics point
 
-            // set speed to metrics point
-            met_pts[i].speed = speed;
+            // calculate course : uses prev and next to get initial bearing (here: difference against north)
+            const double course = InitialBearing(prev.lat, prev.lon, next.lat, next.lon);
+            met_pts[i].course = course; // set course to metrics point
 
             max_speed = std::max(max_speed, speed);
             total_dist += dist_prev;

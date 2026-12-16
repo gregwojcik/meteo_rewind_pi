@@ -29,6 +29,8 @@ int GetNauticalZoneOffset(double lon);
 
 // Returns distance in meters between two points using the Haversine formula
 double HaversineDistance(double lat_1, double lon_1, double lat_2, double lon_2);
+// Returns initial bearing in degrees [0, 360) from the first point to the second (based on https://www.movable-type.co.uk/scripts/latlong.html)
+double InitialBearing(double lat_1, double lon_1, double lat_2, double lon_2);
 
 // Rounds a coordinate to six decimal places and canonicalizes zero
 double NormalizeCoordinate(double coordinate);

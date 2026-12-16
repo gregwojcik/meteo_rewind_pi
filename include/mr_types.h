@@ -69,7 +69,8 @@ struct Track {
 // `MetricsPoint` - data derived from a single track point; matches `TrackPoint`
 struct MetricsPoint {
 
-    double speed = std::numeric_limits<double>::quiet_NaN();  // kt
+    double speed  = std::numeric_limits<double>::quiet_NaN();  // kt
+    double course = std::numeric_limits<double>::quiet_NaN();  // [0°, 360°)
 };
 
 // `MetricsSegment` - collection of `MetricsPoint`s; matches `TrackSegment`

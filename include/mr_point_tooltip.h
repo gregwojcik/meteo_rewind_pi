@@ -10,6 +10,7 @@
 class MrImgEngine;
 class MrSettings;
 class wxStaticBitmap;
+class wxStaticLine;
 class wxStaticText;
 
 class MrPointTooltip : public wxPopupWindow {
@@ -35,6 +36,9 @@ private:
 
     // Tooltip header (timestamp + coordinates)
     wxStaticText* m_header;
+
+    // Tooltip separator (only for full header + content mode)
+    wxStaticLine* m_separator;
 
     // Tooltip content (icons + labels + values)
     std::array<wxStaticBitmap*, 4> m_icons = {};

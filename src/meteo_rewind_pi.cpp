@@ -315,13 +315,8 @@ bool meteo_rewind_pi::MouseEventHook(wxMouseEvent& event)
     const auto& track = m_model.GetTrack();
     const auto& metrics = m_model.GetMetrics();
 
-    const bool has_vis_param = (params.GetScalarCount() > 0)
-                            || (params.GetVectorCount() > 0)
-                            || (params.GetSymbolCount() > 0);
-
     const bool can_hit_test = (m_dialog_shown)
-                           && (m_model.HasTrack())
-                           && (has_vis_param);
+                           && (m_model.HasTrack());
 
     std::optional<PointIndex> hovered_point;
     if (can_hit_test) {

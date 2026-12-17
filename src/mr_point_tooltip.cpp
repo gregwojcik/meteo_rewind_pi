@@ -95,7 +95,8 @@ MrPointTooltip::MrPointTooltip(wxWindow* parent, const MrImgEngine& img_engine, 
     // bind header and content to main sizer
     wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(m_header, 0, wxALL, FromDIP(TOOLTIP_PADDING));
-    sizer->Add(new wxStaticLine(this), 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(TOOLTIP_PADDING));
+    m_separator = new wxStaticLine(this);
+    sizer->Add(m_separator, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(TOOLTIP_PADDING));
     sizer->Add(content_sizer, 0, wxALL, FromDIP(TOOLTIP_PADDING));
 
     SetSizerAndFit(sizer);
@@ -228,6 +229,9 @@ void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met
         m_labels[i]->Hide();
         m_values[i]->Hide();
     }
+
+    // show separator only in full header + content mode
+    m_separator->Show(row_idx > 0);
 
     GetSizer()->Fit(this);
     GetSizer()->Layout();

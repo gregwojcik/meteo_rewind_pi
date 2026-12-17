@@ -411,32 +411,36 @@ bool TryGetScalarValue(const WeatherData* data, const MetricsPoint& met_pt, Scal
     return std::isfinite(out_val);
 }
 
-bool TryGetVectorValue(const WeatherData& data, VectorParam param, double& out_val, double& out_dir)
+bool TryGetVectorValue(const WeatherData* data, VectorParam param, double& out_val, double& out_dir)
 {
+    // if the data pointer is missing, use default values (NaN)
+    static const WeatherData no_data;
+    const auto& weather = (data) ? *data : no_data;
+
     switch (param) {
         case VectorParam::WIND:
-            out_val = data.wind_speed_10m;
-            out_dir = data.wind_direction_10m;
+            out_val = weather.wind_speed_10m;
+            out_dir = weather.wind_direction_10m;
             break;
 
         case VectorParam::WAVE:
-            out_val = data.wave_height;
-            out_dir = data.wave_direction;
+            out_val = weather.wave_height;
+            out_dir = weather.wave_direction;
             break;
 
         case VectorParam::WIND_WAVE:
-            out_val = data.wind_wave_height;
-            out_dir = data.wind_wave_direction;
+            out_val = weather.wind_wave_height;
+            out_dir = weather.wind_wave_direction;
             break;
 
         case VectorParam::SWELL:
-            out_val = data.swell_wave_height;
-            out_dir = data.swell_wave_direction;
+            out_val = weather.swell_wave_height;
+            out_dir = weather.swell_wave_direction;
             break;
 
         case VectorParam::OCEAN_CURRENT:
-            out_val = data.ocean_current_velocity;
-            out_dir = data.ocean_current_direction;
+            out_val = weather.ocean_current_velocity;
+            out_dir = weather.ocean_current_direction;
             break;
 
         default:

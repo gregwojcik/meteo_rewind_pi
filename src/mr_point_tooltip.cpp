@@ -170,7 +170,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met
         double value = 0.0;
         double direction = 0.0;
 
-        if ((!data) || (!TryGetVectorValue(*data, params.vector, value, direction))) {
+        if (!TryGetVectorValue(data, params.vector, value, direction)) {
             m_values[row_idx]->SetLabel(wxT("No data"));
         }
         else {

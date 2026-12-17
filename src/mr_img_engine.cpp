@@ -118,7 +118,7 @@ constexpr const char* SCALAR_PARAM_ICON_FILES[] = {
     "sea_level_height_msl.svg",
     "ocean_current_velocity.svg",
     "boat_speed.svg",
-    "none.svg", // placeholder
+    "wind_angle.svg",
 };
 
 constexpr const char* VECTOR_PARAM_ICON_FILES[] = {

@@ -204,7 +204,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
     /* Track segments */
     for (const auto& vis : m_vis_track.segments) {
 
-        // draw prepared range; use stored scalar colors for the gradient, day/night colors (if enabled) or white for the underlay
+        // draw prepared range; use stored scalar colors for the gradient, day/night colors (if enabled) or black for the underlay
         const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool is_gradient) {
             glBegin(primitive);
 
@@ -213,7 +213,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
 
                 const VisColor underlay_col = (settings_draw_day_night)
                                                 ? GetDayNightColor(pt.is_day)
-                                                : COLOR_WHITE;
+                                                : COLOR_BLACK;
                 const VisColor col = (is_gradient)
                                        ? pt.scalar_colors[scalar_idx]
                                        : underlay_col;
@@ -229,7 +229,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
         const auto draw_center_line = [&]() {
             glLineWidth(static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH));
             glPointSize(static_cast<GLfloat>(VIS_LINE_CENTER_WIDTH));
-            SetGLColor(COLOR_WHITE);
+            SetGLColor(COLOR_BLACK);
 
             glBegin(GL_LINE_STRIP);
             for (const auto& pt : vis.points) {

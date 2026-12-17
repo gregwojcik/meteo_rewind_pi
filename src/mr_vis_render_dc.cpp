@@ -147,7 +147,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
         };
 
         const auto draw_center_line = [&]() {
-            dc.SetPen(CreateVisPen(SetWxColour(COLOR_WHITE), VIS_LINE_CENTER_WIDTH));
+            dc.SetPen(CreateVisPen(SetWxColour(COLOR_BLACK), VIS_LINE_CENTER_WIDTH));
 
             for (size_t i = 0; i + 1 < vis.points.size(); i++) {
                 const auto& p0 = vis.points[i];
@@ -174,7 +174,7 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
 
                         const auto col = (settings_draw_day_night)
                                            ? GetDayNightColor(vis.points[i + 1].is_day)
-                                           : COLOR_WHITE;
+                                           : COLOR_BLACK;
 
                         dc.SetPen(CreateVisPen(SetWxColour(col), VIS_LINE_UNDERLAY_WIDTH));
                         dc.DrawLine(p0, p1);

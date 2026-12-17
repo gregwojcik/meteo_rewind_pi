@@ -17,7 +17,7 @@
 namespace {
 
 // hover interaction
-constexpr int VIS_HIT_RADIUS = 24;
+constexpr int VIS_HIT_RADIUS = 32;
 
 /* Returns offset of each scalar line from track center for two scalar mode. */
 double GetScalarOffset(size_t scalar_count)

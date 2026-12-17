@@ -384,6 +384,7 @@ enum class ScalarParam : std::uint8_t {
     SEA_LEVEL_HEIGHT_MSL,
     OCEAN_CURRENT_VELOCITY,
     BOAT_SPEED,
+    WIND_ANGLE,
 };
 
 // `VectorParam` - visualization parameter for vector data, should be used with `VECTOR_PARAMS` registry
@@ -500,6 +501,7 @@ inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
     { ScalarParam::SEA_LEVEL_HEIGHT_MSL,    wxT("Sea Level (MSL)")      },
     { ScalarParam::OCEAN_CURRENT_VELOCITY,  wxT("Ocean Current (Vel.)") },
     { ScalarParam::BOAT_SPEED,              wxT("Boat Speed")           },
+    { ScalarParam::WIND_ANGLE,              wxT("Wind Angle")           },
 };
 
 // `VECTOR_PARAMS` - registry for vector visualization parameters

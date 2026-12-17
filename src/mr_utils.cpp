@@ -144,6 +144,13 @@ double NormalizeDirection(double direction)
     return normalized;
 }
 
+double GetWindAngle(double wind_direction, double course)
+{
+    const double angle = NormalizeDirection(wind_direction - course); // both start north and goes clockwise; result is in range [0, 360)
+
+    return (angle > 180.0) ? (angle - 360.0) : angle;
+}
+
 std::vector<double> GetParsedVectorDouble(const nlohmann::json& field, const char* key)
 {
     const nlohmann::json& data = field.at(key);

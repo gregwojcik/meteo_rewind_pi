@@ -65,7 +65,7 @@ void SetGLColor(const VisColor& color);
 /*             Values & Labels              */
 /* **************************************** */
 bool TryGetScalarValue(const WeatherData* data, const MetricsPoint& met_pt, ScalarParam param, double& out_val);
-bool TryGetVectorValue(const WeatherData& data, VectorParam param, double& out_val, double& out_dir);
+bool TryGetVectorValue(const WeatherData* data, VectorParam param, double& out_val, double& out_dir);
 
 double ConvertScalarValue(ScalarParam param, double value, const MrSettings& settings);
 double ConvertVectorValue(VectorParam param, double value, const MrSettings& settings);

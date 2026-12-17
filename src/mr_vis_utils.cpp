@@ -184,6 +184,14 @@ constexpr VisGradient BOAT_SPEED_GRADIENT[] = {
     { 12.0, { 170,  60,  60, 255 } },
     { 15.0, { 117,  74, 147, 255 } },
 };
+
+constexpr VisGradient WIND_ANGLE_GRADIENT[] = {
+    {   0.0, {  30,  60, 160, 255 } },
+    {  45.0, { 110, 150, 210, 255 } },
+    {  90.0, { 230, 230, 230, 255 } },
+    { 135.0, { 230, 140, 120, 255 } },
+    { 180.0, { 210,  40,  40, 255 } },
+};
 // clang-format on
 
 std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
@@ -269,6 +277,10 @@ const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
         case ScalarParam::BOAT_SPEED:
             out_steps = std::size(BOAT_SPEED_GRADIENT);
             return BOAT_SPEED_GRADIENT;
+
+        case ScalarParam::WIND_ANGLE:
+            out_steps = std::size(WIND_ANGLE_GRADIENT);
+            return WIND_ANGLE_GRADIENT;
 
         default:
             out_steps = 0;
@@ -388,6 +400,10 @@ bool TryGetScalarValue(const WeatherData* data, const MetricsPoint& met_pt, Scal
             out_val = met_pt.speed;
             break;
 
+        case ScalarParam::WIND_ANGLE:
+            out_val = std::fabs(GetWindAngle(weather.wind_direction_10m, met_pt.course));
+            break;
+
         default:
             return false;
     }
@@ -395,32 +411,36 @@ bool TryGetScalarValue(const WeatherData* data, const MetricsPoint& met_pt, Scal
     return std::isfinite(out_val);
 }
 
-bool TryGetVectorValue(const WeatherData& data, VectorParam param, double& out_val, double& out_dir)
+bool TryGetVectorValue(const WeatherData* data, VectorParam param, double& out_val, double& out_dir)
 {
+    // if the data pointer is missing, use default values (NaN)
+    static const WeatherData no_data;
+    const auto& weather = (data) ? *data : no_data;
+
     switch (param) {
         case VectorParam::WIND:
-            out_val = data.wind_speed_10m;
-            out_dir = data.wind_direction_10m;
+            out_val = weather.wind_speed_10m;
+            out_dir = weather.wind_direction_10m;
             break;
 
         case VectorParam::WAVE:
-            out_val = data.wave_height;
-            out_dir = data.wave_direction;
+            out_val = weather.wave_height;
+            out_dir = weather.wave_direction;
             break;
 
         case VectorParam::WIND_WAVE:
-            out_val = data.wind_wave_height;
-            out_dir = data.wind_wave_direction;
+            out_val = weather.wind_wave_height;
+            out_dir = weather.wind_wave_direction;
             break;
 
         case VectorParam::SWELL:
-            out_val = data.swell_wave_height;
-            out_dir = data.swell_wave_direction;
+            out_val = weather.swell_wave_height;
+            out_dir = weather.swell_wave_direction;
             break;
 
         case VectorParam::OCEAN_CURRENT:
-            out_val = data.ocean_current_velocity;
-            out_dir = data.ocean_current_direction;
+            out_val = weather.ocean_current_velocity;
+            out_dir = weather.ocean_current_direction;
             break;
 
         default:
@@ -520,9 +540,6 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
         case ScalarParam::SEA_LEVEL_PRESSURE:
             return GetUnitLabel(settings.GetPressUnit(), PRESS_UNITS);
 
-        case ScalarParam::CLOUD_COVER:
-            return wxT("%");
-
         case ScalarParam::RAIN:
             return GetUnitLabel(settings.GetRainUnit(), RAIN_UNITS);
 
@@ -539,6 +556,12 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
         case ScalarParam::WIND_WAVE_PERIOD:
         case ScalarParam::SWELL_WAVE_PERIOD:
             return wxT("s");
+
+        case ScalarParam::CLOUD_COVER:
+            return wxT("%");
+
+        case ScalarParam::WIND_ANGLE:
+            return {wxUniChar(0x00B0)};
 
         default:
             return wxEmptyString;

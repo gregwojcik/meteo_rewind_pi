@@ -166,30 +166,31 @@ void PrepareScalarData(const Track& track, const Metrics& metrics, const Weather
     out_vis_track.scalar_min_vals = {nan, nan};
     out_vis_track.scalar_max_vals = {nan, nan};
 
-    size_t sampled_pos = 0;
+    size_t sampled_end = 0;
 
-    // loop over all track segments
+    /* Loop over all track segments */
     for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
         const auto& trk_pts = track.segments[segment_idx].points;
         const auto& met_pts = metrics.segments[segment_idx].points;
         auto& vis_seg = out_vis_track.segments[segment_idx];
 
-        const size_t sampled_begin = sampled_pos;
-        while ((sampled_pos < track.sampled_points.size())
-               && (track.sampled_points[sampled_pos].segment_idx == segment_idx)) {
-            sampled_pos++;
+        // find sample boundaries for this segment: [sampled_begin, sampled_end)
+        const size_t sampled_begin = sampled_end;
+        while ((sampled_end < track.sampled_points.size()) && (track.sampled_points[sampled_end].segment_idx == segment_idx)) {
+            sampled_end++;
         }
-        const size_t sampled_end = sampled_pos;
 
+        // reset scalar colors (set to white)
         for (auto& pt : vis_seg.points) {
             pt.scalar_colors = {COLOR_WHITE, COLOR_WHITE};
         }
 
+        // reset scalar ranges
         for (auto& ranges : vis_seg.scalar_ranges) {
             ranges.clear();
         }
 
-        // loop over both scalars; skip when NONE
+        /* Loop over both scalars; skip when NONE */
         for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
             const ScalarParam scalar = scalars[scalar_idx];
 
@@ -206,68 +207,114 @@ void PrepareScalarData(const Track& track, const Metrics& metrics, const Weather
                 if ((!std::isfinite(max_val)) || (val > max_val)) max_val = val;
             };
 
-            /* Metrics */
-            if (scalar == ScalarParam::BOAT_SPEED) {
+            /* Metrics (per-point) */
+            if (scalar == ScalarParam::BOAT_SPEED) { // only boat speed for now
                 bool prev_val_ok = false;
 
                 // iterate over all track points; each has its own value, no interpolation; update vis points and edges
-                for (size_t i = 0; i < trk_pts.size(); i++) {
+                for (size_t pt_idx = 0; pt_idx < trk_pts.size(); pt_idx++) {
                     double val = 0.0;
-                    const bool val_ok = TryGetScalarValue(nullptr, met_pts[i], scalar, val);
+                    const bool val_ok = TryGetScalarValue(nullptr, met_pts[pt_idx], scalar, val);
 
                     if (val_ok) {
                         update_min_max(val);
-                        vis_seg.points[i].scalar_colors[scalar_idx] = GetScalarColor(scalar, val);
+                        vis_seg.points[pt_idx].scalar_colors[scalar_idx] = GetScalarColor(scalar, val);
                     }
 
                     // mark edge with valid data when both neighbors are ok
-                    if ((i > 0) && (prev_val_ok) && (val_ok)) {
-                        edge_has_data[i - 1] = true;
+                    if ((pt_idx > 0) && (prev_val_ok) && (val_ok)) {
+                        edge_has_data[pt_idx - 1] = true;
                     }
 
                     prev_val_ok = val_ok;
                 }
             }
 
-            /* Weather */
+            /* Metrics (per-point) + Weather (per-sample) */
+            else if (scalar == ScalarParam::WIND_ANGLE) { // only wind angle for now
+
+                // declare prev sample flag, value, direction & idx; updated on every sample
+                bool prev_ok = false;
+                size_t prev_idx = 0;
+                double prev_val = 0.0;
+                double prev_dir = 0.0;
+
+                // iterate over sampled track points; get wind; interpolate between points; compare it with course of every point; update vis points and edges
+                for (size_t sample_pos = sampled_begin; sample_pos < sampled_end; sample_pos++) {
+                    const size_t next_idx = track.sampled_points[sample_pos].point_idx;
+
+                    // get the next sampled wind
+                    double next_val = 0.0;
+                    double next_dir = 0.0;
+                    const WeatherData* next_data = weather.Find(trk_pts[next_idx]);
+                    const bool next_ok = TryGetVectorValue(next_data, VectorParam::WIND, next_val, next_dir);
+
+                    // update vis point and edge when both neighboring samples have wind
+                    if ((prev_ok) && (next_ok)) {
+                        for (size_t curr_idx = prev_idx; curr_idx <= next_idx; curr_idx++) {
+                            // interpolate wind direction, get vis point value
+                            const double frac = GetTrackPointFraction(trk_pts, prev_idx, next_idx, curr_idx);
+                            const double wind_dir = InterpolateVector(prev_val, prev_dir, next_val, next_dir, frac).second;
+                            const double vis_val = std::fabs(GetWindAngle(wind_dir, met_pts[curr_idx].course));
+
+                            update_min_max(vis_val);
+
+                            // set vis point color
+                            vis_seg.points[curr_idx].scalar_colors[scalar_idx] = GetScalarColor(scalar, vis_val);
+                        }
+
+                        // mark every track edge with valid data
+                        for (size_t curr_idx = prev_idx; curr_idx < next_idx; curr_idx++) {
+                            edge_has_data[curr_idx] = true;
+                        }
+                    }
+
+                    prev_ok = next_ok;
+                    prev_idx = next_idx;
+                    prev_val = next_val;
+                    prev_dir = next_dir;
+                }
+            }
+
+            /* Weather (per-sample) */
             else {
-                bool has_prev = false;
-                bool prev_val_ok = false;
+
+                // declare prev sample flag, value & idx; updated on every sample
+                bool prev_ok = false;
                 size_t prev_idx = 0;
                 double prev_val = 0.0;
 
                 // iterate over sampled track points; get scalar value; interpolate between points; update vis points and edges
                 for (size_t sample_pos = sampled_begin; sample_pos < sampled_end; sample_pos++) {
-                    const size_t i = track.sampled_points[sample_pos].point_idx;
+                    const size_t next_idx = track.sampled_points[sample_pos].point_idx;
 
-                    // get the current sampled value
-                    double curr_val = 0.0;
-                    const WeatherData* data = weather.Find(trk_pts[i]);
-                    const bool curr_val_ok = TryGetScalarValue(data, met_pts[i], scalar, curr_val);
+                    // get the next sampled value
+                    double next_val = 0.0;
+                    const WeatherData* next_data = weather.Find(trk_pts[next_idx]);
+                    const bool next_ok = TryGetScalarValue(next_data, met_pts[next_idx], scalar, next_val);
 
-                    if (curr_val_ok) update_min_max(curr_val);
+                    if (next_ok) update_min_max(next_val);
 
                     // update vis point and edge when both neighboring samples have valid values
-                    if ((has_prev) && (prev_val_ok) && (curr_val_ok)) {
-                        for (size_t j = prev_idx; j <= i; j++) {
+                    if ((prev_ok) && (next_ok)) {
+                        for (size_t curr_idx = prev_idx; curr_idx <= next_idx; curr_idx++) {
                             // interpolate scalar value, get vis point value
-                            const double frac = GetTrackPointFraction(trk_pts, prev_idx, i, j);
-                            const double val = InterpolateLinear(prev_val, curr_val, frac);
+                            const double frac = GetTrackPointFraction(trk_pts, prev_idx, next_idx, curr_idx);
+                            const double vis_val = InterpolateLinear(prev_val, next_val, frac);
 
                             // set vis point color
-                            vis_seg.points[j].scalar_colors[scalar_idx] = GetScalarColor(scalar, val);
+                            vis_seg.points[curr_idx].scalar_colors[scalar_idx] = GetScalarColor(scalar, vis_val);
                         }
 
                         // mark every track edge with valid data
-                        for (size_t j = prev_idx; j < i; j++) {
-                            edge_has_data[j] = true;
+                        for (size_t curr_idx = prev_idx; curr_idx < next_idx; curr_idx++) {
+                            edge_has_data[curr_idx] = true;
                         }
                     }
 
-                    has_prev = true;
-                    prev_val_ok = curr_val_ok;
-                    prev_idx = i;
-                    prev_val = curr_val;
+                    prev_ok = next_ok;
+                    prev_idx = next_idx;
+                    prev_val = next_val;
                 }
             }
 
@@ -316,7 +363,7 @@ void PrepareVectorData(const Track& track, const Weather& weather, const VisPara
         double dir = 0.0;
 
         // try get vector val & dir, then get icon idx and save to sample
-        if ((!data) || (!TryGetVectorValue(*data, params.vector, val, dir))) continue;
+        if (!TryGetVectorValue(data, params.vector, val, dir)) continue;
         if (!MrImgEngine::TryGetVectorIconIndex(params.vector, val, sample.vector_icon_idx)) continue;
 
         sample.vector_dir = dir;

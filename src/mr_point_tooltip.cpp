@@ -155,7 +155,14 @@ void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met
         }
 
         const wxString value_text = wxNumberFormatter::ToString(ConvertScalarValue(scalar, value, m_settings), 2, wxNumberFormatter::Style_NoTrailingZeroes);
-        m_values[row_idx]->SetLabel(value_text + wxT(" ") + GetScalarUnitLabel(scalar, m_settings));
+        wxString label = value_text + wxT(" ") + GetScalarUnitLabel(scalar, m_settings);
+
+        // exception for wind angle - add left/right indication
+        if (scalar == ScalarParam::WIND_ANGLE) {
+            label += (GetWindAngle(data->wind_direction_10m, met_pt.course) < 0.0) ? wxT(" left") : wxT(" right");
+        }
+
+        m_values[row_idx]->SetLabel(label);
         row_idx++;
     }
 

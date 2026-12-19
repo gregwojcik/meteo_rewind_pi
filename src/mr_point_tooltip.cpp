@@ -63,7 +63,14 @@ wxString GetWeatherCodeDescription(int weather_code)
 /* Returns description of the side the wind comes from for a given wind direction and course */
 wxString GetWindSideDescription(double wind_direction, double course)
 {
-    return (GetWindAngle(wind_direction, course) < 0.0) ? wxT("left") : wxT("right");
+    const double angle = GetWindAngle(wind_direction, course);
+
+    wxString side = (angle < 0.0) ? wxT("left") : wxT("right");
+
+    if (std::fabs(angle) < 60.0) return wxT("front ") + side;
+    if (std::fabs(angle) > 120.0) return wxT("back ") + side;
+
+    return side;
 }
 
 /* Returns description of the day phase for a given sun elevation */

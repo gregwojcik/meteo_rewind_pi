@@ -7,7 +7,6 @@
 
 namespace {
 
-constexpr double SUNRISE_ZENITH_DEG = 90.833;       // NOAA sunrise/sunset
 constexpr double UNIX_EPOCH_JD = 2440587.5;         // Julian day of 1970-01-01 00:00 UTC
 constexpr double J2000_JD = 2451545.0;              // Julian day of 2000-01-01 12:00
 constexpr double DAYS_PER_JULIAN_CENTURY = 36525.0; // days in a Julian century
@@ -100,7 +99,12 @@ double GetSolarZenith(double lat, double lon, std::time_t timestamp)
 
 } // namespace
 
-bool IsDaytime(double lat, double lon, std::time_t timestamp)
+double GetSunElevation(double lat, double lon, std::time_t timestamp)
 {
-    return GetSolarZenith(lat, lon, timestamp) <= SUNRISE_ZENITH_DEG;
+    return 90.0 - GetSolarZenith(lat, lon, timestamp);
+}
+
+bool IsDaytime(double sun_elevation)
+{
+    return sun_elevation >= SUN_DAY_LIMIT_DEG;
 }

@@ -13,6 +13,7 @@
 #include "ocpn_plugin.h"
 
 #include "mr_globals.h"
+#include "mr_noaa_solar.h"
 #include "mr_settings.h"
 #include "mr_utils.h"
 #include "mr_vis_engine.h"
@@ -197,22 +198,25 @@ void MrVisEngine::DrawTrackMarkersGL(const Track& track, float track_width) cons
     glEnable(GL_POINT_SMOOTH);
 }
 
-void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset) const
+void MrVisEngine::RenderScalarsGL(const Metrics& metrics, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset) const
 {
     const bool settings_draw_day_night = m_settings.GetDrawDayNight();
 
     /* Track segments */
-    for (const auto& vis : m_vis_track.segments) {
+    for (size_t seg_idx = 0; seg_idx < m_vis_track.segments.size(); seg_idx++) {
+
+        const auto& vis_seg = m_vis_track.segments[seg_idx];
+        const auto& met_pts = metrics.segments[seg_idx].points;
 
         // draw prepared range; use stored scalar colors for the gradient, day/night colors (if enabled) or black for the underlay
         const auto draw_range = [&](const VisRange& range, GLenum primitive, size_t scalar_idx, bool is_gradient) {
             glBegin(primitive);
 
             for (size_t i = range.first_idx; i <= range.last_idx; i++) {
-                const auto& pt = vis.points[i];
+                const auto& pt = vis_seg.points[i];
 
                 const VisColor underlay_col = (settings_draw_day_night)
-                                                ? GetDayNightColor(pt.is_day)
+                                                ? GetDayNightColor(IsDaytime(met_pts[i].sun_elevation))
                                                 : COLOR_BLACK;
                 const VisColor col = (is_gradient)
                                        ? pt.scalar_colors[scalar_idx]
@@ -232,13 +236,13 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
             SetGLColor(COLOR_BLACK);
 
             glBegin(GL_LINE_STRIP);
-            for (const auto& pt : vis.points) {
+            for (const auto& pt : vis_seg.points) {
                 glVertex2f(pt.x, pt.y);
             }
             glEnd();
 
             glBegin(GL_POINTS);
-            for (const auto& pt : vis.points) {
+            for (const auto& pt : vis_seg.points) {
                 glVertex2f(pt.x, pt.y);
             }
             glEnd();
@@ -253,7 +257,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
-                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
+                for (const auto& range : vis_seg.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
 
                     draw_range(range, GL_LINE_STRIP, scalar_idx, false);
@@ -271,7 +275,7 @@ void MrVisEngine::RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, siz
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
-                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
+                for (const auto& range : vis_seg.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
 
                     draw_range(range, GL_LINE_STRIP, scalar_idx, true);

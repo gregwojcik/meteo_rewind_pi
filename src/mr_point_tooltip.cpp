@@ -7,6 +7,7 @@
 #include <wx/statline.h>
 #include <wx/stattext.h>
 
+#include "mr_globals.h"
 #include "mr_img_engine.h"
 #include "mr_point_tooltip.h"
 #include "mr_settings.h"
@@ -17,6 +18,11 @@ namespace {
 
 constexpr int TOOLTIP_OFFSET = 16;
 constexpr int TOOLTIP_PADDING = 6;
+
+
+/* **************************************** */
+/*            Value Descriptions            */
+/* **************************************** */
 
 /* Returns description for a given weather code */
 wxString GetWeatherCodeDescription(int weather_code)
@@ -52,6 +58,30 @@ wxString GetWeatherCodeDescription(int weather_code)
         case 99: return wxT("Thunderstorm with heavy hail");
         default: return wxEmptyString;
     }
+}
+
+/* Returns description of the side the wind comes from for a given wind direction and course */
+wxString GetWindSideDescription(double wind_direction, double course)
+{
+    const double angle = GetWindAngle(wind_direction, course);
+
+    wxString side = (angle < 0.0) ? wxT("left") : wxT("right");
+
+    if (std::fabs(angle) < 60.0) return wxT("front ") + side;
+    if (std::fabs(angle) > 120.0) return wxT("back ") + side;
+
+    return side;
+}
+
+/* Returns description of the day phase for a given sun elevation */
+wxString GetSunPhaseDescription(double sun_elevation)
+{
+    if (sun_elevation >= SUN_DAY_LIMIT_DEG) return wxT("day");
+    if (sun_elevation >= SUN_CIVIL_TWILIGHT_LIMIT_DEG) return wxT("civil twilight");
+    if (sun_elevation >= SUN_NAUTICAL_TWILIGHT_LIMIT_DEG) return wxT("nautical twilight");
+    if (sun_elevation >= SUN_ASTRONOMICAL_TWILIGHT_LIMIT_DEG) return wxT("astronomical twilight");
+
+    return wxT("night");
 }
 
 } // namespace
@@ -176,9 +206,14 @@ void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met
         const wxString value_text = wxNumberFormatter::ToString(ConvertScalarValue(scalar, value, m_settings), 2, wxNumberFormatter::Style_NoTrailingZeroes);
         wxString label = value_text + wxT(" ") + GetScalarUnitLabel(scalar, m_settings);
 
-        // exception for wind angle - add left/right indication
+        // wind angle - add side the wind comes from
         if (scalar == ScalarParam::WIND_ANGLE) {
-            label += (GetWindAngle(data->wind_direction_10m, met_pt.course) < 0.0) ? wxT(" left") : wxT(" right");
+            label += wxT(" ") + GetWindSideDescription(data->wind_direction_10m, met_pt.course);
+        }
+
+        // sun elevation - add day phase
+        if (scalar == ScalarParam::SUN_ELEVATION) {
+            label += wxT(" ") + GetSunPhaseDescription(value);
         }
 
         m_values[row_idx]->SetLabel(label);

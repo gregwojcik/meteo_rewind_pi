@@ -106,7 +106,7 @@ private:
     // Select track points using distance and time sampling thresholds
     int SamplePoints(Track& track, const Weather& weather, int& cached_count);
 
-    // Calculate per-point metrics (speed) for the final track
+    // Calculate per-point metrics (speed, course, sun elevation) for the final track
     void CalculateMetrics(const Track& track, Metrics& out_metrics);
 };
 

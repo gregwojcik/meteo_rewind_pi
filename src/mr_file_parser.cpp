@@ -14,6 +14,7 @@
 
 #include "mr_file_parser.h"
 #include "mr_globals.h"
+#include "mr_noaa_solar.h"
 #include "mr_units.h"
 #include "mr_utils.h"
 
@@ -868,6 +869,7 @@ int MrFileParser::SamplePoints(Track& track, const Weather& weather, int& cached
     - total time (s)
     - boat speed avg / max / pts (kt)
     - course over ground (°)
+    - sun elevation (°)
 
     Takes:
     - `track` - (in): track to calculate metrics from
@@ -911,6 +913,9 @@ void MrFileParser::CalculateMetrics(const Track& track, Metrics& out_metrics)
             // calculate course : uses prev and next to get initial bearing (here: difference against north)
             const double course = InitialBearing(prev.lat, prev.lon, next.lat, next.lon);
             met_pts[i].course = course; // set course to metrics point
+
+            // calculate sun elevation : depends only on curr position and time
+            met_pts[i].sun_elevation = GetSunElevation(curr.lat, curr.lon, curr.timestamp);
 
             max_speed = std::max(max_speed, speed);
             total_dist += dist_prev;

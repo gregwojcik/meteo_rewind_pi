@@ -18,6 +18,7 @@
 #include "ocpn_plugin.h"
 
 #include "mr_globals.h"
+#include "mr_noaa_solar.h"
 #include "mr_settings.h"
 #include "mr_utils.h"
 #include "mr_vis_engine.h"
@@ -130,12 +131,15 @@ void MrVisEngine::DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_wid
     dc.DrawRectangle(last_px.x - (center_size / 2), last_px.y - (center_size / 2), center_size, center_size);
 }
 
-void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset) const
+void MrVisEngine::RenderScalarsDC(wxDC& dc, const Metrics& metrics, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset) const
 {
     const bool settings_draw_day_night = m_settings.GetDrawDayNight();
 
     /* Track segments */
-    for (const auto& vis : m_vis_track.segments) {
+    for (size_t seg_idx = 0; seg_idx < m_vis_track.segments.size(); seg_idx++) {
+
+        const auto& vis_seg = m_vis_track.segments[seg_idx];
+        const auto& met_pts = metrics.segments[seg_idx].points;
 
         // get the point shifted to the selected scalar side
         const auto get_offset_pt = [&](const VisPoint& pt, size_t scalar_idx) {
@@ -149,9 +153,9 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
         const auto draw_center_line = [&]() {
             dc.SetPen(CreateVisPen(SetWxColour(COLOR_BLACK), VIS_LINE_CENTER_WIDTH));
 
-            for (size_t i = 0; i + 1 < vis.points.size(); i++) {
-                const auto& p0 = vis.points[i];
-                const auto& p1 = vis.points[i + 1];
+            for (size_t i = 0; i + 1 < vis_seg.points.size(); i++) {
+                const auto& p0 = vis_seg.points[i];
+                const auto& p1 = vis_seg.points[i + 1];
 
                 dc.DrawLine(
                     static_cast<int>(std::lround(p0.x)),
@@ -165,15 +169,15 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
-                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
+                for (const auto& range : vis_seg.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
 
                     for (size_t i = range.first_idx; i < range.last_idx; i++) {
-                        const wxPoint p0 = get_offset_pt(vis.points[i], scalar_idx);
-                        const wxPoint p1 = get_offset_pt(vis.points[i + 1], scalar_idx);
+                        const wxPoint p0 = get_offset_pt(vis_seg.points[i], scalar_idx);
+                        const wxPoint p1 = get_offset_pt(vis_seg.points[i + 1], scalar_idx);
 
                         const auto col = (settings_draw_day_night)
-                                           ? GetDayNightColor(vis.points[i + 1].is_day)
+                                           ? GetDayNightColor(IsDaytime(met_pts[i + 1].sun_elevation))
                                            : COLOR_BLACK;
 
                         dc.SetPen(CreateVisPen(SetWxColour(col), VIS_LINE_UNDERLAY_WIDTH));
@@ -187,12 +191,12 @@ void MrVisEngine::RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& sc
             for (size_t scalar_idx = 0; scalar_idx < scalars.size(); scalar_idx++) {
                 if (scalars[scalar_idx] == ScalarParam::NONE) continue;
 
-                for (const auto& range : vis.scalar_ranges[scalar_idx]) {
+                for (const auto& range : vis_seg.scalar_ranges[scalar_idx]) {
                     if (!range.has_data) continue;
 
                     for (size_t i = range.first_idx; i < range.last_idx; i++) {
-                        const auto& p0 = vis.points[i];
-                        const auto& p1 = vis.points[i + 1];
+                        const auto& p0 = vis_seg.points[i];
+                        const auto& p1 = vis_seg.points[i + 1];
                         const auto& col = p0.scalar_colors[scalar_idx];
 
                         const wxPoint offset_p0 = get_offset_pt(p0, scalar_idx);

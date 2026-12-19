@@ -71,6 +71,8 @@ struct MetricsPoint {
 
     double speed  = std::numeric_limits<double>::quiet_NaN();  // kt
     double course = std::numeric_limits<double>::quiet_NaN();  // [0°, 360°)
+
+    double sun_elevation = std::numeric_limits<double>::quiet_NaN();  // [-90°, 90°]
 };
 
 // `MetricsSegment` - collection of `MetricsPoint`s; matches `TrackSegment`
@@ -385,6 +387,7 @@ enum class ScalarParam : std::uint8_t {
     OCEAN_CURRENT_VELOCITY,
     BOAT_SPEED,
     WIND_ANGLE,
+    SUN_ELEVATION,
 };
 
 // `VectorParam` - visualization parameter for vector data, should be used with `VECTOR_PARAMS` registry
@@ -422,9 +425,6 @@ struct VisPoint {
 
     // scalar data; updated on scalar param selection or weather change
     std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
-
-    // day/night data; updated on track change
-    bool is_day = true;
 };
 
 // `VisSample` - vector and symbol data for a single sampled point; follows `Track::sampled_points`
@@ -502,6 +502,7 @@ inline const VisParamDef<ScalarParam> SCALAR_PARAMS[] = {
     { ScalarParam::OCEAN_CURRENT_VELOCITY,  wxT("Ocean Current (Vel.)") },
     { ScalarParam::BOAT_SPEED,              wxT("Boat Speed")           },
     { ScalarParam::WIND_ANGLE,              wxT("Wind Angle")           },
+    { ScalarParam::SUN_ELEVATION,           wxT("Sun Elevation")        },
 };
 
 // `VECTOR_PARAMS` - registry for vector visualization parameters

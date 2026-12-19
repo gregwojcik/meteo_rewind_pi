@@ -208,7 +208,8 @@ void PrepareScalarData(const Track& track, const Metrics& metrics, const Weather
             };
 
             /* Metrics (per-point) */
-            if (scalar == ScalarParam::BOAT_SPEED) { // only boat speed for now
+            if (scalar == ScalarParam::BOAT_SPEED
+                || scalar == ScalarParam::SUN_ELEVATION) {
                 bool prev_val_ok = false;
 
                 // iterate over all track points; each has its own value, no interpolation; update vis points and edges
@@ -374,13 +375,14 @@ void PrepareVectorData(const Track& track, const Weather& weather, const VisPara
 
     Takes:
     - `const Track& track`
+    - `const Metrics& metrics`
     - `const Weather& weather`
     - `const VisParams& params`
 
     Updates:
     - `symbol_icon_idx` for each sample
 */
-void PrepareSymbolData(const Track& track, const Weather& weather, const VisParams& params, VisTrack& out_vis_track)
+void PrepareSymbolData(const Track& track, const Metrics& metrics, const Weather& weather, const VisParams& params, VisTrack& out_vis_track)
 {
     const bool use_weather_code = params.GetSymbolCount() == 1;
 
@@ -393,31 +395,8 @@ void PrepareSymbolData(const Track& track, const Weather& weather, const VisPara
         const WeatherData* data = weather.Find(pt);
         if (!data) continue;
 
-        MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, IsDaytime(pt.lat, pt.lon, pt.timestamp), sample.symbol_icon_idx);
-    }
-}
-
-/* Prepares day/night state for rendering by calculating solar position for each track point.
-
-    Takes:
-    - `const Track& track`
-
-    Updates:
-    - `is_day` for each track point
-*/
-void PrepareDayNightData(const Track& track, VisTrack& out_vis_track)
-{
-    for (size_t segment_idx = 0; segment_idx < track.segments.size(); segment_idx++) {
-
-        // get track points and vis points references for current segment
-        const auto& pts = track.segments[segment_idx].points;
-        auto& vis_pts = out_vis_track.segments[segment_idx].points;
-
-        // calculate day/night for each track point; save to vis point
-        for (size_t i = 0; i < pts.size(); i++) {
-            const auto& pt = pts[i];
-            vis_pts[i].is_day = IsDaytime(pt.lat, pt.lon, pt.timestamp);
-        }
+        const auto& met_pt = sample.index.GetPoint(metrics);
+        MrImgEngine::TryGetWeatherCodeIconIndex(data->weather_code, IsDaytime(met_pt.sun_elevation), sample.symbol_icon_idx);
     }
 }
 

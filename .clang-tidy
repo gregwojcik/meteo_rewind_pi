@@ -26,6 +26,7 @@ Checks: >
   -readability-uppercase-literal-suffix,
   -readability-convert-member-functions-to-static,
   -readability-use-anyofallof,
+  -readability-redundant-parentheses,
   -modernize-use-trailing-return-type,
   -modernize-avoid-c-arrays,
   -modernize-use-nodiscard,

@@ -46,6 +46,7 @@
 #include "mr_settings.h"
 #include "mr_vis_engine.h"
 
+// NOLINTNEXTLINE(misc-multiple-inheritance)
 class meteo_rewind_pi : public opencpn_plugin_118, public wxEvtHandler {
 public:
     meteo_rewind_pi(void* ppimgr);

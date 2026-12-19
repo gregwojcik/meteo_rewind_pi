@@ -17,6 +17,7 @@ Checks: >
   -bugprone-easily-swappable-parameters,
   -bugprone-suspicious-enum-usage,
   -bugprone-forward-declaration-namespace,
+  -bugprone-throwing-static-initialization,
   -clang-analyzer-optin.cplusplus.VirtualCall,
   -readability-magic-numbers,
   -readability-braces-around-statements,

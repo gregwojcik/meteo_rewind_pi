@@ -22,6 +22,8 @@ wxDEFINE_EVENT(EVT_FILE_OP_COMPLETE, wxThreadEvent);
 
 /* GPX Weather Fields */
 
+namespace {
+
 struct WeatherDoubleField {
 
     const char* name;
@@ -37,6 +39,8 @@ struct WeatherIntField {
 
     int WeatherData::* member;
 };
+
+} // namespace
 
 static constexpr const char* METEO_REWIND_REPO = "https://github.com/gregwojcik/meteo_rewind_pi";
 static constexpr const char* METEO_REWIND_GPX_SCHEMA = "https://github.com/gregwojcik/meteo_rewind_pi/blob/main/docs/gpx_schemas/v1";
@@ -230,7 +234,7 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
         FileTrack track;
 
         // read & save track name if exists
-        tinyxml2::XMLElement* name_el = trk->FirstChildElement("name");
+        const tinyxml2::XMLElement* name_el = trk->FirstChildElement("name");
         if (name_el && name_el->GetText()) {
             track.name = name_el->GetText();
         }
@@ -259,7 +263,7 @@ FileError MrFileParser::Parse(const ParseOptions& parse_opts, FileEntry& out_ent
                 if (point.lon == 180.0) point.lon = -180.0;
 
                 // <time> & skip invalid points
-                tinyxml2::XMLElement* time_el = trkpt->FirstChildElement("time");
+                const tinyxml2::XMLElement* time_el = trkpt->FirstChildElement("time");
                 if (!time_el) continue;
 
                 const char* time_str = time_el->GetText();
@@ -585,7 +589,7 @@ bool MrFileParser::ReadWeatherExtensions(tinyxml2::XMLElement* trkpt, WeatherDat
     tinyxml2::XMLElement* extensions = trkpt->FirstChildElement("extensions");
     if (!extensions) return false;
 
-    tinyxml2::XMLElement* weather_el = extensions->FirstChildElement("mr:weather");
+    const tinyxml2::XMLElement* weather_el = extensions->FirstChildElement("mr:weather");
     if (!weather_el) return false;
 
     bool has_fields = false;

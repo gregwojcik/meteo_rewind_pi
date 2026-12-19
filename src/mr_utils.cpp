@@ -33,6 +33,8 @@ std::time_t IsoToTimestamp(const char* iso_datetime)
     if (!iso_datetime) return 0;
 
     struct tm t = {};
+
+    // NOLINTNEXTLINE(bugprone-unchecked-string-to-number-conversion)
     const int matched = sscanf(iso_datetime, "%d-%d-%dT%d:%d:%d",
         &t.tm_year, &t.tm_mon, &t.tm_mday,
         &t.tm_hour, &t.tm_min, &t.tm_sec);

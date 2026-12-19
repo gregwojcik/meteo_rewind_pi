@@ -974,8 +974,7 @@ void MrControlDialog::OnScalarChanged(wxCommandEvent& event)
 {
     // get state of control that triggered event
     auto* choice = static_cast<wxBitmapComboBox*>(event.GetEventObject());
-    const auto selected = static_cast<ScalarParam>(
-        (intptr_t)choice->GetClientData(choice->GetSelection()));
+    const auto selected = static_cast<ScalarParam>(reinterpret_cast<intptr_t>(choice->GetClientData(choice->GetSelection())));
 
     // get state of other scalar control
     const auto& params = m_model.GetVisParams();
@@ -999,17 +998,17 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& /*event*/)
 
     const int sel1 = m_choice_scalar1->GetSelection();
     params.scalar1 = (sel1 != wxNOT_FOUND)
-                       ? static_cast<ScalarParam>((intptr_t)m_choice_scalar1->GetClientData(sel1))
+                       ? static_cast<ScalarParam>(reinterpret_cast<intptr_t>(m_choice_scalar1->GetClientData(sel1)))
                        : ScalarParam::NONE;
 
     const int sel2 = m_choice_scalar2->GetSelection();
     params.scalar2 = (sel2 != wxNOT_FOUND)
-                       ? static_cast<ScalarParam>((intptr_t)m_choice_scalar2->GetClientData(sel2))
+                       ? static_cast<ScalarParam>(reinterpret_cast<intptr_t>(m_choice_scalar2->GetClientData(sel2)))
                        : ScalarParam::NONE;
 
     const int sel_vec = m_choice_vector->GetSelection();
     params.vector = (sel_vec != wxNOT_FOUND)
-                      ? static_cast<VectorParam>((intptr_t)m_choice_vector->GetClientData(sel_vec))
+                      ? static_cast<VectorParam>(reinterpret_cast<intptr_t>(m_choice_vector->GetClientData(sel_vec)))
                       : VectorParam::NONE;
 
     params.weather_code = m_chk_weather_code->GetValue();
@@ -1098,7 +1097,7 @@ void MrControlDialog::OnUnitChanged(wxCommandEvent& event)
 {
     // read current settings and event source
     MrSettings settings = m_settings;
-    wxObject* source = event.GetEventObject();
+    const wxObject* source = event.GetEventObject();
 
     // update settings based on which control triggered the event
     if (source == m_choice_temp_unit) {
@@ -1861,7 +1860,7 @@ void MrControlDialog::BuildScalarChoices()
 
         for (const auto& def : SCALAR_PARAMS) {
             // add to list, store id as client data
-            choice->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id); // NOLINT(performance-no-int-to-ptr)
+            choice->Append(def.label, m_img_engine.GetParamIcon(def.id), reinterpret_cast<void*>(static_cast<intptr_t>(def.id))); // NOLINT(performance-no-int-to-ptr)
         }
 
         choice->SetSelection(0);
@@ -1875,7 +1874,7 @@ void MrControlDialog::BuildVectorChoices()
 
     for (const auto& def : VECTOR_PARAMS) {
         // add to list, store id as client data
-        m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), (void*)(intptr_t)def.id); // NOLINT(performance-no-int-to-ptr)
+        m_choice_vector->Append(def.label, m_img_engine.GetParamIcon(def.id), reinterpret_cast<void*>(static_cast<intptr_t>(def.id))); // NOLINT(performance-no-int-to-ptr)
     }
 
     m_choice_vector->SetSelection(0);

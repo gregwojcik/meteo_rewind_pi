@@ -327,7 +327,7 @@ bool MrApiFetcher::FetchWeather(wxEvtHandler* owner, const FetchRequest& request
             if (m_cancel_req) break; // break before processing completed jobs
 
             int msgs_left = 0;
-            CURLMsg* msg = nullptr;
+            const CURLMsg* msg = nullptr;
 
             // process completed jobs
             while ((msg = curl_multi_info_read(handles.multi, &msgs_left))) {

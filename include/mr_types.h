@@ -71,6 +71,8 @@ struct MetricsPoint {
 
     double speed  = std::numeric_limits<double>::quiet_NaN();  // kt
     double course = std::numeric_limits<double>::quiet_NaN();  // [0°, 360°)
+
+    double sun_elevation = std::numeric_limits<double>::quiet_NaN();  // [-90°, 90°]
 };
 
 // `MetricsSegment` - collection of `MetricsPoint`s; matches `TrackSegment`
@@ -422,9 +424,6 @@ struct VisPoint {
 
     // scalar data; updated on scalar param selection or weather change
     std::array<VisColor, 2> scalar_colors = { VisColor{ 255, 255, 255, 255 }, VisColor{ 255, 255, 255, 255 } };
-
-    // day/night data; updated on track change
-    bool is_day = true;
 };
 
 // `VisSample` - vector and symbol data for a single sampled point; follows `Track::sampled_points`

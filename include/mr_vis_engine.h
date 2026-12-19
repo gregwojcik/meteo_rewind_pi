@@ -58,8 +58,8 @@ private:
     void DrawTrackMarkersGL(const Track& track, float track_width) const;
     void DrawTrackMarkersDC(wxDC& dc, const Track& track, int track_width) const;
 
-    void RenderScalarsGL(const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset) const;
-    void RenderScalarsDC(wxDC& dc, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset) const;
+    void RenderScalarsGL(const Metrics& metrics, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, float scalar_offset) const;
+    void RenderScalarsDC(wxDC& dc, const Metrics& metrics, const std::array<ScalarParam, 2>& scalars, size_t scalar_count, double scalar_offset) const;
 
     void RenderVectorsGL(VectorParam param, const std::vector<unsigned int>& textures, double track_half_width, double rotation, float obj_scale) const;
     void RenderVectorFallbackGL(VectorParam param, double track_half_width, double rotation, float obj_scale) const;
@@ -100,7 +100,6 @@ private:
     bool m_is_scalar_valid = false;    // scalar params, weather
     bool m_is_vector_valid = false;    // vector param, weather
     bool m_is_symbol_valid = false;    // weather code, weather
-    bool m_is_day_night_valid = false; // track only
     bool m_is_viewport_valid = false;  // viewport, need for normals
     bool m_is_selection_valid = false; // vector, symbol, projection, object scale, zoom end
 

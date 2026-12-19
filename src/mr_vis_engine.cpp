@@ -71,7 +71,6 @@ void MrVisEngine::ResetVisData()
     m_is_scalar_valid = false;
     m_is_vector_valid = false;
     m_is_symbol_valid = false;
-    m_is_day_night_valid = false;
     m_is_viewport_valid = false;
     m_is_selection_valid = false;
 }
@@ -146,13 +145,8 @@ void MrVisEngine::UpdateVisData(PlugIn_ViewPort& vp, const Track& track, const M
     }
 
     if (!m_is_symbol_valid) {
-        PrepareSymbolData(track, weather, params, m_vis_track);
+        PrepareSymbolData(track, metrics, weather, params, m_vis_track);
         m_is_symbol_valid = true;
-    }
-
-    if (!m_is_day_night_valid) {
-        PrepareDayNightData(track, m_vis_track);
-        m_is_day_night_valid = true;
     }
 
     // selection reads vector and symbol data, so it runs after them
@@ -256,7 +250,7 @@ void MrVisEngine::RenderTrackGL(PlugIn_ViewPort& vp, float obj_scale, double gui
         RenderProgressGL(track, weather);
     }
     else {
-        RenderScalarsGL(scalars, scalar_count, static_cast<GLfloat>(scalar_offset));
+        RenderScalarsGL(metrics, scalars, scalar_count, static_cast<GLfloat>(scalar_offset));
     }
 
     RenderHoveredPointGL(obj_scale);
@@ -318,7 +312,7 @@ void MrVisEngine::RenderTrackDC(wxDC& dc, PlugIn_ViewPort& vp, float obj_scale, 
         RenderProgressDC(dc, track, weather);
     }
     else {
-        RenderScalarsDC(dc, scalars, scalar_count, scalar_offset);
+        RenderScalarsDC(dc, metrics, scalars, scalar_count, scalar_offset);
     }
 
     RenderHoveredPointDC(dc, obj_scale);

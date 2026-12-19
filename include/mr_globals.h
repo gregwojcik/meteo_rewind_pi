@@ -38,6 +38,12 @@ constexpr double SEGMENTING_DIST_THRESHOLD_M = 18000.0; // 18 km
 constexpr double DENSITY_TIME_THRESHOLD_S = 30.0; // 30 seconds
 constexpr double DENSITY_DIST_THRESHOLD_M = 24.0; // 24 meters
 
+// Constants for sun events (sun elevation in degrees, lower limits)
+constexpr double SUN_DAY_LIMIT_DEG = -0.833;                  // sunrise/sunset
+constexpr double SUN_CIVIL_TWILIGHT_LIMIT_DEG = -6.0;         // civil dawn/dusk
+constexpr double SUN_NAUTICAL_TWILIGHT_LIMIT_DEG = -12.0;     // nautical dawn/dusk
+constexpr double SUN_ASTRONOMICAL_TWILIGHT_LIMIT_DEG = -18.0; // astronomical dawn/dusk
+
 // Constants for time calculations
 constexpr size_t MINUTE_SEC = 60;
 constexpr size_t HOUR_SEC = 3600;

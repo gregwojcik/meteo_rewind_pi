@@ -14,7 +14,7 @@
 
 namespace {
 
-constexpr int SETTINGS_VERSION = 9;
+constexpr int SETTINGS_VERSION = 10;
 
 /* Returns string value from JSON object; missing or invalid values return empty string. */
 std::string GetStringValue(const nlohmann::json& object, const char* key)
@@ -54,6 +54,11 @@ bool MrSettings::SaveSettings(const wxString& plugin_dir) const
     settings["behavior"] = {
         {"open_vis_after_fetch", m_open_vis_after_fetch},
         {"draw_day_night", m_draw_day_night}};
+    settings["tooltip"] = {
+        {"time", m_show_tooltip_time},
+        {"position", m_show_tooltip_position},
+        {"course", m_show_tooltip_course},
+        {"speed", m_show_tooltip_speed}};
 
     // get filepath and format contents
     const wxString filepath = GetSettingsPath(plugin_dir);
@@ -175,7 +180,7 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
         }
     }
 
-    /** Behavior */
+    /* Behavior */
     const auto behavior_it = settings.find("behavior");
     if ((behavior_it != settings.end()) && (behavior_it->is_object())) {
 
@@ -189,6 +194,31 @@ bool MrSettings::LoadSettings(const wxString& plugin_dir)
 
         if ((day_night_it != behavior_it->end()) && (day_night_it->is_boolean())) {
             loaded.SetDrawDayNight(day_night_it->get<bool>());
+        }
+    }
+
+    /* Tooltip */
+    const auto tooltip_it = settings.find("tooltip");
+    if ((tooltip_it != settings.end()) && (tooltip_it->is_object())) {
+
+        const auto time_it = tooltip_it->find("time");
+        if ((time_it != tooltip_it->end()) && (time_it->is_boolean())) {
+            loaded.SetShowTooltipTime(time_it->get<bool>());
+        }
+
+        const auto position_it = tooltip_it->find("position");
+        if ((position_it != tooltip_it->end()) && (position_it->is_boolean())) {
+            loaded.SetShowTooltipPosition(position_it->get<bool>());
+        }
+
+        const auto course_it = tooltip_it->find("course");
+        if ((course_it != tooltip_it->end()) && (course_it->is_boolean())) {
+            loaded.SetShowTooltipCourse(course_it->get<bool>());
+        }
+
+        const auto speed_it = tooltip_it->find("speed");
+        if ((speed_it != tooltip_it->end()) && (speed_it->is_boolean())) {
+            loaded.SetShowTooltipSpeed(speed_it->get<bool>());
         }
     }
 
@@ -284,7 +314,11 @@ bool MrSettings::operator==(const MrSettings& other) const
         && (m_draw_day_night == other.m_draw_day_night)
         && (m_manual_utc_offset == other.m_manual_utc_offset)
         && (m_auto_utc_offset == other.m_auto_utc_offset)
-        && (m_use_auto_utc_offset == other.m_use_auto_utc_offset);
+        && (m_use_auto_utc_offset == other.m_use_auto_utc_offset)
+        && (m_show_tooltip_time == other.m_show_tooltip_time)
+        && (m_show_tooltip_position == other.m_show_tooltip_position)
+        && (m_show_tooltip_course == other.m_show_tooltip_course)
+        && (m_show_tooltip_speed == other.m_show_tooltip_speed);
 }
 
 bool MrSettings::operator!=(const MrSettings& other) const

@@ -111,20 +111,38 @@ void MrPointTooltip::SetPoint(const TrackPoint& pt, const WeatherData* data, con
     SetContent(data, met_pt, params);
 }
 
-/* Takes track point and metrics and sets the header text; formats timestamp, coordinates and course over ground */
+/* Takes track point and metrics and sets the header text; shows elements enabled in settings (timestamp, coords, COG, SOG) */
 void MrPointTooltip::SetHeader(const TrackPoint& pt, const MetricsPoint& met_pt)
 {
-    const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M", m_settings.GetUtcOffset()).c_str());
-    const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());
-    const wxString course = wxString::Format(wxT("%ld"), std::lround(met_pt.course) % 360);
+    wxString header;
 
-    m_header->SetLabel(wxString::Format(
-        wxT("%s %s  |  %.3f%c, %.3f%c  |  COG %s%c"),
-        timestamp,
-        offset,
-        pt.lat, 0x00B0,
-        pt.lon, 0x00B0,
-        course, 0x00B0));
+    // helper for adding parts to header
+    const auto add_part = [&header](const wxString& part) {
+        if (!header.empty()) header += wxT("  |  ");
+        header += part;
+    };
+
+    /* Add header parts depending on settings */
+
+    if (m_settings.GetShowTooltipTime()) {
+        const wxString timestamp = wxString::FromUTF8(FormatTimestamp(pt.timestamp, "%Y-%m-%d %H:%M", m_settings.GetUtcOffset()).c_str());
+        const wxString offset = wxString::FromUTF8(FormatUtcOffset(m_settings.GetUtcOffset()).c_str());
+        add_part(timestamp + wxT(" ") + offset);
+    }
+    if (m_settings.GetShowTooltipPosition()) {
+        add_part(wxString::Format(wxT("%.3f%c, %.3f%c"), pt.lat, 0x00B0, pt.lon, 0x00B0));
+    }
+    if (m_settings.GetShowTooltipCourse()) {
+        add_part(wxString::Format(wxT("COG %ld%c"), std::lround(met_pt.course) % 360, 0x00B0));
+    }
+    if (m_settings.GetShowTooltipSpeed()) {
+        const wxString speed_text = wxNumberFormatter::ToString(ConvertScalarValue(ScalarParam::BOAT_SPEED, met_pt.speed, m_settings), 1);
+        add_part(wxT("SOG ") + speed_text + wxT(" ") + GetScalarUnitLabel(ScalarParam::BOAT_SPEED, m_settings));
+    }
+
+    // set header text and visibility
+    m_header->SetLabel(header);
+    m_header->Show(!header.empty());
 }
 
 /* Takes weather data, metrics and vis params and sets content text; shows current params and their values at point */
@@ -231,7 +249,7 @@ void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met
     }
 
     // show separator only in full header + content mode
-    m_separator->Show(row_idx > 0);
+    m_separator->Show((m_header->IsShown()) && (row_idx > 0));
 
     GetSizer()->Fit(this);
     GetSizer()->Layout();
@@ -240,6 +258,12 @@ void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met
 /* Shows tooltip at the cursor position; scales tooltip with GUI scale */
 void MrPointTooltip::ShowAtCursor(const wxPoint& cursor, double gui_scale)
 {
+    // hide tooltip if there is no header and no content to show
+    if ((!m_header->IsShown()) && (!m_labels[0]->IsShown())) {
+        Hide();
+        return;
+    }
+
     const wxPoint screen_pos = GetParent()->ClientToScreen(cursor);
     const int offset = static_cast<int>(std::lround(TOOLTIP_OFFSET * gui_scale));
 

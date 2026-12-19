@@ -48,6 +48,22 @@ public:
     void SetUseAutoUtcOffset(bool state) { m_use_auto_utc_offset = state; }
 
     /* **************************************** */
+    /*              Tooltip Header              */
+    /* **************************************** */
+
+    bool GetShowTooltipTime() const { return m_show_tooltip_time; }
+    void SetShowTooltipTime(bool state) { m_show_tooltip_time = state; }
+
+    bool GetShowTooltipPosition() const { return m_show_tooltip_position; }
+    void SetShowTooltipPosition(bool state) { m_show_tooltip_position = state; }
+
+    bool GetShowTooltipCourse() const { return m_show_tooltip_course; }
+    void SetShowTooltipCourse(bool state) { m_show_tooltip_course = state; }
+
+    bool GetShowTooltipSpeed() const { return m_show_tooltip_speed; }
+    void SetShowTooltipSpeed(bool state) { m_show_tooltip_speed = state; }
+
+    /* **************************************** */
     /*             Unit Management              */
     /* **************************************** */
 
@@ -107,6 +123,12 @@ private:
     int  m_manual_utc_offset = 0;
     int  m_auto_utc_offset = 0; // runtime-only
     bool m_use_auto_utc_offset = false;
+
+    // Tooltip
+    bool m_show_tooltip_time     = true;  // time + UTC offset
+    bool m_show_tooltip_position = true;  // lat/lon
+    bool m_show_tooltip_course   = false; // COG
+    bool m_show_tooltip_speed    = false; // SOG
 
     // clang-format on
 };

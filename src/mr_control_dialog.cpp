@@ -497,6 +497,26 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
 
     settings_sizer->Add(behavior_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
 
+    /* Tooltip Header */
+    wxStaticBoxSizer* tooltip_sizer = new wxStaticBoxSizer(wxVERTICAL, settings_page, wxT("Tooltip Header"));
+
+    {
+        m_chk_tooltip_time = new wxCheckBox(settings_page, wxID_ANY, wxT("Date and time"));
+        m_chk_tooltip_position = new wxCheckBox(settings_page, wxID_ANY, wxT("Position"));
+        m_chk_tooltip_course = new wxCheckBox(settings_page, wxID_ANY, wxT("COG"));
+        m_chk_tooltip_speed = new wxCheckBox(settings_page, wxID_ANY, wxT("SOG"));
+
+        wxFlexGridSizer* tooltip_grid = new wxFlexGridSizer(4, FromDIP(4), FromDIP(16));
+        tooltip_grid->Add(m_chk_tooltip_time, 0, wxALIGN_CENTER_VERTICAL);
+        tooltip_grid->Add(m_chk_tooltip_position, 0, wxALIGN_CENTER_VERTICAL);
+        tooltip_grid->Add(m_chk_tooltip_course, 0, wxALIGN_CENTER_VERTICAL);
+        tooltip_grid->Add(m_chk_tooltip_speed, 0, wxALIGN_CENTER_VERTICAL);
+
+        tooltip_sizer->Add(tooltip_grid, 0, wxEXPAND | wxALL, 6);
+    }
+
+    settings_sizer->Add(tooltip_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+
     /* Other Controls */
     {
         m_btn_info = new wxButton(settings_page, wxID_ANY, wxT("More Info"));
@@ -532,6 +552,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     units_sizer->GetStaticBox()->SetFont(section_font);
     time_sizer->GetStaticBox()->SetFont(section_font);
     behavior_sizer->GetStaticBox()->SetFont(section_font);
+    tooltip_sizer->GetStaticBox()->SetFont(section_font);
 
     // build choices for scalar and vector parameters
     BuildScalarChoices();
@@ -601,6 +622,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_choice_press_unit->Bind(wxEVT_CHOICE, &MrControlDialog::OnUnitChanged, this);
     m_chk_open_vis_after_fetch->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnOpenVisAfterFetchChanged, this);
     m_chk_draw_day_night->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnDrawDayNightChanged, this);
+    m_chk_tooltip_time->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTooltipHeaderChanged, this);
+    m_chk_tooltip_position->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTooltipHeaderChanged, this);
+    m_chk_tooltip_course->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTooltipHeaderChanged, this);
+    m_chk_tooltip_speed->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnTooltipHeaderChanged, this);
     m_choice_manual_utc_offset->Bind(wxEVT_CHOICE, &MrControlDialog::OnManualUtcOffsetChanged, this);
     m_chk_auto_utc_offset->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnAutoUtcOffsetToggle, this);
 
@@ -1168,6 +1193,17 @@ void MrControlDialog::OnAutoUtcOffsetToggle(wxCommandEvent&)
     UpdateSettingsSelection();
 }
 
+void MrControlDialog::OnTooltipHeaderChanged(wxCommandEvent& /*event*/)
+{
+    MrSettings settings = m_settings;
+    settings.SetShowTooltipTime(m_chk_tooltip_time->GetValue());
+    settings.SetShowTooltipPosition(m_chk_tooltip_position->GetValue());
+    settings.SetShowTooltipCourse(m_chk_tooltip_course->GetValue());
+    settings.SetShowTooltipSpeed(m_chk_tooltip_speed->GetValue());
+
+    m_plugin->SetSettings(settings);
+}
+
 void MrControlDialog::OnInfo(wxCommandEvent& /*event*/)
 {
     wxDialog dlg(this, wxID_ANY, _("About MeteoRewind"));
@@ -1705,6 +1741,12 @@ void MrControlDialog::UpdateSettingsSelection()
     /* Behavior */
     m_chk_open_vis_after_fetch->SetValue(m_settings.GetOpenVisAfterFetch());
     m_chk_draw_day_night->SetValue(m_settings.GetDrawDayNight());
+
+    /* Tooltip Header */
+    m_chk_tooltip_time->SetValue(m_settings.GetShowTooltipTime());
+    m_chk_tooltip_position->SetValue(m_settings.GetShowTooltipPosition());
+    m_chk_tooltip_course->SetValue(m_settings.GetShowTooltipCourse());
+    m_chk_tooltip_speed->SetValue(m_settings.GetShowTooltipSpeed());
 }
 
 /* Updates controls that display time. */

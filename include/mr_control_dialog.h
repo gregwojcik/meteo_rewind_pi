@@ -137,6 +137,10 @@ private:
     wxCheckBox* m_chk_auto_utc_offset      = nullptr;
     wxCheckBox* m_chk_open_vis_after_fetch = nullptr;
     wxCheckBox* m_chk_draw_day_night       = nullptr;
+    wxCheckBox* m_chk_tooltip_time         = nullptr;
+    wxCheckBox* m_chk_tooltip_position     = nullptr;
+    wxCheckBox* m_chk_tooltip_course       = nullptr;
+    wxCheckBox* m_chk_tooltip_speed        = nullptr;
     wxButton*   m_btn_info                 = nullptr;
 
     // clang-format on
@@ -206,6 +210,7 @@ private:
     void OnDrawDayNightChanged(wxCommandEvent& event);
     void OnManualUtcOffsetChanged(wxCommandEvent& event);
     void OnAutoUtcOffsetToggle(wxCommandEvent& event);
+    void OnTooltipHeaderChanged(wxCommandEvent& event);
 
     // Handles `More Info` button, shows additional info about plugin
     // (TODO 2: maybe move button somewhere else)

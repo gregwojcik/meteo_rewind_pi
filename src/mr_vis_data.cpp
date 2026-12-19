@@ -208,7 +208,8 @@ void PrepareScalarData(const Track& track, const Metrics& metrics, const Weather
             };
 
             /* Metrics (per-point) */
-            if (scalar == ScalarParam::BOAT_SPEED) { // only boat speed for now
+            if (scalar == ScalarParam::BOAT_SPEED
+                || scalar == ScalarParam::SUN_ELEVATION) {
                 bool prev_val_ok = false;
 
                 // iterate over all track points; each has its own value, no interpolation; update vis points and edges

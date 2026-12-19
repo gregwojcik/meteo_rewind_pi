@@ -192,6 +192,15 @@ constexpr VisGradient WIND_ANGLE_GRADIENT[] = {
     { 135.0, { 230, 140, 120, 255 } },
     { 180.0, { 210,  40,  40, 255 } },
 };
+
+// phases of the day; each step starts at its lower limit and keeps one color (no interpolation, see `GetScalarColor`)
+constexpr VisGradient SUN_ELEVATION_GRADIENT[] = {
+    { -90.0,                               {  50,  80, 145, 255 } }, // night
+    { SUN_ASTRONOMICAL_TWILIGHT_LIMIT_DEG, { 100,  80, 175, 255 } }, // astronomical twilight
+    { SUN_NAUTICAL_TWILIGHT_LIMIT_DEG,     { 165,  80, 150, 255 } }, // nautical twilight
+    { SUN_CIVIL_TWILIGHT_LIMIT_DEG,        { 205,  90,  80, 255 } }, // civil twilight
+    { SUN_DAY_LIMIT_DEG,                   { 250, 220, 110, 255 } }, // day
+};
 // clang-format on
 
 std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
@@ -201,18 +210,24 @@ std::uint8_t InterpolateChannel(std::uint8_t a, std::uint8_t b, double frac)
     return static_cast<std::uint8_t>(std::lround(value));
 }
 
-VisColor InterpolateGradient(const VisGradient* gradient, std::size_t steps, double value)
+/* Translates value to its gradient color. Works for both: smooth and stepped gradients. */
+VisColor ApplyGradient(const VisGradient* gradient, std::size_t steps, double value, bool is_smooth)
 {
     // check if value is outside the gradient range; then return the closest color
     if (value <= gradient[0].value) return gradient[0].color;
     if (value >= gradient[steps - 1].value) return gradient[steps - 1].color;
 
     std::size_t upper_idx = 1;
-    while (value > gradient[upper_idx].value) upper_idx++;
+    while (value >= gradient[upper_idx].value) upper_idx++;
 
-    // find two gradient steps that surround the value and get the fraction between them
+    // find two gradient steps that surround the value
     const auto& lower = gradient[upper_idx - 1];
     const auto& upper = gradient[upper_idx];
+
+    // no blending; color of the lower step lasts until the next one
+    if (!is_smooth) return lower.color;
+
+    // get the fraction between both steps
     const double frac = (value - lower.value) / (upper.value - lower.value);
 
     // interpolate each color channel separately
@@ -282,6 +297,10 @@ const VisGradient* GetScalarGradient(ScalarParam param, std::size_t& out_steps)
             out_steps = std::size(WIND_ANGLE_GRADIENT);
             return WIND_ANGLE_GRADIENT;
 
+        case ScalarParam::SUN_ELEVATION:
+            out_steps = std::size(SUN_ELEVATION_GRADIENT);
+            return SUN_ELEVATION_GRADIENT;
+
         default:
             out_steps = 0;
             return nullptr;
@@ -302,7 +321,9 @@ VisColor GetScalarColor(ScalarParam param, double value)
 
     if (!gradient) return COLOR_WHITE;
 
-    return InterpolateGradient(gradient, steps, value);
+    const bool is_smooth = (param != ScalarParam::SUN_ELEVATION);
+
+    return ApplyGradient(gradient, steps, value, is_smooth);
 }
 
 VisColor GetDayNightColor(bool is_day)
@@ -402,6 +423,10 @@ bool TryGetScalarValue(const WeatherData* data, const MetricsPoint& met_pt, Scal
 
         case ScalarParam::WIND_ANGLE:
             out_val = std::fabs(GetWindAngle(weather.wind_direction_10m, met_pt.course));
+            break;
+
+        case ScalarParam::SUN_ELEVATION:
+            out_val = met_pt.sun_elevation;
             break;
 
         default:
@@ -561,6 +586,7 @@ wxString GetScalarUnitLabel(ScalarParam param, const MrSettings& settings)
             return wxT("%");
 
         case ScalarParam::WIND_ANGLE:
+        case ScalarParam::SUN_ELEVATION:
             return {wxUniChar(0x00B0)};
 
         default:

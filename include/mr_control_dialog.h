@@ -103,10 +103,10 @@ private:
     wxButton*         m_btn_fetch          = nullptr;
 
     // Page 2 - Visualization
-    wxBitmapComboBox* m_choice_scalar1   = nullptr;
-    wxBitmapComboBox* m_choice_scalar2   = nullptr;
-    wxBitmapComboBox* m_choice_vector    = nullptr;
-    wxCheckBox*       m_chk_weather_code = nullptr;
+    wxBitmapComboBox* m_choice_scalar1 = nullptr;
+    wxBitmapComboBox* m_choice_scalar2 = nullptr;
+    wxBitmapComboBox* m_choice_vector  = nullptr;
+    wxBitmapComboBox* m_choice_symbol  = nullptr;
 
     // Page 3 - Export
     wxRadioButton* m_radbtn_exp_prc_mode    = nullptr;
@@ -251,6 +251,7 @@ private:
     void BuildUnitChoices(wxChoice* choice, const UnitDef<Unit> (&unit_defs)[N]);
     void BuildScalarChoices();
     void BuildVectorChoices();
+    void BuildSymbolChoices();
 
     void ShowFileOpError(FileOpMode op_mode, FileError error);
     void ShowFetchError(FetchError error);

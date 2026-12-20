@@ -280,13 +280,15 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         param_grid->Add(m_choice_vector, 1, wxEXPAND);
     }
 
-    // `Symbols` parameter, checkboxes for discrete parameters (for now only WeatherCode)
+    // `Symbols` parameter, lets to choose weather code
     {
         param_grid->Add(new wxStaticText(vis_page, wxID_ANY, wxT("Symbols:")), 0, wxALIGN_CENTER_VERTICAL);
 
-        m_chk_weather_code = new wxCheckBox(vis_page, wxID_ANY, wxT("Weather Code"));
+        m_choice_symbol = new MrParamComboBox(
+            vis_page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
+            0, nullptr, wxCB_READONLY);
 
-        param_grid->Add(m_chk_weather_code, 0, wxALIGN_CENTER_VERTICAL);
+        param_grid->Add(m_choice_symbol, 1, wxEXPAND);
     }
 
     wxStaticText* side_info = new wxStaticText(vis_page, wxID_ANY,
@@ -554,9 +556,10 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     behavior_sizer->GetStaticBox()->SetFont(section_font);
     tooltip_sizer->GetStaticBox()->SetFont(section_font);
 
-    // build choices for scalar and vector parameters
+    // build choices for scalar, vector and symbol parameters
     BuildScalarChoices();
     BuildVectorChoices();
+    BuildSymbolChoices();
 
     // toggle activation state of sections at init
     ToggleVisSection(false);
@@ -603,7 +606,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
     m_choice_scalar1->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnScalarChanged, this);
     m_choice_scalar2->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnScalarChanged, this);
     m_choice_vector->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnVisSelectionChanged, this);
-    m_chk_weather_code->Bind(wxEVT_CHECKBOX, &MrControlDialog::OnVisSelectionChanged, this);
+    m_choice_symbol->Bind(wxEVT_COMBOBOX, &MrControlDialog::OnVisSelectionChanged, this);
 
     m_radbtn_exp_prc_mode->Bind(wxEVT_RADIOBUTTON, &MrControlDialog::OnExportModeChanged, this);
     m_radbtn_exp_src_mode->Bind(wxEVT_RADIOBUTTON, &MrControlDialog::OnExportModeChanged, this);
@@ -1011,7 +1014,7 @@ void MrControlDialog::OnVisSelectionChanged(wxCommandEvent& /*event*/)
                       ? static_cast<VectorParam>(reinterpret_cast<intptr_t>(m_choice_vector->GetClientData(sel_vec)))
                       : VectorParam::NONE;
 
-    params.weather_code = m_chk_weather_code->GetValue();
+    params.weather_code = m_choice_symbol->GetSelection() == 1; // order set in `BuildSymbolChoices`
 
     m_plugin->UpdateVis(params);
 }
@@ -1800,7 +1803,7 @@ void MrControlDialog::ToggleVisSection(bool state)
     m_choice_scalar1->Enable(state);
     m_choice_scalar2->Enable(state);
     m_choice_vector->Enable(state);
-    m_chk_weather_code->Enable(state);
+    m_choice_symbol->Enable(state);
 }
 
 void MrControlDialog::ToggleExportSection(bool state)
@@ -1878,6 +1881,17 @@ void MrControlDialog::BuildVectorChoices()
     }
 
     m_choice_vector->SetSelection(0);
+}
+
+void MrControlDialog::BuildSymbolChoices()
+{
+    // rebuild symbol choices (weather code only)
+    m_choice_symbol->Clear();
+
+    m_choice_symbol->Append(wxT("(None)"), m_img_engine.GetParamIcon(VectorParam::NONE));
+    m_choice_symbol->Append(wxT("Weather Code"), m_img_engine.GetWeatherCodeParamIcon());
+
+    m_choice_symbol->SetSelection(0);
 }
 
 void MrControlDialog::ShowFileOpError(FileOpMode op_mode, FileError error)

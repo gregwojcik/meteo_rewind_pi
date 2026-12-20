@@ -291,11 +291,7 @@ MrControlDialog::MrControlDialog(wxWindow* parent, meteo_rewind_pi* plugin, cons
         param_grid->Add(m_choice_symbol, 1, wxEXPAND);
     }
 
-    wxStaticText* side_info = new wxStaticText(vis_page, wxID_ANY,
-        wxT("Left and right refer to the corresponding sides of the track."));
-
     layers_sizer->Add(param_grid, 0, wxEXPAND | wxALL, 6);
-    layers_sizer->Add(side_info, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);
 
     vis_sizer->Add(layers_sizer, 0, wxEXPAND | wxALL, 10);
     vis_sizer->AddStretchSpacer(1);

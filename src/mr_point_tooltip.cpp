@@ -60,6 +60,14 @@ wxString GetWeatherCodeDescription(int weather_code)
     }
 }
 
+/* Returns description of the vector direction: wind and waves are "from" and ocean current is "to" */
+wxString GetDirectionDescription(VectorParam param, double direction)
+{
+    const wxString from_to_label = (param == VectorParam::OCEAN_CURRENT) ? wxT("to ") : wxT("from ");
+
+    return from_to_label + GetCompassLabel(direction);
+}
+
 /* Returns description of the side the wind comes from for a given wind direction and course */
 wxString GetWindSideDescription(double wind_direction, double course)
 {
@@ -236,8 +244,9 @@ void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met
         }
         else {
             const wxString value_text = wxNumberFormatter::ToString(ConvertVectorValue(params.vector, value, m_settings), 2, wxNumberFormatter::Style_NoTrailingZeroes);
-            const wxString direction_text = wxNumberFormatter::ToString(direction, 0);
-            m_values[row_idx]->SetLabel(wxString::Format(wxT("%s %s, %s%c"), value_text, GetVectorUnitLabel(params.vector, m_settings), direction_text, 0x00B0));
+            const wxString dir_text = wxNumberFormatter::ToString(direction, 0);
+            const wxString desc = GetDirectionDescription(params.vector, direction);
+            m_values[row_idx]->SetLabel(wxString::Format(wxT("%s %s, %s (%s%c)"), value_text, GetVectorUnitLabel(params.vector, m_settings), desc, dir_text, 0x00B0));
         }
 
         row_idx++;
@@ -256,10 +265,10 @@ void MrPointTooltip::SetContent(const WeatherData* data, const MetricsPoint& met
         }
         else {
             const int weather_code = data->weather_code;
-            const wxString description = GetWeatherCodeDescription(weather_code);
-            const wxString value = description.empty()
+            const wxString desc = GetWeatherCodeDescription(weather_code);
+            const wxString value = desc.empty()
                                      ? wxString::Format(wxT("%d"), weather_code)
-                                     : wxString::Format(wxT("%s (%d)"), description, weather_code);
+                                     : wxString::Format(wxT("%s (%d)"), desc, weather_code);
 
             m_values[row_idx]->SetLabel(value);
         }

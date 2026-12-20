@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 
 #include "mr_globals.h"
 #include "mr_utils.h"
@@ -144,6 +145,14 @@ double NormalizeDirection(double direction)
     if (normalized < 0.0) normalized += 360.0;
 
     return normalized;
+}
+
+std::string GetCompassLabel(double direction)
+{
+    // round to the nearest label, each idx is 22.5°, first: [-11.25°, 11.25°)
+    const auto idx = static_cast<size_t>(std::lround(NormalizeDirection(direction) / 22.5)) % std::size(COMPASS_LABELS);
+
+    return COMPASS_LABELS[idx];
 }
 
 double GetWindAngle(double wind_direction, double course)

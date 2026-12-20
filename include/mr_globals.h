@@ -44,6 +44,13 @@ constexpr double SUN_CIVIL_TWILIGHT_LIMIT_DEG = -6.0;         // civil dawn/dusk
 constexpr double SUN_NAUTICAL_TWILIGHT_LIMIT_DEG = -12.0;     // nautical dawn/dusk
 constexpr double SUN_ASTRONOMICAL_TWILIGHT_LIMIT_DEG = -18.0; // astronomical dawn/dusk
 
+// Compass labels (clockwise from north, each 22.5°)
+constexpr const char* COMPASS_LABELS[] = {
+    "N", "NNE", "NE", "ENE",
+    "E", "ESE", "SE", "SSE",
+    "S", "SSW", "SW", "WSW",
+    "W", "WNW", "NW", "NNW"};
+
 // Constants for time calculations
 constexpr size_t MINUTE_SEC = 60;
 constexpr size_t HOUR_SEC = 3600;

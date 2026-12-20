@@ -39,6 +39,8 @@ std::string FormatCoordinate(double coordinate);
 
 // Normalizes direction in degrees to range [0, 360)
 double NormalizeDirection(double direction);
+// Returns label for nearest compass label for given direction in degrees
+std::string GetCompassLabel(double direction);
 // Returns wind angle relative to course in degrees (-180, 180]; 0 = wind from ahead, positive = right, negative = left
 double GetWindAngle(double wind_direction, double course);
 

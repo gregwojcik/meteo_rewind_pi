@@ -76,9 +76,9 @@ Weather data by Open-Meteo.com (CC BY 4.0)")
 # plugin version
 set(VERSION_MAJOR "0")
 set(VERSION_MINOR "26")
-set(VERSION_PATCH "8")
-set(VERSION_TWEAK "6")
-set(VERSION_DATE "03/12/2026") # DD/MM/YYYY format
+set(VERSION_PATCH "9")
+set(VERSION_TWEAK "0")
+set(VERSION_DATE "20/12/2026") # DD/MM/YYYY format
 
 # minimal OpenCPN version
 set(OCPN_MIN_VERSION "ov58")
